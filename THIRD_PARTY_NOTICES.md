@@ -90,6 +90,9 @@ Some SVG assets included with BreezeStyleSheets carry the Apache License 2.0 not
 
 - Source: <https://github.com/google/diff-match-patch>
 - Bundled path: `third_party/diff-match-patch`
+- Local modifications: `cmake/DiffMatchPatch.cmake` generates the Qt 6 port;
+  `cmake/DiffMatchPatchCleanup.cpp` replaces its merge and semantic cleanup passes.
+  `tests/DiffCleanupTests.cpp` adapts upstream test vectors. These adaptations retain Apache-2.0 notices.
 - Usage: linked from the C++ Qt implementation to produce proofreading text differences.
 - License: Apache License 2.0
 - Local license file: `third_party/diff-match-patch/LICENSE`

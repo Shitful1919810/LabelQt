@@ -314,6 +314,28 @@ private slots:
         QVERIFY(html.contains("&lt;script&gt;"));
         QVERIFY(!html.contains("<script>"));
     }
+    void pageOrderHistoryExpiresOnReloadOrWorkflowDestruction()
+    {
+        QTemporaryDir dir;
+        ProjectController controller;
+        const auto project = fixture(dir);
+        controller.setProject(project);
+        UndoStack undo;
+        int replacements = 0;
+        {
+            ProjectWorkflowController workflow(controller, undo, "Reorder");
+            workflow.setCallbacks([&](auto&&...) { ++replacements; }, {});
+            QVERIFY(workflow.applyPageOrder({2, 1, 0}, {}));
+            controller.setProject(project);
+            undo.undo();
+            QCOMPARE(replacements, 1);
+            QVERIFY(workflow.applyPageOrder({2, 1, 0}, {}));
+        }
+        undo.undo();
+        undo.redo();
+        QCOMPARE(replacements, 2);
+    }
+
     void saveAsThenUndoPageOrderPreservesSourcePaths()
     {
         QTemporaryDir dir, elsewhere;

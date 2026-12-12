@@ -119,7 +119,11 @@ src/ui/widgets            可复用小控件、主题、对话框窗口标志等
 
 - `ProjectController`：持有当前打开的 `Project`，负责打开、保存、新建工程、未保存修改状态和自动备份写入。
 - `FileRevision`：流式内容摘要；`ProjectController` 在加载、保存、覆盖确认和改名提交之间维护磁盘版本。
-- `ProjectFileTransaction`：工程级写入锁、最终磁盘版本复核、原子提交与上一磁盘版本保护。
+- `ProjectFileTransaction`：工程写锁、未完成重命名检查、最终磁盘版本复核、原子提交与上一磁盘版本保护。
+  新建、保存、另存、合并和改名提交共用 `writeProject`，不得让当前或校对历史图片占用 TXT、锁或上一版本路径。
+  在持锁后、改名创建自身日志前检查目录；仅恢复服务可以在已有日志时进入恢复事务。
+- `DocumentSessionGuard`：标签、排序、校对命令回放前验证控制器生命周期、所属线程和文档会话。
+  持久化 UUID 不是会话标识。重载同一 TXT 也要换会话；另存为保留会话并重定位历史引用。
   图片事务另由 `RenameDirectoryLocks` 协调所有涉及目录，避免不同 TXT 共享图源时交错改名；
   锁顺序和恢复门禁见 [持久化安全](persistence-safety.md)。
   改名及恢复工作流须在文件移动、工程写入和失败回滚全程持锁；格式层仍只负责序列化。
@@ -300,6 +304,8 @@ LabelQt 会把自身需要随工程流转的内部元数据写入 LabelPlus comm
 - `proofreading`：当前轮次的原译稿、完成稿、独立批注和审阅状态，由 `ReviewRoundService` 管理。
 - `identities`：工程、页面、Label、分组 UUID 及页面 Label 身份代次，由 `ProjectIdentityService` 管理。
 - `labelText`：经典文本格式中结尾空行、CR/LF 等歧义的原文保真信息，由 `LabelPlusDocument` 按正文校验值恢复。
+  先校验原文与记录自身的摘要，再决定是否与当前正文匹配。格式损坏拒读，正文被外部正常修改则以正文为准。
+  坐标必须有效，分组号必须在组表范围内；空组表先补齐默认两组再解析标签。
 
 这个块只是 `qCompress` 压缩和 base64 编码，不是加密。不要在其中保存 API key、访问令牌或其他秘密。
 新增工程内 metadata 时，应给统一 JSON object 增加新 section，并让对应服务只读写自己的 section。这样可以

@@ -3,10 +3,13 @@
 #include "mobile/MobileDocument.h"
 #include "mobile/MobileSearchController.h"
 #include "mobile/MobileReviewController.h"
+#include "services/io/ProjectFileTransaction.h"
 #include "services/proofread/ReviewChangeClassifier.h"
 #include "services/proofread/TextDiffHtmlRenderer.h"
 
 #include <QAbstractItemModelTester>
+#include <QFile>
+#include <QFileInfo>
 #include <QMetaProperty>
 #include <QSignalSpy>
 #include <QStandardPaths>
@@ -241,6 +244,33 @@ private slots:
         QVERIFY(!host.document.opened());
         host.document.clearError();
         QVERIFY(host.document.error().isEmpty());
+    }
+
+    void saveCannotOverwriteLegacyWorkspaceImage()
+    {
+        Host host;
+        const auto path = host.writeProject();
+        const auto previous = ProjectFileTransaction::previousVersionPath(path);
+        auto project = LabelPlusDocument::loadFromFile(path);
+        project.images().first().name = QFileInfo(previous).fileName();
+        project.images().first().path = previous;
+        LabelPlusDocument::saveToFile(project, path);
+        QFile image(previous);
+        QVERIFY(image.open(QIODevice::WriteOnly));
+        QCOMPARE(image.write("pixels"), 6);
+        image.close();
+
+        auto& doc = host.document;
+        QVERIFY(doc.openProject(path));
+        doc.selectLabel(key(host.label().id()));
+        doc.updateText("draft");
+        const bool saved = doc.save();
+        QVERIFY(image.open(QIODevice::ReadOnly));
+        QCOMPARE(image.readAll(), "pixels");
+        QVERIFY(!saved);
+        QVERIFY(doc.dirty());
+        QCOMPARE(doc.textDraft(), "draft");
+        QCOMPARE(LabelPlusDocument::loadFromFile(path).images().first().labels.first().text(), "first");
     }
 
     void draftSaveUndoAndReopenPreserveIdentity()

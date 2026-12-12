@@ -251,7 +251,7 @@ std::expected<void, QString> ProjectRecoveryService::recoverFiles(const QString&
         const QString& project = initialRecord->projectPath;
         if (QFileInfo(project).isSymLink() || !QFileInfo(project).isFile())
             return unsafe();
-        ProjectFileTransaction transaction(project);
+        ProjectFileTransaction transaction(project, ProjectFileTransaction::Purpose::RecoverRename);
         QStringList directories{QFileInfo(recordPath).absolutePath()};
         for (const auto& move : initialRecord->moves)
             for (const auto& path : {move.source, move.target, move.temporary})

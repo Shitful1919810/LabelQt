@@ -1,5 +1,6 @@
 #include "core/AtomicFileWriter.h"
 #include "core/LabelPlusDocument.h"
+#include "core/ProjectMetadataService.h"
 #include "services/io/FileRenameTransaction.h"
 #include "services/project/ProjectController.h"
 #include "services/project/ProjectWorkflowController.h"
@@ -7,6 +8,7 @@
 
 #include <QDir>
 #include <QFile>
+#include <QJsonArray>
 #include <QPointer>
 #include <QTemporaryDir>
 #include <QTest>
@@ -99,6 +101,85 @@ private slots:
         for (const QString& text : {QStringLiteral(">>>>>>>>[page.png]<<<<<<<<"),
                                     QStringLiteral("----------------[1]----------------[0.1,0.2,1]")}) {
             project.images()[0].labels[0].setText(text);
+            QVERIFY_EXCEPTION_THROWN(LabelPlusDocument::saveToFile(project, project.filePath()), std::runtime_error);
+            QCOMPARE(readBytes(project.filePath()), before);
+        }
+    }
+
+    void structuralCommentsCannotOverwriteProject()
+    {
+        QTemporaryDir directory;
+        auto project = sampleProject(directory);
+        LabelPlusDocument::saveToFile(project, project.filePath());
+        const auto before = readBytes(project.filePath());
+        for (const auto& line : {QStringLiteral("  >>>>>>>>[extra.png]<<<<<<<<  "), QStringLiteral("关联文件:other"),
+                                 QStringLiteral("note\r# LabelQtMetadata v1"), QStringLiteral("# EndLabelQtMetadata")}) {
+            project.setCommentLines({line});
+            QVERIFY_EXCEPTION_THROWN(LabelPlusDocument::saveToFile(project, project.filePath()), std::runtime_error);
+            QCOMPARE(readBytes(project.filePath()), before);
+        }
+        auto broken = before;
+        broken.replace("# EndLabelQtMetadata", "# EndLabelQtMetadata broken");
+        QVERIFY_EXCEPTION_THROWN(LabelPlusDocument::readFromBytes(broken, project.filePath()), std::runtime_error);
+    }
+
+    void invalidLabelFieldsCannotOverwriteProject()
+    {
+        QTemporaryDir directory;
+        auto project = sampleProject(directory);
+        LabelPlusDocument::saveToFile(project, project.filePath());
+        const auto before = readBytes(project.filePath());
+        auto& label = project.images()[0].labels[0];
+        label.setPosition({std::numeric_limits<double>::quiet_NaN(), 0.5});
+        QVERIFY_EXCEPTION_THROWN(LabelPlusDocument::saveToFile(project, project.filePath()), std::runtime_error);
+        QCOMPARE(readBytes(project.filePath()), before);
+        label.setPosition({});
+        label.setGroup("missing");
+        QVERIFY_EXCEPTION_THROWN(LabelPlusDocument::saveToFile(project, project.filePath()), std::runtime_error);
+        QCOMPARE(readBytes(project.filePath()), before);
+    }
+
+    void labelHeadersUseEffectiveGroupsAndRejectLossyFields()
+    {
+        const QByteArray prefix = "1,0\n-\n-\n>>>>>>>>[page.png]<<<<<<<<\n----------------[1]----------------[";
+        const auto read = [&](const QByteArray& fields) {
+            return LabelPlusDocument::readFromBytes(prefix + fields + "]\ntext\n", "project.txt").project;
+        };
+        for (const auto* fields : {"nan,0,1", "0,0..2,1", "1.1,0,1", "0,0,0", "0,0,3", "0,0,999999999999"})
+            QVERIFY_EXCEPTION_THROWN(read(fields), std::runtime_error);
+        const auto project = read("0,0,2");
+        QCOMPARE(project.images()[0].labels[0].group(), QStringLiteral("框外"));
+        const auto loaded = LabelPlusDocument::readFromBytes(LabelPlusDocument::serialize(project).toUtf8(),
+                                                            project.filePath());
+        QCOMPARE(loaded.project.images()[0].labels[0].id(), project.images()[0].labels[0].id());
+    }
+
+    void regeneratedMetadataCannotSilentlyDiscardDamage()
+    {
+        QTemporaryDir directory;
+        auto project = sampleProject(directory);
+        project.images()[0].labels[0].setText("text\n");
+        LabelPlusDocument::saveToFile(project, project.filePath());
+        const auto before = readBytes(project.filePath());
+        const auto loaded = LabelPlusDocument::loadFromFile(project.filePath());
+        const auto metadata = ProjectMetadataService::metadataObject(loaded.commentLines());
+        const auto entry = metadata.value("labelText").toObject().value("entries").toArray().first().toObject();
+        auto corrupt = entry;
+        corrupt.insert("text", "different\n");
+        const QJsonObject invalidPaths{{"001.png", QString::fromUtf8("a\0b", 3)}};
+        const auto body = LabelPlusDocument::serialize(project, LabelPlusDocument::CommentPolicy::Omit).toUtf8();
+        for (const auto& damage : {
+                 QJsonObject{{"labelText", QJsonObject{{"version", 2}, {"entries", QJsonArray{entry}}}}},
+                 QJsonObject{{"labelText", QJsonObject{{"version", 1}, {"entries", QJsonArray{corrupt}}}}},
+                 QJsonObject{{"labelText", QJsonObject{{"version", 1}, {"entries", QJsonArray{entry, entry}}}}},
+                 QJsonObject{{"imagePaths", QJsonArray{}}},
+                 QJsonObject{{"imagePaths", QJsonObject{{"version", 1}, {"paths", invalidPaths}}}},
+                 QJsonObject{{"identities", QJsonObject{}}},
+             }) {
+            project.setCommentLines(ProjectMetadataService::rewriteCommentLines({}, damage));
+            auto input = body;
+            input.replace("group\n-\n", "group\n-\n" + project.commentLines().join('\n').toUtf8() + '\n');
+            QVERIFY_EXCEPTION_THROWN(LabelPlusDocument::readFromBytes(input, project.filePath()), std::runtime_error);
             QVERIFY_EXCEPTION_THROWN(LabelPlusDocument::saveToFile(project, project.filePath()), std::runtime_error);
             QCOMPARE(readBytes(project.filePath()), before);
         }

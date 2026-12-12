@@ -372,6 +372,19 @@ ReviewRoundPresentation ReviewRoundService::present(const ReviewRound& round, co
     return result;
 }
 
+QStringList ReviewRoundService::imageReferences(const QJsonObject& section)
+{
+    QStringList paths;
+    for (const auto& key : {"before", "after"}) {
+        for (const auto& page : section.value(key).toObject().value("pages").toArray()) {
+            const auto path = page.toObject().value("path").toString();
+            if (!path.isEmpty())
+                paths.append(path);
+        }
+    }
+    return paths;
+}
+
 QJsonObject ReviewRoundService::rebase(const QJsonObject& section, const QString& fromPath, const QString& toPath)
 {
     if (QFileInfo(fromPath).absolutePath() == QFileInfo(toPath).absolutePath())

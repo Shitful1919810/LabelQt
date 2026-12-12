@@ -24,13 +24,6 @@
 namespace labelqt::services {
 
 namespace {
-FileRevision writeProject(const labelqt::core::Project& project, ProjectFileTransaction& transaction,
-                          const FileRevision& expected)
-{
-    const QByteArray bytes = labelqt::core::LabelPlusDocument::serialize(project).toUtf8();
-    return transaction.write(bytes, expected);
-}
-
 QString availableProjectPath(const QDir& directory, const QString& baseName)
 {
     const QString sanitizedBaseName = baseName.trimmed().isEmpty() ? QStringLiteral("project") : baseName.trimmed();
@@ -106,16 +99,12 @@ void ProjectController::save(std::optional<FileRevision> confirmedRevision)
 
 void ProjectController::save(ProjectFileTransaction& transaction, std::optional<FileRevision> confirmedRevision)
 {
-    const auto recovered =
-        FileRenameTransaction::checkRecoveryDirectory(QFileInfo(m_project.filePath()).absolutePath());
-    if (!recovered)
-        throw std::runtime_error(recovered.error().toStdString());
     const auto revision = FileRevision::read(m_project.filePath());
     if (!revision)
         throw std::runtime_error(revision.error().toStdString());
     if (!revision->sameContent(confirmedRevision.value_or(m_savedRevision)))
         throw ProjectFileConflict(*revision);
-    m_savedRevision = writeProject(m_project, transaction, confirmedRevision.value_or(m_savedRevision));
+    m_savedRevision = transaction.writeProject(m_project, confirmedRevision.value_or(m_savedRevision));
     setDirty(false);
     emit storageChanged();
 }
@@ -127,14 +116,11 @@ void ProjectController::saveAs(const QString& path)
         return;
     }
     ProjectFileTransaction transaction(path);
-    const auto recovered = FileRenameTransaction::checkRecoveryDirectory(QFileInfo(path).absolutePath());
-    if (!recovered)
-        throw std::runtime_error(recovered.error().toStdString());
     const auto output = ProjectLocationService::forOutput(m_project, path);
     const auto expected = FileRevision::read(path);
     if (!expected)
         throw std::runtime_error(expected.error().toStdString());
-    const auto revision = writeProject(output, transaction, *expected);
+    const auto revision = transaction.writeProject(output, *expected);
     m_project.setFilePath(path);
     m_project.setCommentLines(output.commentLines());
     m_revisions.reset(m_project);
@@ -174,7 +160,7 @@ std::expected<void, QString> ProjectController::restoreBackup(const ProjectRecov
         if (!disk || !disk->sameContent(m_savedRevision))
             return std::unexpected(
                 QCoreApplication::translate("ProjectController", "The project was changed on disk."));
-        const auto revision = writeProject(output, transaction, m_savedRevision);
+        const auto revision = transaction.writeProject(output, m_savedRevision);
         adoptProject(std::move(output), revision);
         return {};
     }
@@ -196,7 +182,7 @@ std::expected<void, QString> ProjectController::renameImages(const ProjectImageR
                     return std::unexpected(disk.error());
                 if (!disk->sameContent(m_savedRevision))
                     throw ProjectFileConflict(*disk);
-                m_savedRevision = writeProject(updated, transaction, m_savedRevision);
+                m_savedRevision = transaction.writeProject(updated, m_savedRevision);
                 return {};
             });
         if (result) {
@@ -239,7 +225,7 @@ ProjectController::tryCreateProjectFromImageDirectory(const QString& directoryPa
 
     try {
         ProjectFileTransaction transaction(projectPath);
-        (void)writeProject(newProject, transaction, {});
+        (void)transaction.writeProject(newProject, {});
         return projectPath;
     }
     catch (const std::exception& error) {

@@ -110,6 +110,9 @@ Android 不构建 Python runner/QtKeychain，但不得破坏桌面自动化及�
 **输入必须验证。** 归档条目、图片引用、显示名、MIME 和 Intent 都不可信。保留路径越界、链接、
 大小写/规范化冲突、格式和资源上限检查；超限拒绝，不截断标签或静默删除未知元数据。
 只在启动边界解析可信的系统私有根目录别名，不通过 canonicalization 放行工作区里的不可信链接。
+导入和导出先验证原始引用及链接，再通过 `ProjectFileTransaction::validateImagePaths` 检查事务保留路径。
+重定位后的名称也要重新检查。旧工作区保存走共享 `writeProject`；校对快照引用统一由
+`ReviewRoundService::imageReferences` 提取，不在 QML、JNI 或移动文档层重复判断。
 图片引用必须落在 TXT 所在目录下；桌面和安卓保留校对记录的工程导出都检查当前与校对前后稿引用。
 
 **三种名称不可混为一谈。** 工作区 ID 决定身份，`workspace.json` 中的 `title` 是显示名，

@@ -11,6 +11,7 @@
 #include <QTemporaryDir>
 #include <QTest>
 #include <limits>
+#include <optional>
 #include <thread>
 
 using namespace labelqt::core;
@@ -54,6 +55,118 @@ struct Host {
 class AutomationTaskTests : public QObject {
     Q_OBJECT
 private slots:
+    void historyCannotReplayIntoReloadedDocumentWithSameIds()
+    {
+        Host host;
+        host.editor.setLabelText(0, 0, "manual");
+        const auto task = host.tasks.capture(host.request());
+        QVERIFY(task);
+        QVERIFY(host.tasks.submit(task->taskId, {host.change()}, "task"));
+        auto replacement = host.project();
+        replacement.images()[0].labels[0].setText("reloaded");
+        host.controller.setProject(std::move(replacement));
+        host.undo.undo();
+        host.undo.undo();
+        QCOMPARE(host.project().images()[0].labels[0].text(), QStringLiteral("reloaded"));
+        host.undo.redo();
+        host.undo.redo();
+        QCOMPARE(host.project().images()[0].labels[0].text(), QStringLiteral("reloaded"));
+        QVERIFY(!host.controller.isDirty());
+    }
+
+    void saveAsPreservesManualAndTaskHistory()
+    {
+        QTemporaryDir directory;
+        QVERIFY(directory.isValid());
+        Host host;
+        host.editor.setLabelText(0, 0, "manual");
+        const auto task = host.tasks.capture(host.request());
+        QVERIFY(task);
+        QVERIFY(host.tasks.submit(task->taskId, {host.change()}, "task"));
+        host.controller.saveAs(directory.filePath("saved.txt"));
+        host.undo.undo();
+        QCOMPARE(host.project().images()[0].labels[0].text(), QStringLiteral("manual"));
+        host.undo.undo();
+        QCOMPARE(host.project().images()[0].labels[0].text(), QStringLiteral("a"));
+        host.undo.redo();
+        host.undo.redo();
+        QCOMPARE(host.project().images()[0].labels[0].text(), QStringLiteral("result"));
+    }
+
+    void historyDoesNotDereferenceDestroyedEditor()
+    {
+        Host host;
+        {
+            LabelEditController temporary(host.controller, host.undo, {});
+            temporary.setLabelText(0, 0, "edited");
+        }
+        host.undo.undo();
+        QCOMPARE(host.project().images()[0].labels[0].text(), QStringLiteral("edited"));
+        host.undo.redo();
+        QCOMPARE(host.project().images()[0].labels[0].text(), QStringLiteral("edited"));
+    }
+
+    void delayedResultCannotUseDestroyedEditor()
+    {
+        Host host;
+        std::optional<LabelEditController> editor;
+        editor.emplace(host.controller, host.undo, LabelEditCommandTexts{});
+        ProjectTaskService tasks(host.controller, *editor);
+        const auto task = tasks.capture(host.request());
+        QVERIFY(task);
+        editor.reset();
+        const auto result = tasks.submit(task->taskId, {host.change()}, "late");
+        QVERIFY(!result);
+        QCOMPARE(result.error(), TaskError::StaleSession);
+        QVERIFY(!tasks.capture(host.request()));
+        QVERIFY(!host.undo.canUndo());
+    }
+
+    void replacementDuringCommitCannotReceiveOldTaskReceipt()
+    {
+        Host host;
+        const auto replacement = host.project();
+        const auto task = host.tasks.capture(host.request());
+        QVERIFY(task);
+        host.editor.setCallbacks({}, {}, {}, [&] { host.controller.setProject(replacement); }, {});
+        const auto result = host.tasks.submit(task->taskId, {host.change()}, "task");
+        QVERIFY(!result);
+        QCOMPARE(result.error(), TaskError::StaleSession);
+        QCOMPARE(host.project().images()[0].labels[0].text(), QStringLiteral("a"));
+        QVERIFY(!host.controller.isDirty());
+    }
+
+    void undoNotificationSeesPendingTaskConflict()
+    {
+        for (bool groupEdit : {false, true}) {
+            Host host;
+            auto request = host.request();
+            if (groupEdit)
+                request.readFields.insert(ProjectField::Group);
+            const auto task = host.tasks.capture(request);
+            QVERIFY(task);
+            bool submitted = false;
+            host.undo.setChangedCallback([&] {
+                if (submitted || !host.undo.canUndo())
+                    return;
+                submitted = true;
+                const auto result = host.tasks.submit(task->taskId, {host.change()}, "stale");
+                QVERIFY(!result);
+                QCOMPARE(result.error(), TaskError::Conflict);
+            });
+            if (groupEdit)
+                host.editor.setLabelGroup(0, 0, "background");
+            else
+                host.editor.setLabelText(0, 0, "manual");
+            host.undo.setChangedCallback({});
+            QVERIFY(submitted);
+            host.undo.undo();
+            QVERIFY(!host.undo.canUndo());
+            QCOMPARE(host.project().images()[0].labels[0].text(), QStringLiteral("a"));
+            QCOMPARE(host.project().images()[0].labels[0].group(), QStringLiteral("dialog"));
+        }
+    }
+
     void reloadInvalidatesOutstandingResults()
     {
         QTemporaryDir directory;

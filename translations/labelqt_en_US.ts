@@ -3551,6 +3551,10 @@ Missing images: %2</translation>
 <context>
     <name>ProjectFileTransaction</name>
     <message>
+        <source>Image path conflicts with project storage: %1</source>
+        <translation>Image path conflicts with project storage: %1</translation>
+    </message>
+    <message>
         <source>Could not lock the project for writing: %1</source>
         <translation>Could not lock the project for writing: %1</translation>
     </message>

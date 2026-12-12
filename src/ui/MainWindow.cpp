@@ -1352,6 +1352,7 @@ void MainWindow::updateGroupFilter(const QStringList& groups)
         return;
     }
 
+    commitActiveTextInput();
     commitCanvasLabelTextEditor();
     const QVector<int> previousSelectedIndexes = selectedLabelIndexes();
     m_labelModel->setGroupFilter(groups);
@@ -1372,6 +1373,7 @@ void MainWindow::selectImage(int index)
         return;
     }
 
+    commitActiveTextInput();
     commitCanvasLabelTextEditor();
     commitPendingTextEdit();
     saveProjectSessionState();
@@ -1979,7 +1981,17 @@ void MainWindow::updateLabelFromTable(int sourceIndex, int column, QVariant newV
                 updateCurrentLabelDetails(index);
             }
         }
+        else if (isLabelVisibleByGroupFilter(*it) && m_labelModel->rowForSourceIndex(index) >= 0) {
+            // A model reset would discard an editor opened since the group commit.
+            if (index == m_currentLabelIndex) {
+                const QSignalBlocker blocker(m_labelGroupComboBox);
+                m_labelGroupComboBox->setCurrentText(it->group());
+            }
+            m_labelModel->groupChanged(index);
+            refreshCanvasLabels();
+        }
         else {
+            commitActiveTextInput();
             const auto selection = selectedLabelIndexes();
             const int primary = m_currentLabelIndex;
             const QScopedValueRollback updatingUi(m_isUpdatingUi, true);

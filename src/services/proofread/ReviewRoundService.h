@@ -45,6 +45,8 @@ struct ReviewRoundPresentation {
 
 class ReviewRoundService final {
 public:
+    // Raw references: transfer validation must see traversal components before normalization.
+    static QStringList imageReferences(const QJsonObject& section);
     static labelqt::core::Project snapshot(const labelqt::core::Project& project);
     static ReviewRound complete(ReviewRound round, const labelqt::core::Project& project);
     static std::expected<std::optional<ReviewRound>, QString> read(const labelqt::core::Project& project);

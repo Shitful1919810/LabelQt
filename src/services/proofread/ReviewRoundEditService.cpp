@@ -1,5 +1,6 @@
 #include "services/proofread/ReviewRoundEditService.h"
 #include "core/ProjectMetadataService.h"
+#include "services/project/DocumentSessionGuard.h"
 #include <QCoreApplication>
 #include <QJsonArray>
 #include <algorithm>
@@ -135,8 +136,8 @@ std::expected<void, QString> ReviewRoundEditService::commit(ProjectController& c
         if (before == after)
             return {};
         const QString path = project.filePath();
-        const auto apply = [&controller, path, session = controller.documentSession()](const QJsonObject& sections) {
-            if (!controller.isOwnerThread() || controller.documentSession() != session)
+        const auto apply = [&controller, path, session = DocumentSessionGuard(controller)](const QJsonObject& sections) {
+            if (!session.current())
                 return;
             auto adjusted = sections;
             if (adjusted.contains("proofreading"))

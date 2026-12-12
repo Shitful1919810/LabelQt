@@ -73,6 +73,31 @@ void makeNewer(const QString& path)
 class PersistenceReviewTests final : public QObject {
     Q_OBJECT
 private slots:
+    void creationCannotPublishDuringUnresolvedRename()
+    {
+        QTemporaryDir dir;
+        fixture(dir);
+        const auto journal = dir.filePath("images/.labelqt-rename-interrupted.json");
+        QVERIFY(AtomicFileWriter::writeNew(journal, "incomplete"));
+        ProjectController controller;
+        const auto created = controller.tryCreateProjectFromImageDirectory(dir.filePath("images"), "new", {"group"}, false);
+        QVERIFY(!created);
+        QVERIFY(!QFileInfo::exists(dir.filePath("images/new.txt")));
+        QCOMPARE(bytes(journal), QByteArray("incomplete"));
+    }
+
+    void saveAsCannotOverwritePageImage()
+    {
+        QTemporaryDir dir;
+        const auto project = fixture(dir);
+        ProjectController controller;
+        controller.loadFromFile(project.filePath());
+        const auto image = project.images().first().path;
+        QVERIFY_EXCEPTION_THROWN(controller.saveAs(image), std::runtime_error);
+        QCOMPARE(bytes(image), QByteArray("1"));
+        QCOMPARE(controller.project().filePath(), project.filePath());
+    }
+
     void directoryLockCoversProjectCommitAcrossProcesses()
     {
         QTemporaryDir dir;

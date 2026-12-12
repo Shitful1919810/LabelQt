@@ -136,10 +136,9 @@ See `docs/devtools.md` for the current helper commands.
 - If code caches raw pointers owned by Qt containers or parent objects, such as `QGraphicsScene` items or child widgets, clear or null those cached pointers before the owner clears/destructs. Use `QPointer` for cached `QObject`/`QWidget` references whose lifetime may end outside the current synchronous scope.
 - Do not destroy or rebuild a `QMenu`/`QAction` tree from inside a slot triggered by one of its own actions. During long-running or nested-event-loop workflows, update enabled/visible state in place; rebuild menus only after the triggering call stack has unwound.
 - New Qt modules and third-party dependencies must be checked for license compatibility and documented.
-- Text diff for proofreading must go through `TextDiffService`. The current `diff-match-patch` Qt/C++ port may corrupt
-  memory when `diff_cleanupSemanticLossless()` is called on some Chinese text pairs, and
-  `diff_cleanupSemantic()` calls that API internally. Do not call either cleanup API outside the `TextDiffService`
-  strategy gate unless the port is replaced and regression tests prove the issue is gone.
+- Production text diffs must go through `TextDiffService` with line mode disabled. Keep the CJK gate and Qt 6
+  adapter in `cmake/DiffMatchPatchCleanup.cpp`: upstream cleanup retains invalidated QList element pointers.
+  Only `DiffCleanupTests` exercises these routines directly. Revalidate under ASan/UBSan on dependency upgrades.
 - Project-internal metadata stored in LabelPlus comment lines must go through the compressed `LabelQtMetadata` block
   handled by `ProjectMetadataService`. Do not add new standalone `LabelQt...` comment blocks.
 - User-configurable shortcuts should go through `AppPreferences`, `preference.json` and the preference dialog.

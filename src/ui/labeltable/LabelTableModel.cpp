@@ -65,6 +65,14 @@ void LabelTableModel::labelChanged(int row)
     emit dataChanged(index(visibleRow, NumberColumn), index(visibleRow, columnCount() - 1));
 }
 
+void LabelTableModel::groupChanged(int sourceIndex)
+{
+    const auto cell = index(rowForSourceIndex(sourceIndex), GroupColumn);
+    if (cell.isValid()) {
+        emit dataChanged(cell, cell);
+    }
+}
+
 int LabelTableModel::sourceIndexForRow(int row) const
 {
     return m_labelContext.sourceIndexForRow(row);

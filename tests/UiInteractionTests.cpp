@@ -6,12 +6,14 @@
 #include "ui/MainWindowShortcutController.h"
 #include "ui/canvas/CanvasLabelItems.h"
 #include "ui/canvas/ImagePageViewController.h"
+#include "ui/labeltable/LabelEditDelegates.h"
 #include "ui/labeltable/LabelSelectionController.h"
 #include "ui/labeltable/LabelTableView.h"
 #include "ui/project/PageSelectorComboBox.h"
 #include "ui/proofread/ProofreadChangeTableModel.h"
 #include "ui/proofread/ProofreadingController.h"
 #include "ui/proofread/ReviewStatusDelegate.h"
+#include "ui/widgets/GroupFilterComboBox.h"
 #include <QAbstractItemModelTester>
 #include <QAction>
 #include <QElapsedTimer>
@@ -271,6 +273,85 @@ private slots:
         QCOMPARE(canvas->normalizedViewCenter(), center);
         QCOMPARE(model->index(0, LabelTableModel::TextColumn).data().toString(), "marker-commit");
         QCOMPARE(model->rowCount(), rightClick ? 2 : 3);
+    }
+
+    void tableResetCommitsDraftToOriginalPage_data()
+    {
+        QTest::addColumn<bool>("filter");
+        QTest::newRow("page-selector") << false;
+        QTest::newRow("group-filter") << true;
+    }
+
+    void tableResetCommitsDraftToOriginalPage()
+    {
+        QFETCH(bool, filter);
+        QTemporaryDir dir;
+        MainWindow window;
+        QVERIFY(window.openProjectFile(createProject(dir)));
+        window.show();
+        window.activateWindow();
+        auto* selector = window.findChild<PageSelectorComboBox*>();
+        auto* model = window.findChild<LabelTableModel*>();
+        auto* editor = editFirstRow(window);
+        QVERIFY(selector && model && editor);
+        editor->setFocus();
+        QTRY_COMPARE(QApplication::focusWidget(), editor);
+        editor->setPlainText("original page draft");
+        if (filter) {
+            auto* groups = window.findChild<GroupFilterComboBox*>();
+            QVERIFY(groups);
+            groups->setSelectedGroups({"B"});
+            QCoreApplication::processEvents();
+            QCOMPARE(model->rowCount(), 0);
+            groups->setSelectedGroups({"A", "B"});
+        }
+        else {
+            selector->setCurrentIndex(1);
+            QCoreApplication::processEvents();
+            QCOMPARE(model->index(0, LabelTableModel::TextColumn).data().toString(), "page-1");
+            selector->setCurrentIndex(0);
+        }
+        QCOMPARE(model->index(0, LabelTableModel::TextColumn).data().toString(), "original page draft");
+    }
+
+    void queuedHeightHintDoesNotOutliveDelegate()
+    {
+        QStandardItemModel model(1, 1);
+        QWidget parent;
+        QPointer<QWidget> editor;
+        {
+            LabelTextDelegate delegate;
+            editor = delegate.createEditor(&parent, {}, model.index(0, 0));
+        }
+        QCoreApplication::processEvents();
+        QVERIFY(editor);
+    }
+
+    void deferredGroupCommitKeepsNewTableDraft()
+    {
+        QTemporaryDir dir;
+        MainWindow window;
+        QVERIFY(window.openProjectFile(createProject(dir)));
+        window.show();
+        window.activateWindow();
+        QTRY_VERIFY(window.isActiveWindow());
+        auto* model = window.findChild<LabelTableModel*>();
+        auto* state = window.findChild<EditorStateController*>();
+        QVERIFY(model && state);
+        const auto group = model->index(0, LabelTableModel::GroupColumn);
+        QVERIFY(model->setData(group, "B", Qt::EditRole));
+        QCOMPARE(group.data().toString(), "B");
+        QPointer<QPlainTextEdit> editor = editFirstRow(window);
+        QVERIFY(editor);
+        editor->setFocus();
+        editor->setPlainText("draft after group change");
+        QCoreApplication::processEvents();
+        QCoreApplication::sendPostedEvents(nullptr, QEvent::DeferredDelete);
+        QVERIFY(editor);
+        QCOMPARE(QApplication::focusWidget(), editor.data());
+        QCOMPARE(editor->toPlainText(), "draft after group change");
+        state->commitActive();
+        QCOMPARE(model->index(0, LabelTableModel::TextColumn).data().toString(), "draft after group change");
     }
 
     void oldTableCommitKeepsNewEditorDraftAndPreview()

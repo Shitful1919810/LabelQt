@@ -1,8 +1,11 @@
 #include "services/label/LabelEditController.h"
 #include "core/LabelPlusDocument.h"
 #include "services/project/ProjectController.h"
+#include "services/project/DocumentSessionGuard.h"
 
+#include <QPointer>
 #include <algorithm>
+#include <optional>
 #include <utility>
 
 namespace labelqt::services {
@@ -76,6 +79,26 @@ LabelEditController::LabelEditController(ProjectController& controller, labelqt:
     m_controller = &controller;
 }
 
+void LabelEditController::pushUndo(const QString& text, const QString& message, std::function<void()> undo,
+                                   std::function<void()> redo)
+{
+    // History can outlive the editor or a reload with identical IDs. Save As keeps the document session.
+    const QPointer<LabelEditController> editor(this);
+    const auto session = m_controller ? std::optional(DocumentSessionGuard(*m_controller)) : std::nullopt;
+    const auto canReplay = [editor, session, id = m_project.id()] {
+        if (!editor || QThread::currentThread() != editor->m_ownerThread)
+            return false;
+        return session ? session->current() : editor->m_project.id() == id;
+    };
+    const auto guard = [canReplay](std::function<void()> action) {
+        return [canReplay, action = std::move(action)] {
+            if (canReplay())
+                action();
+        };
+    };
+    m_undoStack.push(text, message, message, guard(std::move(undo)), guard(std::move(redo)));
+}
+
 LabelEditResult LabelEditController::addGroup(const QString& group)
 {
     const QString trimmedGroup = group.trimmed();
@@ -94,8 +117,8 @@ LabelEditResult LabelEditController::addGroup(const QString& group)
     const QString message = m_commandTexts.addGroupMessage.isEmpty()
                                 ? m_commandTexts.addGroup
                                 : QString(m_commandTexts.addGroupMessage).arg(trimmedGroup);
-    m_undoStack.push(
-        m_commandTexts.addGroup, message, message,
+    pushUndo(
+        m_commandTexts.addGroup, message,
         [this, oldGroups, oldIds, oldLabelGroups]() { applyGroupsAndLabelGroups(oldGroups, oldIds, oldLabelGroups); },
         [this, newGroups, newIds, oldLabelGroups]() { applyGroupsAndLabelGroups(newGroups, newIds, oldLabelGroups); });
     if (m_projectChanged) {
@@ -134,8 +157,8 @@ LabelEditResult LabelEditController::removeGroup(const QString& group, const QSt
     const QString message = m_commandTexts.removeGroupMessage.isEmpty()
                                 ? m_commandTexts.removeGroup
                                 : QString(m_commandTexts.removeGroupMessage).arg(group);
-    m_undoStack.push(
-        m_commandTexts.removeGroup, message, message,
+    pushUndo(
+        m_commandTexts.removeGroup, message,
         [this, oldGroups, oldIds, oldLabelGroups]() { applyGroupsAndLabelGroups(oldGroups, oldIds, oldLabelGroups); },
         [this, newGroups, newIds, newLabelGroups]() { applyGroupsAndLabelGroups(newGroups, newIds, newLabelGroups); });
     if (m_projectChanged) {
@@ -160,10 +183,8 @@ LabelEditResult LabelEditController::addLabel(int imageIndex, const labelqt::cor
     const QString message =
         labelMessage(m_commandTexts.addLabelMessage, m_commandTexts.addLabel, m_project, imageIndex, labelIndex,
                      addedLabel.group());
-    m_undoStack.push(
-        m_commandTexts.addLabel,
-        message,
-        message,
+    pushUndo(
+        m_commandTexts.addLabel, message,
         [this, imageIndex, labelIndex, addedLabel]() {
             labelqt::core::ImageEntry* targetImage = imageAt(imageIndex);
             if (targetImage == nullptr || labelIndex < 0 || labelIndex >= targetImage->labels.size()) {
@@ -235,10 +256,8 @@ LabelEditResult LabelEditController::pasteLabels(int imageIndex, QVector<labelqt
             ? m_commandTexts.pasteLabels
             : QString(m_commandTexts.pasteLabelsMessage)
                   .arg(imageName(m_project, imageIndex), QString::number(labels.size()));
-    m_undoStack.push(
-        m_commandTexts.pasteLabels,
-        message,
-        message,
+    pushUndo(
+        m_commandTexts.pasteLabels, message,
         [this, imageIndex, oldLabels]() { applyLabelOrder(imageIndex, oldLabels, {}); },
         [this, imageIndex, newLabels, selectedIndexes]() {
             applyLabelOrder(imageIndex, newLabels, selectedIndexes);
@@ -274,10 +293,8 @@ LabelEditResult LabelEditController::deleteLabels(int imageIndex, const QVector<
                                                m_project, imageIndex, changedIndexes.first(),
                                                image->labels.at(changedIndexes.first()).group())
                                 : m_commandTexts.deleteLabels;
-    m_undoStack.push(
-        m_commandTexts.deleteLabels,
-        message,
-        message,
+    pushUndo(
+        m_commandTexts.deleteLabels, message,
         [this, imageIndex, labelIndexes = changedIndexes, oldDeleted]() {
             applyBatchLabelDeleted(imageIndex, labelIndexes, oldDeleted);
         },
@@ -320,10 +337,8 @@ LabelEditResult LabelEditController::changeLabelsGroup(int imageIndex, const QVe
                                                m_commandTexts.changeLabelGroup, m_project, imageIndex,
                                                changedIndexes.first(), group)
                                 : m_commandTexts.changeLabelGroup;
-    m_undoStack.push(
-        m_commandTexts.changeLabelGroup,
-        message,
-        message,
+    pushUndo(
+        m_commandTexts.changeLabelGroup, message,
         [this, imageIndex, labelIndexes = changedIndexes, oldGroups]() {
             applyBatchLabelGroups(imageIndex, labelIndexes, oldGroups);
         },
@@ -420,10 +435,8 @@ LabelEditResult LabelEditController::reorderLabels(int imageIndex, QVector<int> 
         m_commandTexts.reorderLabelsMessage.isEmpty()
             ? m_commandTexts.reorderLabels
             : QString(m_commandTexts.reorderLabelsMessage).arg(imageName(m_project, imageIndex));
-    m_undoStack.push(
-        m_commandTexts.reorderLabels,
-        message,
-        message,
+    pushUndo(
+        m_commandTexts.reorderLabels, message,
         [this, imageIndex, oldLabels, sourceIndexes]() { applyLabelOrder(imageIndex, oldLabels, sourceIndexes); },
         [this, imageIndex, newLabels, newSelectedIndexes]() {
             applyLabelOrder(imageIndex, newLabels, newSelectedIndexes);
@@ -445,10 +458,11 @@ LabelEditResult LabelEditController::setLabelText(int imageIndex, int labelIndex
         return {};
     }
 
-    if (registerUndo) {
-        registerLabelTextUndo(imageIndex, labelIndex, oldText, text);
-    }
+    // UndoStack::push synchronously notifies observers, which may submit a pending task.
     writeLabelText(imageIndex, labelIndex, text);
+    if (registerUndo) {
+        registerLabelTextUndo(imageIndex, labelIndex, oldText, image->labels.at(labelIndex).text());
+    }
     markDirty();
     return {true, labelIndex, {}, {labelIndex}};
 }
@@ -466,10 +480,10 @@ LabelEditResult LabelEditController::setLabelGroup(int imageIndex, int labelInde
         return {};
     }
 
-    if (registerUndo) {
-        registerLabelGroupUndo(imageIndex, labelIndex, oldGroup, group);
-    }
     image->labels[labelIndex].setGroup(group);
+    if (registerUndo) {
+        registerLabelGroupUndo(imageIndex, labelIndex, oldGroup, image->labels.at(labelIndex).group());
+    }
     markDirty();
     return {true, labelIndex, {}, {labelIndex}};
 }
@@ -493,10 +507,8 @@ LabelEditResult LabelEditController::setLabelPosition(int imageIndex, int labelI
         const QString message =
             labelMessage(m_commandTexts.moveLabelMessage, m_commandTexts.moveLabel, m_project, imageIndex, labelIndex,
                          image->labels.at(labelIndex).group());
-        m_undoStack.push(
-            m_commandTexts.moveLabel,
-            message,
-            message,
+        pushUndo(
+            m_commandTexts.moveLabel, message,
             [this, imageIndex, labelIndex, oldPosition]() { applyLabelPosition(imageIndex, labelIndex, oldPosition); },
             [this, imageIndex, labelIndex, newPosition]() { applyLabelPosition(imageIndex, labelIndex, newPosition); });
     }
@@ -554,10 +566,8 @@ LabelEditResult LabelEditController::setLabelPositions(int imageIndex, QVector<i
                 ? labelMessage(m_commandTexts.moveLabelMessage, m_commandTexts.moveLabel, m_project, imageIndex,
                                changedIndexes.first(), image->labels.at(changedIndexes.first()).group())
                 : m_commandTexts.moveLabel;
-        m_undoStack.push(
-            m_commandTexts.moveLabel,
-            message,
-            message,
+        pushUndo(
+            m_commandTexts.moveLabel, message,
             [this, imageIndex, changedIndexes, oldPositions]() {
                 applyBatchLabelPositions(imageIndex, changedIndexes, oldPositions);
             },
@@ -582,10 +592,8 @@ void LabelEditController::registerLabelTextUndo(int imageIndex, int labelIndex, 
                                                                                  : QString();
     const QString message = labelMessage(m_commandTexts.editLabelTextMessage, m_commandTexts.editLabelText, m_project,
                                          imageIndex, labelIndex, group);
-    m_undoStack.push(
-        m_commandTexts.editLabelText,
-        message,
-        message,
+    pushUndo(
+        m_commandTexts.editLabelText, message,
         [this, imageIndex, labelIndex, oldText]() { applyLabelText(imageIndex, labelIndex, oldText); },
         [this, imageIndex, labelIndex, newText]() { applyLabelText(imageIndex, labelIndex, newText); });
 }
@@ -599,10 +607,8 @@ void LabelEditController::registerLabelGroupUndo(int imageIndex, int labelIndex,
 
     const QString message = labelMessage(m_commandTexts.changeLabelGroupMessage, m_commandTexts.changeLabelGroup,
                                          m_project, imageIndex, labelIndex, newGroup);
-    m_undoStack.push(
-        m_commandTexts.changeLabelGroup,
-        message,
-        message,
+    pushUndo(
+        m_commandTexts.changeLabelGroup, message,
         [this, imageIndex, labelIndex, oldGroup]() { applyLabelGroup(imageIndex, labelIndex, oldGroup); },
         [this, imageIndex, labelIndex, newGroup]() { applyLabelGroup(imageIndex, labelIndex, newGroup); });
 }

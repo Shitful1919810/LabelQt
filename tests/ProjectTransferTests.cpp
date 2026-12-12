@@ -763,6 +763,27 @@ private slots:
         QCOMPARE(get(project.filePath()), original);
     }
 
+    void transactionPathsAreNotImages()
+    {
+        QTemporaryDir directory;
+        const auto root = directory.filePath("app");
+        ProjectTransferService service(root);
+        const auto path = directory.filePath("work.txt");
+        put(path, document({"project.txt.labelqt-previous"}));
+        QVERIFY(!service.importFile(path, false));
+        put(path, document({"PROJECT.TXT.labelqt-write.lock/page.png"}));
+        QVERIFY(!service.importFile(path));
+
+        const auto backup = path + ".labelqt-previous";
+        put(backup, "private previous text");
+        const QJsonObject paths{{"version", 1}, {"paths", QJsonObject{{"page.png", QFileInfo(backup).fileName()}}}};
+        put(path, document({"page.png"}, {{"imagePaths", paths}}));
+        QVERIFY(!service.importFile(path));
+        QVERIFY(!service.exportZip(LabelPlusDocument::loadFromFile(path)));
+        QCOMPARE(get(backup), "private previous text");
+        noPublication(service, root);
+    }
+
     void txtOnlyAndMissingImages()
     {
         QTemporaryDir directory;

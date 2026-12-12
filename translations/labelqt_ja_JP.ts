@@ -3538,6 +3538,10 @@ Missing images: %2</source>
 <context>
     <name>ProjectFileTransaction</name>
     <message>
+        <source>Image path conflicts with project storage: %1</source>
+        <translation>画像のパスがプロジェクトの保存先と競合しています：%1</translation>
+    </message>
+    <message>
         <source>Could not lock the project for writing: %1</source>
         <translation>書き込み用にプロジェクトをロックできません。他のプロセスが保存中でないか、ディレクトリの権限を確認してください：%1</translation>
     </message>

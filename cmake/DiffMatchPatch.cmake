@@ -1,17 +1,26 @@
+function(labelqt_replace_dmp_region begin_marker end_marker)
+    string(FIND "${dmp_source}" "${begin_marker}" first)
+    string(FIND "${dmp_source}" "${end_marker}" last)
+    if(first LESS 0 OR last LESS_EQUAL first)
+        message(FATAL_ERROR "Review Qt 6 diff adapter: upstream region changed at ${begin_marker}")
+    endif()
+    string(SUBSTRING "${dmp_source}" 0 ${first} prefix)
+    string(SUBSTRING "${dmp_source}" ${last} -1 suffix)
+    set(dmp_source "${prefix}${suffix}" PARENT_SCOPE)
+endfunction()
+
 function(labelqt_add_diff_match_patch target_name)
     set(dmp_source_dir "${CMAKE_CURRENT_SOURCE_DIR}/third_party/diff-match-patch/cpp")
     set(dmp_generated_dir "${CMAKE_CURRENT_BINARY_DIR}/generated/diff-match-patch-qt6")
     file(MAKE_DIRECTORY "${dmp_generated_dir}")
+    set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS
+        "${dmp_source_dir}/diff_match_patch.h" "${dmp_source_dir}/diff_match_patch.cpp")
 
     # The upstream Qt/C++ port targets Qt 4 era APIs. Keep the submodule pristine and generate a
     # small Qt 6 compatible copy in the build tree instead of patching third-party files in place.
     file(READ "${dmp_source_dir}/diff_match_patch.h" dmp_header)
-    string(REPLACE
-        "#include <QMap>"
-        "#include <QMap>\n#include <QRegularExpression>"
-        dmp_header
-        "${dmp_header}"
-    )
+    # The includes in the upstream header are inside a commented-out example.
+    string(PREPEND dmp_header "#pragma once\n#include <QRegularExpression>\n#include <QVariant>\n#include <ctime>\n")
     string(REPLACE
         "static QRegExp BLANKLINEEND;"
         "static QRegularExpression BLANKLINEEND;"
@@ -27,6 +36,10 @@ function(labelqt_add_diff_match_patch target_name)
     file(WRITE "${dmp_generated_dir}/diff_match_patch.h" "${dmp_header}")
 
     file(READ "${dmp_source_dir}/diff_match_patch.cpp" dmp_source)
+    # Qt 6 QList invalidates element pointers on insert/remove. Supply index-based
+    # implementations in one translation unit, leaving the pinned submodule intact.
+    labelqt_replace_dmp_region("void diff_match_patch::diff_cleanupSemantic(" "int diff_match_patch::diff_cleanupSemanticScore(")
+    labelqt_replace_dmp_region("void diff_match_patch::diff_cleanupMerge(" "int diff_match_patch::diff_xIndex(")
     string(REPLACE
         "prettyText.replace('\\n', L'\\u00b6');"
         "prettyText.replace(QChar('\\n'), QChar(0x00b6));"
@@ -105,6 +118,7 @@ function(labelqt_add_diff_match_patch target_name)
     file(WRITE "${dmp_generated_dir}/diff_match_patch.cpp" "${dmp_source}")
 
     add_library(${target_name} STATIC
+        "${CMAKE_CURRENT_FUNCTION_LIST_DIR}/DiffMatchPatchCleanup.cpp"
         "${dmp_generated_dir}/diff_match_patch.cpp"
         "${dmp_generated_dir}/diff_match_patch.h"
     )

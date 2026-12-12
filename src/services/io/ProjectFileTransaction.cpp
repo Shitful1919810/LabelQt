@@ -1,5 +1,9 @@
 #include "services/io/ProjectFileTransaction.h"
 #include "core/AtomicFileWriter.h"
+#include "core/LabelPlusDocument.h"
+#include "core/ProjectMetadataService.h"
+#include "services/io/FileRenameTransaction.h"
+#include "services/proofread/ReviewRoundService.h"
 #include <QCoreApplication>
 #include <QCryptographicHash>
 #include <QDir>
@@ -10,6 +14,9 @@
 
 namespace labelqt::services {
 namespace {
+const auto lockSuffix = QStringLiteral(".labelqt-write.lock");
+const auto backupSuffix = QStringLiteral(".labelqt-previous");
+
 QString canonicalTarget(const QString& path)
 {
     const QFileInfo info(path);
@@ -39,7 +46,7 @@ ProjectFileConflict::ProjectFileConflict(FileRevision diskRevision)
 
 QString ProjectFileTransaction::lockPath(const QString& path)
 {
-    return canonicalTarget(path) + QStringLiteral(".labelqt-write.lock");
+    return canonicalTarget(path) + lockSuffix;
 }
 
 bool ProjectFileTransaction::sameTarget(const QString& left, const QString& right)
@@ -49,14 +56,16 @@ bool ProjectFileTransaction::sameTarget(const QString& left, const QString& righ
 
 QString ProjectFileTransaction::previousVersionPath(const QString& path)
 {
-    return canonicalTarget(path) + QStringLiteral(".labelqt-previous");
+    return canonicalTarget(path) + backupSuffix;
 }
 
-ProjectFileTransaction::ProjectFileTransaction(const QString& path)
-    : m_path(canonicalTarget(path)), m_lock(lockPath(path))
+ProjectFileTransaction::ProjectFileTransaction(const QString& path) : ProjectFileTransaction(path, Purpose::Write) {}
+
+ProjectFileTransaction::ProjectFileTransaction(const QString& path, Purpose purpose)
+    : m_path(canonicalTarget(path)), m_lock(m_path + lockSuffix)
 {
     const QFileInfo info(path);
-    if (path.isEmpty() || (info.exists() && !info.isFile()) || (info.isSymLink() && !info.exists()))
+    if (path.isEmpty() || m_path.isEmpty() || (info.exists() && !info.isFile()) || (info.isSymLink() && !info.exists()))
         throw std::runtime_error(
             QCoreApplication::translate("AtomicFileWriter", "Not a regular file: %1").arg(path).toStdString());
     if (!m_lock.tryLock(0))
@@ -64,6 +73,48 @@ ProjectFileTransaction::ProjectFileTransaction(const QString& path)
             QCoreApplication::translate("ProjectFileTransaction", "Could not lock the project for writing: %1")
                 .arg(path)
                 .toStdString());
+    // Check once under the lock: a rename creates its own journal before the final write.
+    if (purpose == Purpose::Write) {
+        const auto check = [](const QString& directory) {
+            const auto result = FileRenameTransaction::checkRecoveryDirectory(directory);
+            if (!result)
+                throw std::runtime_error(result.error().toStdString());
+        };
+        check(QFileInfo(m_path).absolutePath());
+        if (info.isSymLink() && info.absolutePath() != QFileInfo(m_path).absolutePath())
+            check(info.absolutePath());
+    }
+}
+
+void ProjectFileTransaction::validateImagePaths(const QString& projectPath, const QStringList& paths)
+{
+    const QFileInfo target(canonicalTarget(projectPath));
+    const auto directory = target.absoluteDir();
+    const auto name = target.fileName();
+    const QStringList reserved{name, name + lockSuffix, name + backupSuffix};
+    for (const auto& path : paths) {
+        const auto relative = directory.relativeFilePath(path);
+        if (reserved.contains(relative.section('/', 0, 0), Qt::CaseInsensitive))
+            throw std::runtime_error(
+                QCoreApplication::translate("ProjectFileTransaction", "Image path conflicts with project storage: %1")
+                    .arg(path)
+                    .toStdString());
+    }
+}
+
+FileRevision ProjectFileTransaction::writeProject(const core::Project& project, const FileRevision& expected)
+{
+    const QDir base = QFileInfo(project.filePath()).absoluteDir();
+    QStringList paths;
+    for (const auto& image : project.images())
+        paths.append(image.path.isEmpty() ? base.absoluteFilePath(image.name)
+                                          : QFileInfo(image.path).absoluteFilePath());
+    const auto round =
+        core::ProjectMetadataService::metadataObject(project.commentLines()).value("proofreading").toObject();
+    for (const auto& path : ReviewRoundService::imageReferences(round))
+        paths.append(QDir::cleanPath(base.absoluteFilePath(path)));
+    validateImagePaths(m_path, paths);
+    return write(core::LabelPlusDocument::serialize(project).toUtf8(), expected);
 }
 
 FileRevision ProjectFileTransaction::write(const QByteArray& bytes, const FileRevision& expected)

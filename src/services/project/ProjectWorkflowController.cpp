@@ -1,12 +1,9 @@
 #include "services/project/ProjectWorkflowController.h"
+#include "services/project/DocumentSessionGuard.h"
 
-#include "core/LabelPlusDocument.h"
-#include "services/io/FileRenameTransaction.h"
 #include "services/project/ProjectImageRenameService.h"
 #include "services/project/ProjectLocationService.h"
 #include "services/project/ProjectPageOrderService.h"
-
-#include <QFileInfo>
 
 #include <utility>
 
@@ -49,14 +46,11 @@ ProjectWorkflowController::mergedProjectPreview(const ProjectMergePlan& mergePla
 void ProjectWorkflowController::saveProject(const labelqt::core::Project& project, const QString& path) const
 {
     ProjectFileTransaction transaction(path);
-    const auto recovered = FileRenameTransaction::checkRecoveryDirectory(QFileInfo(path).absolutePath());
-    if (!recovered)
-        throw std::runtime_error(recovered.error().toStdString());
     const auto expected = FileRevision::read(path);
     if (!expected)
         throw std::runtime_error(expected.error().toStdString());
     const auto output = ProjectLocationService::forOutput(project, path);
-    (void)transaction.write(labelqt::core::LabelPlusDocument::serialize(output).toUtf8(), *expected);
+    (void)transaction.writeProject(output, *expected);
 }
 
 bool ProjectWorkflowController::applyPageOrder(const QVector<int>& order, const ProjectViewState& viewState)
@@ -75,39 +69,28 @@ bool ProjectWorkflowController::applyPageOrder(const QVector<int>& order, const 
     const QVector<labelqt::core::ImageEntry> newImages = reorderedProject.images();
     const QStringList newCommentLines = reorderedProject.commentLines();
 
-    if (m_replaceImages) {
-        m_replaceImages(newImages, viewState.currentImageName, viewState.fallbackImageIndex, viewState.zoomPercent,
-                        viewState.normalizedCenter, newCommentLines);
-    }
-
+    const DocumentSessionGuard session(m_controller);
+    const auto apply = [self = QPointer<ProjectWorkflowController>(this), session, metadataPath,
+                        viewState](const auto& images, const QStringList& comments) {
+        if (!self || !session.current())
+            return;
+        if (self->m_replaceImages) {
+            self->m_replaceImages(
+                images, viewState.currentImageName, viewState.fallbackImageIndex, viewState.zoomPercent,
+                viewState.normalizedCenter,
+                ProjectLocationService::rebaseComments(comments, metadataPath, self->m_project.filePath()));
+        }
+        if (self && session.current() && self->m_dirty)
+            self->m_dirty();
+    };
+    const QPointer<ProjectWorkflowController> guard(this);
+    apply(newImages, newCommentLines);
+    if (!guard || !session.current())
+        return false;
     m_undoStack.push(
         m_reorderPagesText, m_reorderPagesText, m_reorderPagesText,
-        [this, oldImages, viewState, oldCommentLines, metadataPath]() {
-            if (m_replaceImages) {
-                m_replaceImages(
-                    oldImages, viewState.currentImageName, viewState.fallbackImageIndex, viewState.zoomPercent,
-                    viewState.normalizedCenter,
-                    ProjectLocationService::rebaseComments(oldCommentLines, metadataPath, m_project.filePath()));
-            }
-            if (m_dirty) {
-                m_dirty();
-            }
-        },
-        [this, newImages, viewState, newCommentLines, metadataPath]() {
-            if (m_replaceImages) {
-                m_replaceImages(
-                    newImages, viewState.currentImageName, viewState.fallbackImageIndex, viewState.zoomPercent,
-                    viewState.normalizedCenter,
-                    ProjectLocationService::rebaseComments(newCommentLines, metadataPath, m_project.filePath()));
-            }
-            if (m_dirty) {
-                m_dirty();
-            }
-        });
-
-    if (m_dirty) {
-        m_dirty();
-    }
+        [apply, oldImages, oldCommentLines] { apply(oldImages, oldCommentLines); },
+        [apply, newImages, newCommentLines] { apply(newImages, newCommentLines); });
     return true;
 }
 

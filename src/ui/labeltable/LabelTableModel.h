@@ -29,6 +29,7 @@ public:
     void setGroups(QStringList groups, QVector<labelqt::core::LabelGroupStyle> groupStyles);
     void refresh();
     void labelChanged(int row);
+    void groupChanged(int sourceIndex);
     void setCommentStates(QHash<QUuid, bool> resolvedByLabel);
     int sourceIndexForRow(int row) const;
     int rowForSourceIndex(int sourceIndex) const;

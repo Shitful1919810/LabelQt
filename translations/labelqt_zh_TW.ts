@@ -3538,6 +3538,10 @@ Missing images: %2</source>
 <context>
     <name>ProjectFileTransaction</name>
     <message>
+        <source>Image path conflicts with project storage: %1</source>
+        <translation>圖片路徑與專案儲存路徑衝突：%1</translation>
+    </message>
+    <message>
         <source>Could not lock the project for writing: %1</source>
         <translation>無法鎖定專案以寫入，請檢查是否有其他執行個體正在儲存以及目錄權限：%1</translation>
     </message>

@@ -3,6 +3,7 @@
 #include "core/LabelPlusDocument.h"
 #include "core/ProjectIdentityService.h"
 #include "core/ProjectMetadataService.h"
+#include "services/io/ProjectFileTransaction.h"
 #include "services/project/ProjectCreationService.h"
 #include "services/project/ProjectLocationService.h"
 #include "services/proofread/ReviewRoundService.h"
@@ -246,6 +247,7 @@ QJsonObject validateProject(const Project& project, const TransferLimits& limits
         consumePageLabels(image.labels.size(), remainingLabels, limits);
     const auto metadata = checkedMetadata(project, limits);
     const auto base = QFileInfo(project.filePath()).absolutePath();
+    QStringList references;
     Names names;
     names.add("project.txt");
     require(project.images().size() < limits.entries, ProjectTransferService::tr("Transfer entry limit exceeded."));
@@ -254,17 +256,13 @@ QJsonObject validateProject(const Project& project, const TransferLimits& limits
         require(QFileInfo(name).suffix().compare("txt", Qt::CaseInsensitive) != 0,
                 ProjectTransferService::tr("An image cannot use the project TXT extension."));
         names.add(name);
-        containedReference(base, image.path, limits);
+        references.append(containedReference(base, image.path, limits));
     }
     // Historical references must pass the same boundary even when no pixels will be copied.
     const auto round = metadata.value("proofreading").toObject();
-    for (const auto& key : {"before", "after"}) {
-        for (const auto& value : round.value(key).toObject().value("pages").toArray()) {
-            const auto path = value.toObject().value("path").toString();
-            if (!path.isEmpty())
-                containedReference(base, path, limits);
-        }
-    }
+    for (const auto& path : ReviewRoundService::imageReferences(round))
+        references.append(containedReference(base, path, limits));
+    ProjectFileTransaction::validateImagePaths(project.filePath(), references);
     return metadata;
 }
 
@@ -286,6 +284,8 @@ materialize(const Project& source, const QString& destination, bool copyImages, 
     output.setSourceName(portableBasename(output.sourceName(), limits));
     Names names;
     names.add("project.txt");
+    names.add(QFileInfo(ProjectFileTransaction::previousVersionPath(outputPath)).fileName());
+    names.add(QFileInfo(ProjectFileTransaction::lockPath(outputPath)).fileName());
     QStringList files;
     QHash<QString, QString> copiedPaths;
     qint64 remaining = limits.totalBytes;
@@ -438,15 +438,10 @@ qint64 transfer::estimateZipStagingBytes(const core::Project& project, const Tra
     for (const auto& image : candidate.images())
         countFile(containedReference(base, image.path, limits));
     const auto round = metadata.value("proofreading").toObject();
-    for (const auto& key : {"before", "after"}) {
-        for (const auto& value : round.value(key).toObject().value("pages").toArray()) {
-            const auto reference = value.toObject().value("path").toString();
-            if (reference.isEmpty())
-                continue;
-            const auto path = containedReference(base, reference, limits);
-            if (!copiedPaths.contains(path))
-                countFile(path);
-        }
+    for (const auto& reference : ReviewRoundService::imageReferences(round)) {
+        const auto path = containedReference(base, reference, limits);
+        if (!copiedPaths.contains(path))
+            countFile(path);
     }
     // The relocated TXT is bounded by materialize(). Include both full trees, a conservative
     // deflate/container allowance, and the archive itself at their simultaneous peak.

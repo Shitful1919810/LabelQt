@@ -108,8 +108,8 @@ std::expected<LabelCommitReceipt, LabelCommitError> LabelEditController::commitC
     // Mutation and history registration complete before notifying observers or entering any event loop.
     if (!applyCommittedChanges(committed, true))
         return std::unexpected(LabelCommitError::InvalidChange);
-    m_undoStack.push(
-        commandText,
+    pushUndo(
+        commandText, {},
         [this, committed] {
             if (!applyCommittedChanges(committed, false))
                 return;

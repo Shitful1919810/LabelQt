@@ -186,10 +186,10 @@ LabelQt 在可信的同一工程身份谱系内优先按页面与 Label UUID 比
 LabelQt 短期继续使用 `diff-match-patch` 处理单个 label 内部的文本差异，但只能通过 `TextDiffService`
 这一层访问。当前安全调用链是：
 
-1. `diff_match_patch::diff_main(beforeText, afterText)`
+1. `diff_match_patch::diff_main(beforeText, afterText, false)`：禁用长文本行模式，避免库内部自行调用语义清理
 2. 按偏好设置决定是否调用 `diff_match_patch::diff_cleanupSemantic(diffs)`
 3. 把 `Diff` 转换成 `TextDiffChunk`
-4. 校验这些 chunk 是否能重新拼回原始的修改前文本和修改后文本
+4. 校验每个 chunk 是有效 UTF-16 且能重新拼回修改前后的文本，避免拆开代理对后产生乱码
 5. 如果 cleanup 后校验失败，则退回未经 cleanup 的 raw diff；如果 raw diff 也异常或无法还原，再退化为整段删除和整段新增
 
 不要在 UI、HTML 导出或其他服务里直接 new `diff_match_patch`。这样做会让 diff 粒度、异常处理和
@@ -201,18 +201,19 @@ LabelQt 短期继续使用 `diff-match-patch` 处理单个 label 内部的文本
 - `semantic`：对非 CJK 文本使用 `diff_cleanupSemantic()`。英文等空格分词语言通常更易读；CJK 占比达到安全阈值时仍强制使用 raw diff，不能绕过内存安全保护。
 - `raw`：强制只使用 `diff_main()` 原始结果。中文、日文通常更细，但英文可能更碎。
 
-### 已知恶性问题
+### 上游堆损坏与 Qt 6 适配
 
-Qt/C++ 版 `diff-match-patch` 的 `diff_cleanupSemanticLossless()` 不能在本项目中使用。我们在校对报告导出中遇到过稳定复现的堆损坏崩溃：
+未经适配的 Qt/C++ 版在修改 QList 后继续使用旧元素指针。校对报告导出曾出现以下可复现的堆损坏：
 
 - 先 diff `登顶所见绝美风景的代价是` → `登顶见到绝美风景的代价是`
 - 再 diff 一段包含换行的中文长文本
 - 如果中间调用 `diff_cleanupSemanticLossless()`，第一组结果就可能出现无法还原输入的片段，例如把共同部分错切成类似 `登顶` / 删除 `所` / 插入 `见到` / 相等 `到见...`
 - 随后继续 diff 时会触发 `malloc(): unaligned tcache chunk detected` 一类堆损坏崩溃
 
-这个问题不是普通展示效果不好，而是内存安全问题。当前没有在上游公开 issue 中找到完全对应的报告；而
-`google/diff-match-patch` 官方仓库已经归档，短期不应期待上游修复。除非替换掉当前 Qt/C++ port 并加入覆盖
-上述中文文本对的回归测试，否则不要恢复 `diff_cleanupSemanticLossless()`。
+子模块保持原样。CMake 在构建树中移除上游 merge、semantic 和 lossless 三个实现，
+由 `cmake/DiffMatchPatchCleanup.cpp` 提供按索引处理的 Qt 6 版本；不跨结构变化保留指针，
+merge 迭代至稳定。升级子模块须检查替换边界，在 ASan/UBSan 下运行 `DiffCleanupTests`
+的上游用例、中文复现和随机双向还原测试。没有审查未使用的 patch、match、efficiency 接口，不能据此开放调用。
 
 注意：这个 Qt/C++ port 的 `diff_cleanupSemantic()` 内部也会调用 `diff_cleanupSemanticLossless()`。因此 LabelQt
 只在判定为非 CJK 文本时调用 semantic cleanup；该安全门不允许被偏好设置绕过。调用后还必须再次校验输出是否能还原输入。

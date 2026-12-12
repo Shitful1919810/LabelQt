@@ -41,6 +41,7 @@ set(LABELQT_SERVICE_SOURCES
     services/label/LabelPastePlanner.h
     services/preferences/PreferenceStore.cpp
     services/project/PageSourceInfoService.cpp
+    services/project/DocumentSessionGuard.h
     services/project/ProjectController.cpp
     services/project/ProjectCreationService.cpp
     services/project/ProjectRevisionTracker.cpp
