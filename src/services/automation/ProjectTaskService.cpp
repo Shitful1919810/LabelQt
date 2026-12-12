@@ -63,7 +63,8 @@ std::expected<ProjectTaskSnapshot, TaskError> ProjectTaskService::capture(const 
     snapshot.sessionId = task.session;
     snapshot.projectId = project.id();
     snapshot.revision = revisions.revision();
-    const auto fields = request.readFields | request.writeFields;
+    // A blind write must still conflict with a concurrent edit, without disclosing the old value.
+    const auto dependencies = request.readFields | request.writeFields;
     QSet<QUuid> foundPages;
     QSet<QUuid> foundLabels;
     for (const auto& page : project.images()) {
@@ -83,21 +84,21 @@ std::expected<ProjectTaskSnapshot, TaskError> ProjectTaskService::capture(const 
             depend(label.id(), ProjectField::Exists);
             depend(label.id(), ProjectField::Deleted);
             TaskLabelSnapshot value{page.id, label.id(), {}, {}, {}, label.isDeleted()};
-            for (const auto field : fields)
+            for (const auto field : dependencies)
                 if (labelField(field))
                     depend(label.id(), field);
-            if (fields.contains(ProjectField::Text))
+            if (request.readFields.contains(ProjectField::Text))
                 value.text = label.text();
-            if (fields.contains(ProjectField::Position))
+            if (request.readFields.contains(ProjectField::Position))
                 value.position = label.position();
-            if (fields.contains(ProjectField::Group))
+            if (request.readFields.contains(ProjectField::Group))
                 value.groupId = project.groupId(label.group());
             snapshot.labels.append(std::move(value));
         }
         if (included) {
             snapshot.pages.append(page.id);
             depend(page.id, ProjectField::Exists);
-            if (fields.contains(ProjectField::ImageSource)) {
+            if (request.readFields.contains(ProjectField::ImageSource)) {
                 depend(page.id, ProjectField::ImageSource);
                 snapshot.imageSources.insert(page.id, {page.name, page.path});
                 const auto asset = FileRevision::read(page.path);
@@ -112,14 +113,17 @@ std::expected<ProjectTaskSnapshot, TaskError> ProjectTaskService::capture(const 
         return std::unexpected(TaskError::InvalidScope);
     if (request.readPageOrder)
         depend(project.id(), ProjectField::PageOrder);
-    if (request.readGroups || request.allowCreate || fields.contains(ProjectField::Group) ||
-        fields.contains(ProjectField::GroupMembers)) {
+    const bool includeGroups = request.readGroups || request.allowCreate ||
+                               request.readFields.contains(ProjectField::Group) ||
+                               request.readFields.contains(ProjectField::GroupMembers);
+    if (includeGroups || request.writeFields.contains(ProjectField::Group)) {
         depend(project.id(), ProjectField::Groups);
         for (const auto& group : project.groups()) {
             const auto id = project.groupId(group);
-            snapshot.groups.insert(id, group);
+            if (includeGroups)
+                snapshot.groups.insert(id, group);
             depend(id, ProjectField::Exists);
-            if (fields.contains(ProjectField::GroupMembers))
+            if (request.readFields.contains(ProjectField::GroupMembers))
                 depend(id, ProjectField::GroupMembers);
         }
     }

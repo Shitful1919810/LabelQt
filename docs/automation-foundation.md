@@ -48,6 +48,8 @@
 v2 脚本通过 `scope` 在整个工程、当前页和所选 Label 中选择一种，由宿主规划具体范围。
 可写范围必须属于快照范围。另行声明 `readFields` / `writeFields` 和 `allowCreate`。
 默认没有任何写权限；读到的参考页并不会自动成为修改目标。
+文本、位置、标签所属组只按 `readFields` 投影，版本依赖取读写并集；盲写仍会与并发修改冲突。
+ID、所属页与删除标志是 v2 结构字段。读取分组、组成员、显式请求目录或授权创建标签时才返回分组目录。
 
 获取一页快照只返回该页数据，获取几个 Label 只返回这些 Label。不是每次都序列化整个工程。
 检查点利用 Qt 隐式共享跳过未修改页面的标签数组；修改页扫描其字段，分组成员/结构变化时才重算
@@ -123,7 +125,9 @@ v2 脚本通过 `scope` 在整个工程、当前页和所选 Label 中选择一�
 `AutomationOperationTranslator` 和 `MainWindow::applyAutomationOperations`。
 v2 runner 只接收 `ProjectTaskSnapshot`，不接收或长期持有 `Project`。
 脚本清单必须声明范围/字段，结果按 UUID 直接解码为 `LabelChange` 并交任务服务提交。
-协议和 SDK 说明见 [自动化开发指南](automation-scripting.md)。
+协议和 SDK 说明见 [自动化开发指南](automation-scripting.md)。开发顺序以 [第三方自动化实施方案](automation-v3-plan.md) 为准。
+清单解析器统一处理脚本发现、入口约束及安装摘要复核。运行器负责分阶段建立环境和临时目录；
+批量编辑在创建撤销命令之前复用 `LabelPlusDocument::validateLabelText`，拒绝 TXT 无法保存的标签文本。
 
 当前仍是独立进程、一次输入/输出文件和全局编辑保护，不提供运行期再 capture、
 逐步提交或常驻模型。接下来的独立工作包括 worker/双向 IPC、SDK 打包与工具链、

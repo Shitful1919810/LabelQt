@@ -4,10 +4,10 @@
 from __future__ import annotations
 
 import argparse
-import compileall
 import json
 import os
 import platform
+import re
 import subprocess
 import sys
 from dataclasses import dataclass
@@ -20,9 +20,11 @@ VALID_PARAMETER_TYPES = {
     "bool",
     "choice",
     "directory",
+    "enum",
     "file",
     "group",
     "multiline",
+    "path",
     "secret",
     "select",
     "text",
@@ -176,7 +178,7 @@ MODULE_TOPICS = (
             "外部写入走 ProjectTaskService 的范围/版本校验，再交 LabelEditController 统一提交与撤销。",
             "脚本 secret 必须走 QtKeychain，不写入 JSON、日志或 preference。",
         ),
-        docs=("docs/automation-foundation.md", "docs/automation-scripting.md"),
+        docs=("docs/automation-foundation.md", "docs/automation-scripting.md", "docs/automation-v3-plan.md"),
     ),
     ModuleTopic(
         name="project-workflow",
@@ -310,7 +312,7 @@ def load_json(path: Path) -> tuple[dict[str, Any] | None, str | None]:
     try:
         with path.open("r", encoding="utf-8") as handle:
             value = json.load(handle)
-    except OSError as error:
+    except (OSError, UnicodeError, RecursionError) as error:
         return None, str(error)
     except json.JSONDecodeError as error:
         return None, f"{error.msg} at line {error.lineno}, column {error.colno}"
@@ -320,120 +322,156 @@ def load_json(path: Path) -> tuple[dict[str, Any] | None, str | None]:
     return value, None
 
 
-def manifest_scripts(manifest: dict[str, Any]) -> list[dict[str, Any]]:
-    scripts = manifest.get("scripts")
-    if isinstance(scripts, list):
-        return [script for script in scripts if isinstance(script, dict)]
-    return [manifest]
+def valid_key(value: Any) -> bool:
+    return isinstance(value, str) and bool(value) and value == value.strip() and not re.search(
+        r"[\x00-\x1f\x7f-\x9f\ud800-\udfff]", value
+    )
 
 
-def validate_parameter(parameter: Any, manifest_path: Path, script_name: str, issues: list[str]) -> None:
-    if not isinstance(parameter, dict):
-        issues.append(f"{manifest_path}: {script_name}: parameter must be an object")
-        return
-
-    key = parameter.get("key")
-    parameter_type = parameter.get("type")
-    if not isinstance(key, str) or not key:
-        issues.append(f"{manifest_path}: {script_name}: parameter is missing a non-empty key")
-    if parameter_type not in VALID_PARAMETER_TYPES:
-        issues.append(
-            f"{manifest_path}: {script_name}: parameter {key!r} has invalid type {parameter_type!r}"
-        )
-    if parameter_type in {"choice", "select"}:
-        options = parameter.get("options")
-        if not isinstance(options, list) or not options:
-            issues.append(f"{manifest_path}: {script_name}: choice parameter {key!r} needs options")
-    if parameter_type == "secret":
-        for field in ("service", "account", "environment"):
-            if not isinstance(parameter.get(field), str) or not parameter.get(field):
-                issues.append(
-                    f"{manifest_path}: {script_name}: secret parameter {key!r} is missing {field}"
-                )
+def valid_id(value: Any) -> bool:
+    return valid_key(value) and not any(c in value for c in ":/\\")
 
 
-def validate_secret(secret: Any, manifest_path: Path, script_name: str, issues: list[str]) -> None:
-    if not isinstance(secret, dict):
-        issues.append(f"{manifest_path}: {script_name}: secret must be an object")
-        return
-    for field in ("service", "account", "environment"):
-        if not isinstance(secret.get(field), str) or not secret.get(field):
-            issues.append(f"{manifest_path}: {script_name}: secret is missing {field}")
+def is_link(path: Path) -> bool:
+    return path.is_symlink() or (hasattr(path, "is_junction") and path.is_junction())
+
+
+def package_file(directory: Path, entry: Any) -> bool:
+    if not valid_key(entry) or ":" in entry or "\\" in entry or is_link(directory):
+        return False
+    current = directory
+    for part in entry.split("/"):
+        if not part or part.endswith((".", " ")):
+            return False
+        current = current / part
+        if is_link(current):
+            return False
+    return current.is_file()
+
+
+def valid_bindings(script: dict[str, Any]) -> bool:
+    parameters = script.get("parameters", [])
+    secrets = script.get("secrets", [])
+    environment = script.get("environment", {})
+    if not isinstance(parameters, list) or not isinstance(secrets, list) or not isinstance(environment, dict):
+        return False
+    keys: set[str] = set()
+    aliases: set[str] = set()
+    for parameter in parameters:
+        if not isinstance(parameter, dict):
+            return False
+        key = parameter.get("key")
+        kind = parameter.get("type")
+        if not valid_key(key) or key in keys or not isinstance(kind, str) or kind.lower() not in VALID_PARAMETER_TYPES:
+            return False
+        keys.add(key)
+        if kind.lower() == "secret":
+            alias = parameter.get("secretKey", key)
+            if not valid_key(alias) or alias in aliases or "default" in parameter:
+                return False
+            aliases.add(alias)
+        if kind.lower() in {"choice", "select", "enum"}:
+            options = parameter.get("options")
+            if not isinstance(options, list) or not any(
+                isinstance(option, (str, bool, int, float)) and str(option).strip() for option in options
+            ):
+                return False
+
+    names = list(environment)
+    if any(not isinstance(value, str) or "\0" in value for value in environment.values()):
+        return False
+    for secret in secrets:
+        if not isinstance(secret, dict) or type(secret.get("required", True)) is not bool:
+            return False
+        key = secret.get("key")
+        if not valid_key(key) or key not in aliases:
+            return False
+        aliases.remove(key)
+        names.append(secret.get("environment"))
+    return (
+        not aliases
+        and all(isinstance(name, str) and re.fullmatch(r"[a-zA-Z_][a-zA-Z0-9_]*", name) for name in names)
+        and len({name.upper() for name in names}) == len(names)
+    )
+
+
+def valid_task(task: Any) -> bool:
+    flags = {"allowCreate", "pageOrder", "groups", "metadata", "allowBlindWrites"}
+    fields = {"text", "position", "group", "deleted"}
+    if not isinstance(task, dict) or task.keys() - flags - {"scope", "read", "write"}:
+        return False
+    if task.get("scope") not in ("project", "currentPage", "selectedLabels"):
+        return False
+    if any(type(task.get(flag, False)) is not bool for flag in flags):
+        return False
+    if task.get("allowCreate") and task["scope"] == "selectedLabels":
+        return False
+    for name in ("read", "write"):
+        values = task.get(name)
+        allowed = fields | ({"imageSource"} if name == "read" else set())
+        if not isinstance(values, list) or not all(isinstance(v, str) and v in allowed for v in values):
+            return False
+        if len(values) != len(set(values)):
+            return False
+    return task.get("allowBlindWrites", False) or set(task["write"]) <= set(task["read"]) | {"deleted"}
 
 
 def validate_manifest(manifest_path: Path, repo: Path) -> list[str]:
-    issues: list[str] = []
+    path = manifest_path.relative_to(repo) if manifest_path.is_relative_to(repo) else manifest_path
+    package = manifest_path.parent
+    if not valid_id(package.name) or not package_file(package, "script.json"):
+        return [f"{path}: invalid package or manifest path"]
+    if manifest_path.stat().st_size > 1024 * 1024:
+        return [f"{path}: manifest exceeds 1 MiB"]
+    requirements = package / "requirements.txt"
+    if is_link(requirements) or (requirements.exists() and not requirements.is_file()):
+        return [f"{path}: invalid requirements.txt"]
+    requirements_size = requirements.stat().st_size if requirements.exists() else 0
+    if requirements_size > 1024 * 1024:
+        return [f"{path}: requirements.txt exceeds 1 MiB"]
     manifest, error = load_json(manifest_path)
     if error:
-        return [f"{manifest_path.relative_to(repo)}: {error}"]
+        return [f"{path}: {error}"]
     assert manifest is not None
 
-    group_name = manifest.get("name")
-    if not isinstance(group_name, str) or not group_name:
-        issues.append(f"{manifest_path.relative_to(repo)}: missing non-empty name")
+    issues: list[str] = []
+    if not valid_key(manifest.get("name")):
+        issues.append(f"{path}: missing non-empty name")
     if manifest.get("apiVersion") != 2:
-        issues.append(f"{manifest_path.relative_to(repo)}: apiVersion should be 2")
-
-    scripts = manifest_scripts(manifest)
-    if not scripts:
-        issues.append(f"{manifest_path.relative_to(repo)}: no scripts were declared")
-        return issues
+        issues.append(f"{path}: apiVersion should be 2")
+    scripts = manifest.get("scripts", [manifest])
+    if not isinstance(scripts, list) or not scripts or not all(isinstance(s, dict) for s in scripts):
+        return [f"{path}: expected a non-empty list of scripts"]
 
     seen_ids: set[str] = set()
+    remaining = 64 * 1024 * 1024
     for script in scripts:
-        script_name = str(script.get("name") or script.get("id") or "<unnamed>")
-        task = script.get("task")
-        task_keys = {"scope", "read", "write", "allowCreate", "pageOrder", "groups", "metadata"}
-        fields = {"text", "position", "group", "deleted"}
-        valid_task = isinstance(task, dict) and not task.keys() - task_keys
-        if valid_task:
-            valid_task = task.get("scope") in {"project", "currentPage", "selectedLabels"}
-            for name in ("read", "write"):
-                values = task.get(name)
-                allowed = fields | ({"imageSource"} if name == "read" else set())
-                valid_task = valid_task and isinstance(values, list)
-                if isinstance(values, list):
-                    valid_task = valid_task and all(isinstance(v, str) and v in allowed for v in values)
-                    if valid_task:
-                        valid_task = len(values) == len(set(values))
-            for name in ("allowCreate", "pageOrder", "groups", "metadata"):
-                valid_task = valid_task and (name not in task or type(task[name]) is bool)
-            valid_task = valid_task and not (
-                task.get("allowCreate") and task.get("scope") == "selectedLabels"
-            )
-        if not valid_task:
-            issues.append(f"{manifest_path.relative_to(repo)}: {script_name}: invalid v2 task scope/fields")
-        script_id = script.get("id")
-        entry = script.get("entry")
-        if not isinstance(script_id, str) or not script_id:
-            issues.append(f"{manifest_path.relative_to(repo)}: {script_name}: missing non-empty id")
-        elif script_id in seen_ids:
-            issues.append(f"{manifest_path.relative_to(repo)}: duplicate script id {script_id!r}")
+        script_id = script.get("id", None if "scripts" in manifest else "single")
+        prefix = f"{path}: {script_id!r}"
+        if not valid_id(script_id) or script_id in seen_ids:
+            issues.append(f"{prefix}: invalid or duplicate script id")
         else:
             seen_ids.add(script_id)
-
-        if not isinstance(script.get("name"), str) or not script.get("name"):
-            issues.append(f"{manifest_path.relative_to(repo)}: {script_name}: missing non-empty name")
-
-        if not isinstance(entry, str) or not entry:
-            issues.append(f"{manifest_path.relative_to(repo)}: {script_name}: missing entry")
-        else:
-            entry_path = manifest_path.parent / entry
-            if not entry_path.is_file():
-                issues.append(
-                    f"{manifest_path.relative_to(repo)}: {script_name}: entry does not exist: {entry}"
-                )
-            elif entry_path.suffix == ".py":
-                if not compileall.compile_file(str(entry_path), quiet=1):
-                    issues.append(
-                        f"{manifest_path.relative_to(repo)}: {script_name}: Python entry failed to compile"
-                    )
-
-        for parameter in script.get("parameters", []):
-            validate_parameter(parameter, manifest_path.relative_to(repo), script_name, issues)
-        for secret in script.get("secrets", []):
-            validate_secret(secret, manifest_path.relative_to(repo), script_name, issues)
-
+        if not valid_key(script.get("name")):
+            issues.append(f"{prefix}: missing non-empty name")
+        if not valid_task(script.get("task")):
+            issues.append(f"{prefix}: invalid v2 scope/fields; check read, write and allowBlindWrites")
+        if not valid_bindings(script):
+            issues.append(f"{prefix}: invalid parameters, secret aliases or environment variables")
+        entry = script.get("entry")
+        if not package_file(package, entry):
+            issues.append(f"{prefix}: expected a regular file inside the package: {entry!r}")
+            continue
+        size = (package / entry).stat().st_size
+        remaining -= size + requirements_size
+        if size > 16 * 1024 * 1024 or remaining < 0:
+            issues.append(f"{prefix}: entry or package exceeds size limits")
+            break
+        if entry.endswith(".py"):
+            try:
+                compile((package / entry).read_bytes(), entry, "exec")
+            except (OSError, ValueError, SyntaxError) as error:
+                issues.append(f"{prefix}: Python entry failed to compile: {error}")
     return issues
 
 
@@ -450,7 +488,10 @@ def automation_validate_command(args: argparse.Namespace) -> int:
             continue
         for manifest_path in sorted(root.rglob("script.json")):
             manifest_count += 1
-            issues.extend(validate_manifest(manifest_path, repo))
+            try:
+                issues.extend(validate_manifest(manifest_path, repo))
+            except OSError as error:
+                issues.append(f"{manifest_path}: {error}")
 
     if issues:
         for issue in issues:

@@ -70,10 +70,13 @@ python scripts/devtool.py automation-validate scripts/official scripts/custom
 这个检查会验证：
 
 - `script.json` 是否能解析。
-- `apiVersion`、顶层 `name`、脚本 `id/name/entry` 是否存在。
-- Python 入口文件是否存在并能通过语法编译。
+- `apiVersion`、名称、命令 ID 唯一性、任务范围和读写声明。顶层单入口可省略 ID。
+- Python 入口是否为包内普通文件并能通过语法编译。
 - 参数类型是否属于当前支持范围。
-- secret 参数是否声明了 `service`、`account` 和 `environment`。
+- secret 参数与同一命令的密钥别名是否一一对应，环境变量名是否合法且互不冲突。
+
+此命令是静态预检，不执行 Python 入口、不访问钥匙串。实际加载还会检查文件摘要、
+JSON 复杂度和跨目录命令冲突。规则见 [脚本开发指南](automation-scripting.md)。
 
 ## 发行树审计
 

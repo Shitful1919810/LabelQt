@@ -217,6 +217,26 @@
 <context>
     <name>AutomationService</name>
     <message>
+        <source>Invalid or changed script package. Check its manifest, IDs and local files, then refresh scripts.</source>
+        <translation>Invalid or changed script package. Check its manifest, IDs and local files, then refresh scripts.</translation>
+    </message>
+    <message>
+        <source>Duplicate automation ID %1. All commands with this ID were skipped.</source>
+        <translation>Duplicate automation ID %1. All commands with this ID were skipped.</translation>
+    </message>
+    <message>
+        <source>Invalid parameters, secret aliases or environment variables.</source>
+        <translation>Invalid parameters, secret aliases or environment variables.</translation>
+    </message>
+    <message>
+        <source>Declare written fields in read or explicitly set allowBlindWrites to true.</source>
+        <translation>Declare written fields in read or explicitly set allowBlindWrites to true.</translation>
+    </message>
+    <message>
+        <source>Enter the required secret %1 in the script parameters.</source>
+        <translation>Enter the required secret %1 in the script parameters.</translation>
+    </message>
+    <message>
         <source>A version 2 manifest with a valid task scope is required.</source>
         <translation>A version 2 manifest with a valid task scope is required.</translation>
     </message>
@@ -238,16 +258,6 @@ Last error: %2</translation>
 </translation>
     </message>
     <message>
-        <location filename="../src/services/automation/AutomationService.cpp" line="276"/>
-        <source>Skipped automation script %1: missing entry.</source>
-        <translation>Skipped automation script %1: missing entry.</translation>
-    </message>
-    <message>
-        <location filename="../src/services/automation/AutomationService.cpp" line="285"/>
-        <source>Skipped automation script %1: entry file does not exist.</source>
-        <translation>Skipped automation script %1: entry file does not exist.</translation>
-    </message>
-    <message>
         <location filename="../src/services/automation/AutomationService.cpp" line="336"/>
         <source>Skipped automation script directory %1: %2</source>
         <translation>Skipped automation script directory %1: %2</translation>
@@ -261,11 +271,6 @@ Last error: %2</translation>
         <location filename="../src/services/automation/AutomationService.cpp" line="415"/>
         <source>Failed to read automation secret %1: %2</source>
         <translation>Failed to read automation secret %1: %2</translation>
-    </message>
-    <message>
-        <location filename="../src/services/automation/AutomationService.cpp" line="420"/>
-        <source>Automation secret %1 is not configured. Run the script&apos;s configuration first.</source>
-        <translation>Automation secret %1 is not configured. Run the script&apos;s configuration first.</translation>
     </message>
     <message>
         <location filename="../src/services/automation/AutomationPythonResolver.cpp" line="107"/>
@@ -292,11 +297,6 @@ Last error: %2</translation>
         <location filename="../src/services/automation/AutomationService.cpp" line="628"/>
         <source>Failed to install automation requirements with exit code %1.</source>
         <translation>Failed to install automation requirements with exit code %1.</translation>
-    </message>
-    <message>
-        <location filename="../src/services/automation/AutomationService.cpp" line="233"/>
-        <source>JSON root must be an object.</source>
-        <translation>JSON root must be an object.</translation>
     </message>
 </context>
 <context>

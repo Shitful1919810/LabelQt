@@ -222,21 +222,27 @@ void validateSerializable(const Project& project)
             if (label.isDeleted())
                 continue;
             if (!std::isfinite(label.position().x()) || !std::isfinite(label.position().y()) ||
-                label.text().contains(QChar::Null) || !label.text().isValidUtf16() || !label.group().isValidUtf16())
+                !label.group().isValidUtf16())
                 invalidDocument();
-            for (const QString& line : normalizedText(label.text()).split(QLatin1Char('\n'))) {
-                if (imageLineRegex.match(line.trimmed()).hasMatch() ||
-                    labelLineRegex.match(line.trimmed()).hasMatch()) {
-                    throw std::runtime_error(
-                        QCoreApplication::translate("LabelPlusDocument",
-                                                    "A label contains a reserved header line. Saving was canceled.")
-                            .toStdString());
-                }
-            }
+            if (const auto valid = LabelPlusDocument::validateLabelText(label.text()); !valid)
+                throw std::runtime_error(valid.error().toStdString());
         }
     }
 }
 } // namespace
+
+std::expected<void, QString> LabelPlusDocument::validateLabelText(const QString& text)
+{
+    if (text.contains(QChar::Null) || !text.isValidUtf16())
+        return std::unexpected(QCoreApplication::translate("LabelPlusDocument", "Invalid LabelPlus document structure."));
+    for (const auto& line : normalizedText(text).split(QLatin1Char('\n'))) {
+        const auto trimmed = line.trimmed();
+        if (imageLineRegex.match(trimmed).hasMatch() || labelLineRegex.match(trimmed).hasMatch())
+            return std::unexpected(QCoreApplication::translate(
+                "LabelPlusDocument", "A label contains a reserved header line. Saving was canceled."));
+    }
+    return {};
+}
 
 bool LabelPlusDocument::isValidGroupName(const QString& group)
 {

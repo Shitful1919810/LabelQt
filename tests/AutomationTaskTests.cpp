@@ -389,6 +389,53 @@ private slots:
         QCOMPARE(host.tasks.submit(task->taskId, {host.change()}, "task").error(), TaskError::Conflict);
     }
 
+    void blindWritesKeepConflictsWithoutExposingValues()
+    {
+        Host host;
+        auto request = host.request();
+        request.readFields.clear();
+        request.writeFields = {ProjectField::Text, ProjectField::Position, ProjectField::Group};
+        const auto snapshot = host.tasks.capture(request);
+        QVERIFY(snapshot);
+        QCOMPARE(snapshot->labels.size(), 1);
+        const auto& label = snapshot->labels.first();
+        QVERIFY(!label.text && !label.position && !label.groupId);
+        QVERIFY(snapshot->groups.isEmpty());
+        QVERIFY(host.editor.commitChanges({host.change()}, "edit"));
+        QCOMPARE(host.tasks.submit(snapshot->taskId, {host.change()}, "task").error(), TaskError::Conflict);
+    }
+
+    void unserializableTextRejectsWholeBatch()
+    {
+        for (const auto& text :
+             QStringList{QString(QChar::Null), QString(QChar(0xd800)), "text\r\n  >>>>>>>>[b.png]<<<<<<<<  \rmore",
+                         "text\r----------------[1]----------------[0.2,0.3,1]"}) {
+            Host host;
+            auto request = host.request();
+            request.pages.unite(host.request(1).pages);
+            request.writePages = request.pages;
+            request.allowCreate = true;
+            for (const bool create : {false, true}) {
+                const auto snapshot = host.tasks.capture(request);
+                QVERIFY(snapshot);
+                auto bad = host.change(1);
+                bad.text = text;
+                if (create) {
+                    bad.labelId = {};
+                    bad.groupId = host.project().groupId("dialog");
+                    bad.position = QPointF(0.1, 0.2);
+                }
+                QCOMPARE(host.tasks.submit(snapshot->taskId, {host.change(), bad}, "task").error(),
+                         TaskError::InvalidChange);
+                QCOMPARE(host.project().images()[0].labels[0].text(), QString("a"));
+                QCOMPARE(host.project().images()[1].labels.size(), 1);
+                QCOMPARE(host.project().images()[1].labels[0].text(), QString("b"));
+                QVERIFY(!host.undo.canUndo());
+                QVERIFY(!host.controller.isDirty());
+            }
+        }
+    }
+
     void failedBatchIsAtomicAndCapabilityLimited()
     {
         Host host;

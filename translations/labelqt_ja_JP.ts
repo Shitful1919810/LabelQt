@@ -217,6 +217,26 @@
 <context>
     <name>AutomationService</name>
     <message>
+        <source>Invalid or changed script package. Check its manifest, IDs and local files, then refresh scripts.</source>
+        <translation>スクリプトパッケージが無効か変更されています。マニフェスト、ID、パッケージ内のファイルを確認し、スクリプトを再読み込みしてください。</translation>
+    </message>
+    <message>
+        <source>Duplicate automation ID %1. All commands with this ID were skipped.</source>
+        <translation>自動化 ID %1 が重複しています。この ID のコマンドをすべてスキップしました。</translation>
+    </message>
+    <message>
+        <source>Invalid parameters, secret aliases or environment variables.</source>
+        <translation>パラメーター、シークレットの別名、または環境変数が無効です。</translation>
+    </message>
+    <message>
+        <source>Declare written fields in read or explicitly set allowBlindWrites to true.</source>
+        <translation>書き込むフィールドを read に指定するか、allowBlindWrites を明示的に true に設定してください。</translation>
+    </message>
+    <message>
+        <source>Enter the required secret %1 in the script parameters.</source>
+        <translation>スクリプトのパラメーターに必須のシークレット %1 を入力してください。</translation>
+    </message>
+    <message>
         <source>A version 2 manifest with a valid task scope is required.</source>
         <translation>バージョン 2 で有効なタスク範囲を持つマニフェストが必要です。</translation>
     </message>
@@ -238,16 +258,6 @@ Last error: %2</source>
 </translation>
     </message>
     <message>
-        <location filename="../src/services/automation/AutomationService.cpp" line="276"/>
-        <source>Skipped automation script %1: missing entry.</source>
-        <translation>自動化スクリプト %1 をスキップしました: entry がありません。</translation>
-    </message>
-    <message>
-        <location filename="../src/services/automation/AutomationService.cpp" line="285"/>
-        <source>Skipped automation script %1: entry file does not exist.</source>
-        <translation>自動化スクリプト %1 をスキップしました: エントリーファイルが存在しません。</translation>
-    </message>
-    <message>
         <location filename="../src/services/automation/AutomationService.cpp" line="336"/>
         <source>Skipped automation script directory %1: %2</source>
         <translation>自動化スクリプトディレクトリ %1 をスキップしました: %2</translation>
@@ -261,11 +271,6 @@ Last error: %2</source>
         <location filename="../src/services/automation/AutomationService.cpp" line="415"/>
         <source>Failed to read automation secret %1: %2</source>
         <translation>自動化シークレット %1 を読み込めませんでした: %2</translation>
-    </message>
-    <message>
-        <location filename="../src/services/automation/AutomationService.cpp" line="420"/>
-        <source>Automation secret %1 is not configured. Run the script&apos;s configuration first.</source>
-        <translation>自動化シークレット %1 が設定されていません。先にこのスクリプトの設定を実行してください。</translation>
     </message>
     <message>
         <location filename="../src/services/automation/AutomationPythonResolver.cpp" line="107"/>
@@ -292,11 +297,6 @@ Last error: %2</source>
         <location filename="../src/services/automation/AutomationService.cpp" line="628"/>
         <source>Failed to install automation requirements with exit code %1.</source>
         <translation>自動化の依存関係のインストールに失敗しました。終了コード: %1。</translation>
-    </message>
-    <message>
-        <location filename="../src/services/automation/AutomationService.cpp" line="233"/>
-        <source>JSON root must be an object.</source>
-        <translation>JSON のルートはオブジェクトである必要があります。</translation>
     </message>
 </context>
 <context>

@@ -5,8 +5,43 @@ import tempfile
 import unittest
 from uuid import uuid4
 
+from devtool import validate_manifest
+
 sys.path.insert(0, str(pathlib.Path(__file__).parent / "official" / "sdk"))
 from labelqt_task import Task
+
+
+class ManifestTests(unittest.TestCase):
+    def test_validate_bindings_and_write_only_fields(self):
+        with tempfile.TemporaryDirectory() as root:
+            package = pathlib.Path(root) / "sample"
+            package.mkdir()
+            path = package / "script.json"
+            (package / "main.py").write_text("pass", encoding="utf-8")
+            (package.parent / "outside.py").write_text("pass", encoding="utf-8")
+            task = {"scope": "currentPage", "read": [], "write": ["text"], "allowBlindWrites": True}
+            entry = {
+                "name": "Sample", "id": "test", "entry": "main.py", "task": task,
+                "parameters": [{"key": "password", "type": "secret", "secretKey": "key"}],
+                "secrets": [{"key": "key", "environment": "TEST_TOKEN"}],
+            }
+
+            def validate(*commands):
+                manifest = {"apiVersion": 2, "name": "Tools", "scripts": commands}
+                path.write_text(json.dumps(manifest), encoding="utf-8")
+                return validate_manifest(path, package.parent)
+
+            self.assertFalse(validate(entry))
+            self.assertTrue(validate(entry, entry))
+            for change in (
+                {"task": dict(task, allowBlindWrites=False)}, {"task": dict(task, scope=[])},
+                {"id": "bad:id"}, {"entry": "../outside.py"}, {"entry": str(package / "main.py")},
+                {"environment": {"test_token": "collision"}}, {"parameters": None}, {"secrets": []},
+                {"parameters": [{"type": "secret", "key": "key", "default": "not-allowed"}]},
+                {"secrets": [{"key": "key", "environment": "bad=name"}]},
+            ):
+                with self.subTest(change=change):
+                    self.assertTrue(validate(entry | change))
 
 
 class TaskTests(unittest.TestCase):

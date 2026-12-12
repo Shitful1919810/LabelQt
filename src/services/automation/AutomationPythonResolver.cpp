@@ -1,7 +1,5 @@
 #include "services/automation/AutomationPythonResolver.h"
 
-#include "core/CommandLineUtils.h"
-
 #include <QCoreApplication>
 #include <QDir>
 #include <QFileInfo>
@@ -11,13 +9,6 @@
 
 namespace labelqt::services::AutomationPythonResolver {
 namespace {
-QString commandDisplayText(const QString& program, const QStringList& arguments)
-{
-    QStringList command = {program};
-    command.append(arguments);
-    return labelqt::core::joinCommandLine(command);
-}
-
 void appendPythonCommand(QVector<AutomationPythonCommand>* commands, const QString& program,
                          const QStringList& arguments)
 {
@@ -28,7 +19,6 @@ void appendPythonCommand(QVector<AutomationPythonCommand>* commands, const QStri
     AutomationPythonCommand command;
     command.program = program.trimmed();
     command.arguments = arguments;
-    command.displayText = commandDisplayText(command.program, command.arguments);
     const auto duplicate = std::ranges::find_if(*commands, [&command](const auto& candidate) {
         return candidate.program == command.program && candidate.arguments == command.arguments;
     });
@@ -101,7 +91,7 @@ QString unavailableError(const QVector<AutomationPythonCommand>& candidates, con
     QStringList triedPrograms;
     triedPrograms.reserve(candidates.size());
     for (const AutomationPythonCommand& command : candidates) {
-        triedPrograms.append(command.displayText);
+        triedPrograms.append(command.program);
     }
     // clang-format off
     return QCoreApplication::translate("AutomationService", "Python was not found. Install Python 3, configure the Python command in Preferences, or place a portable Python runtime next to LabelQt.\n\nTried: %1\nLast error: %2")

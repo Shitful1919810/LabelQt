@@ -1,16 +1,16 @@
 #include "services/automation/AutomationService.h"
 
-#include "core/CommandLineUtils.h"
+#include "core/AtomicFileWriter.h"
 #include "core/RuntimePaths.h"
 #include "services/automation/AutomationManifestParser.h"
 #include "services/automation/AutomationPythonResolver.h"
 #include "services/automation/SecretStore.h"
+#include "services/io/BoundedJsonIo.h"
 
 #include <QCoreApplication>
+#include <QCryptographicHash>
 #include <QDir>
-#include <QFile>
 #include <QFileInfo>
-#include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QProcess>
@@ -18,7 +18,6 @@
 #include <QTemporaryDir>
 #include <QTimer>
 
-#include <algorithm>
 #include <expected>
 #include <optional>
 #include <utility>
@@ -30,81 +29,21 @@ constexpr int automationTimeoutMs = 300000;
 constexpr int automationProcessStopWaitMs = 3000;
 constexpr int automationLogMaxCharacters = 1024 * 1024;
 
-QString commandDisplayText(const QString& program, const QStringList& arguments)
-{
-    QStringList command = {program};
-    command.append(arguments);
-    return labelqt::core::joinCommandLine(command);
-}
+const QString keychainService = QStringLiteral("LabelQt.Automation");
 
-bool writeJsonFile(const QString& path, const QJsonObject& object, QString* error)
+QProcessEnvironment pythonEnvironment()
 {
-    QFile file(path);
-    if (!file.open(QIODevice::WriteOnly | QIODevice::Truncate)) {
-        if (error != nullptr) {
-            *error = file.errorString();
-        }
-        return false;
+    const auto system = QProcessEnvironment::systemEnvironment();
+    QProcessEnvironment environment;
+    for (const auto& key :
+         {"PATH", "SystemRoot", "SystemDrive", "COMSPEC", "PATHEXT", "WINDIR", "TEMP", "TMP", "TMPDIR", "HOME",
+          "USERPROFILE", "APPDATA", "LOCALAPPDATA", "LANG", "LC_ALL", "VIRTUAL_ENV", "SSL_CERT_FILE", "SSL_CERT_DIR"}) {
+        if (system.contains(key))
+            environment.insert(key, system.value(key));
     }
-    const QByteArray data = QJsonDocument(object).toJson(QJsonDocument::Indented);
-    if (file.write(data) != data.size()) {
-        if (error != nullptr) {
-            *error = file.errorString();
-        }
-        return false;
-    }
-    return true;
-}
-
-bool readJsonFile(const QString& path, QJsonObject* object, QString* error)
-{
-    QFile file(path);
-    if (!file.open(QIODevice::ReadOnly)) {
-        if (error != nullptr) {
-            *error = file.errorString();
-        }
-        return false;
-    }
-
-    QJsonParseError parseError;
-    constexpr qint64 maxJsonBytes = 16 * 1024 * 1024;
-    const QByteArray bytes = file.read(maxJsonBytes + 1);
-    if (bytes.size() > maxJsonBytes || file.error() != QFileDevice::NoError) {
-        if (error != nullptr)
-            *error = QCoreApplication::translate(
-                "AutomationController",
-                "The script returned invalid or unauthorized changes. No changes were applied.");
-        return false;
-    }
-    const QJsonDocument document = QJsonDocument::fromJson(bytes, &parseError);
-    if (parseError.error != QJsonParseError::NoError) {
-        if (error != nullptr) {
-            *error = parseError.errorString();
-        }
-        return false;
-    }
-    if (!document.isObject()) {
-        if (error != nullptr) {
-            *error = QCoreApplication::translate("AutomationService", "JSON root must be an object.");
-        }
-        return false;
-    }
-    *object = document.object();
-    return true;
-}
-
-QString scriptIdForDirectory(const QFileInfo& scriptDirectory, bool official)
-{
-    return QStringLiteral("%1:%2").arg(official ? QStringLiteral("official") : QStringLiteral("custom"),
-                                       scriptDirectory.fileName());
-}
-
-QString scriptLocation(const QFileInfo& scriptDirectory, const QString& scriptName = {})
-{
-    if (scriptName.trimmed().isEmpty()) {
-        return scriptDirectory.fileName();
-    }
-    return QStringLiteral("%1/%2").arg(scriptDirectory.fileName(), scriptName);
+    environment.insert("PYTHONUTF8", "1");
+    environment.insert("PYTHONIOENCODING", "utf-8");
+    return environment;
 }
 
 void appendLog(QString* log, const QString& text)
@@ -120,127 +59,24 @@ void appendLog(QString* log, const QString& text)
     }
 }
 
-bool appendScriptFromManifest(QVector<AutomationScript>* scripts, const QFileInfo& scriptDirectory,
-                              const QJsonObject& directoryManifest, const QJsonObject& scriptManifest, bool official,
-                              int directoryIndex, int scriptIndex, QStringList* warnings)
-{
-    const QString entry = scriptManifest.value(QStringLiteral("entry")).toString();
-    if (entry.trimmed().isEmpty()) {
-        if (warnings != nullptr) {
-            warnings->append(
-                QCoreApplication::translate("AutomationService", "Skipped automation script %1: missing entry.")
-                    .arg(scriptLocation(scriptDirectory, scriptManifest.value(QStringLiteral("name")).toString())));
-        }
-        return false;
-    }
-
-    const QString entryPath = QDir(scriptDirectory.absoluteFilePath()).filePath(entry);
-    if (!QFileInfo::exists(entryPath)) {
-        if (warnings != nullptr) {
-            warnings->append(QCoreApplication::translate("AutomationService",
-                                                         "Skipped automation script %1: entry file does not exist.")
-                                 .arg(scriptLocation(scriptDirectory, entry)));
-        }
-        return false;
-    }
-
-    const auto task = AutomationProtocol::parseTaskSpec(scriptManifest.value("task").toObject());
-    if (directoryManifest.value("apiVersion") != QJsonValue(AutomationProtocol::version) || !task) {
-        if (warnings)
-            warnings->append(
-                QCoreApplication::translate("AutomationService", "Skipped automation script directory %1: %2")
-                    .arg(scriptDirectory.fileName(),
-                         QCoreApplication::translate("AutomationService",
-                                                     "A version 2 manifest with a valid task scope is required.")));
-        return false;
-    }
-    AutomationScript script;
-    script.task = *task;
-    const QString scriptId = scriptManifest.value(QStringLiteral("id")).toString(QString::number(scriptIndex));
-    script.id = QStringLiteral("%1:%2").arg(
-        scriptIdForDirectory(scriptDirectory, official),
-        directoryManifest.contains(QStringLiteral("scripts")) ? scriptId : QStringLiteral("single"));
-    script.name = scriptManifest.value(QStringLiteral("name")).toString(scriptDirectory.fileName());
-    script.description = scriptManifest.value(QStringLiteral("description"))
-                             .toString(directoryManifest.value(QStringLiteral("description")).toString());
-    script.directoryName = directoryManifest.value(QStringLiteral("name")).toString(scriptDirectory.fileName());
-    script.directoryPath = scriptDirectory.absoluteFilePath();
-    script.entryPath = entryPath;
-    script.parameters = AutomationManifestParser::parametersFromManifest(scriptManifest);
-    script.secrets = AutomationManifestParser::secretsFromManifest(scriptManifest);
-    script.environment = AutomationManifestParser::environmentFromManifest(scriptManifest);
-    script.official = official;
-    script.directoryOrder = directoryIndex;
-    script.scriptOrder = scriptIndex;
-    scripts->append(script);
-    return true;
-}
-
 } // namespace
 
 QVector<AutomationScript> AutomationService::discoverScripts(QStringList* warnings)
 {
-    QVector<AutomationScript> scripts;
-    const QStringList roots = scriptsRootCandidates();
-    for (const QString& rootPath : roots) {
-        const QDir root(rootPath);
-        if (!root.exists()) {
-            continue;
-        }
+    return AutomationManifestParser::discover(labelqt::core::automationScriptsRootCandidates(), warnings);
+}
 
-        const bool official = root.dirName() == QStringLiteral("official");
-        const QFileInfoList scriptDirectories = root.entryInfoList(QDir::Dirs | QDir::NoDotAndDotDot, QDir::Name);
-        int directoryIndex = 0;
-        for (const QFileInfo& scriptDirectory : scriptDirectories) {
-            const QString manifestPath =
-                QDir(scriptDirectory.absoluteFilePath()).filePath(QStringLiteral("script.json"));
-            if (!QFileInfo::exists(manifestPath))
-                continue;
-            QJsonObject manifest;
-            QString error;
-            if (!readJsonFile(manifestPath, &manifest, &error)) {
-                if (warnings != nullptr) {
-                    warnings->append(
-                        QCoreApplication::translate("AutomationService", "Skipped automation script directory %1: %2")
-                            .arg(scriptDirectory.fileName(), error));
-                }
-                ++directoryIndex;
-                continue;
-            }
-
-            const QJsonArray scriptArray = manifest.value(QStringLiteral("scripts")).toArray();
-            if (!scriptArray.isEmpty()) {
-                int scriptIndex = 0;
-                for (const QJsonValue& scriptValue : scriptArray) {
-                    appendScriptFromManifest(&scripts, scriptDirectory, manifest, scriptValue.toObject(), official,
-                                             directoryIndex, scriptIndex, warnings);
-                    ++scriptIndex;
-                }
-            }
-            else {
-                appendScriptFromManifest(&scripts, scriptDirectory, manifest, manifest, official, directoryIndex, 0,
-                                         warnings);
-            }
-            ++directoryIndex;
-        }
-    }
-
-    std::sort(scripts.begin(), scripts.end(), [](const AutomationScript& lhs, const AutomationScript& rhs) {
-        if (lhs.official != rhs.official) {
-            return lhs.official;
-        }
-        const int directoryCompare = QString::localeAwareCompare(lhs.directoryName, rhs.directoryName);
-        if (directoryCompare != 0) {
-            return directoryCompare < 0;
-        }
-        return lhs.scriptOrder < rhs.scriptOrder;
-    });
-    return scripts;
+QString AutomationService::secretAccount(const AutomationScript& script, const QString& alias)
+{
+    return QString::fromLatin1(
+        QCryptographicHash::hash(script.packageFingerprint + alias.toUtf8(), QCryptographicHash::Sha256).toHex());
 }
 
 std::expected<void, QString> AutomationService::tryStoreParameterSecrets(const AutomationScript& script,
                                                                          const QMap<QString, QString>& secrets)
 {
+    if (!secrets.isEmpty() && !AutomationManifestParser::isCurrent(script))
+        return std::unexpected(AutomationManifestParser::packageError());
     for (const AutomationParameter& parameter : script.parameters) {
         if (parameter.type.compare(QStringLiteral("secret"), Qt::CaseInsensitive) != 0 ||
             !secrets.contains(parameter.secretKey)) {
@@ -248,7 +84,7 @@ std::expected<void, QString> AutomationService::tryStoreParameterSecrets(const A
         }
 
         const std::expected<void, QString> result = SecretStore::tryWriteText(
-            parameter.secretService, parameter.secretAccount, secrets.value(parameter.secretKey));
+            keychainService, secretAccount(script, parameter.secretKey), secrets.value(parameter.secretKey));
         if (!result.has_value()) {
             return std::unexpected(
                 QCoreApplication::translate("AutomationService", "Failed to store automation secret %1: %2")
@@ -273,10 +109,12 @@ bool AutomationService::storeParameterSecrets(const AutomationScript& script, co
 
 std::expected<QMap<QString, QString>, QString> AutomationService::trySecretEnvironment(const AutomationScript& script)
 {
+    if (!script.secrets.isEmpty() && !AutomationManifestParser::isCurrent(script))
+        return std::unexpected(AutomationManifestParser::packageError());
     QMap<QString, QString> environment;
     for (const AutomationSecret& secret : script.secrets) {
         const std::expected<std::optional<QString>, QString> result =
-            SecretStore::tryReadText(secret.service, secret.account);
+            SecretStore::tryReadText(keychainService, secretAccount(script, secret.key));
         if (!result.has_value()) {
             return std::unexpected(
                 QCoreApplication::translate("AutomationService", "Failed to read automation secret %1: %2")
@@ -285,9 +123,8 @@ std::expected<QMap<QString, QString>, QString> AutomationService::trySecretEnvir
         if (!result->has_value() || result->value().isEmpty()) {
             if (secret.required) {
                 return std::unexpected(
-                    QCoreApplication::translate(
-                        "AutomationService",
-                        "Automation secret %1 is not configured. Run the script's configuration first.")
+                    QCoreApplication::translate("AutomationService",
+                                                "Enter the required secret %1 in the script parameters.")
                         .arg(secret.label));
             }
             continue;
@@ -351,32 +188,12 @@ void AutomationRunner::start(const AutomationScript& script, const ProjectTaskSn
     m_environmentOverrides = environmentOverrides;
     m_pythonSettings = std::move(pythonSettings);
     m_pythonCandidates = AutomationPythonResolver::candidates(m_pythonSettings);
-    m_candidateIndex = 0;
+    m_candidateIndex = -1;
     m_lastFailure = {};
     m_cancelRequested = false;
     m_running = true;
 
-    m_temporaryDirectory = std::make_unique<QTemporaryDir>();
-    if (!m_temporaryDirectory->isValid()) {
-        AutomationRunResult result;
-        result.error = QStringLiteral("Failed to create a temporary directory.");
-        finishWithResult(result);
-        return;
-    }
-
-    const QString inputPath = m_temporaryDirectory->filePath(QStringLiteral("input.json"));
-    m_outputPath = m_temporaryDirectory->filePath(QStringLiteral("output.json"));
-    QString error;
-    if (!writeJsonFile(inputPath, AutomationProtocol::input(snapshot, parameters, selection), &error)) {
-        AutomationRunResult result;
-        result.error = QStringLiteral("Failed to write automation input: %1").arg(error);
-        finishWithResult(result);
-        return;
-    }
-
-    m_scriptArguments = {script.entryPath, QStringLiteral("--input"), inputPath, QStringLiteral("--output"),
-                         m_outputPath};
-    m_requirementsPath = QDir(script.directoryPath).filePath(QStringLiteral("requirements.txt"));
+    m_input = AutomationProtocol::input(snapshot, parameters, selection);
     startNextCandidate();
 }
 
@@ -400,55 +217,82 @@ void AutomationRunner::startNextCandidate()
         finishWithResult(m_lastFailure);
         return;
     }
-    if (m_candidateIndex < m_pythonCandidates.size()) {
-        const AutomationPythonCommand command = m_pythonCandidates.at(m_candidateIndex);
-        ++m_candidateIndex;
-
-        if (m_pythonSettings.autoInstallRequirements && QFileInfo::exists(m_requirementsPath)) {
-            QStringList installArguments = {QStringLiteral("-m"), QStringLiteral("pip"), QStringLiteral("install"),
-                                            QStringLiteral("-r"), m_requirementsPath};
-            if (!m_pythonSettings.pipIndexUrl.trimmed().isEmpty()) {
-                installArguments.append({QStringLiteral("-i"), m_pythonSettings.pipIndexUrl.trimmed()});
-            }
-            startProcess(command, installArguments, RunPhase::InstallRequirements);
-        }
-        else {
-            startProcess(command, m_scriptArguments, RunPhase::RunScript);
-        }
+    if (++m_candidateIndex >= m_pythonCandidates.size()) {
+        m_lastFailure.error = AutomationPythonResolver::unavailableError(m_pythonCandidates, m_lastFailure.error);
+        finishWithResult(m_lastFailure);
         return;
     }
 
-    m_lastFailure.error = AutomationPythonResolver::unavailableError(m_pythonCandidates, m_lastFailure.error);
-    finishWithResult(m_lastFailure);
+    const bool install = m_pythonSettings.autoInstallRequirements &&
+                         QFileInfo::exists(QDir(m_script.directoryPath).filePath("requirements.txt"));
+    startProcess(install ? RunPhase::InstallRequirements : RunPhase::RunScript);
 }
 
-void AutomationRunner::startProcess(AutomationPythonCommand command, QStringList arguments, RunPhase phase)
+void AutomationRunner::startProcess(RunPhase phase)
 {
     if (m_process != nullptr) {
         m_process->disconnect(this);
         m_process->deleteLater();
         m_process = nullptr;
     }
+    if (!AutomationManifestParser::isCurrent(m_script)) {
+        m_lastFailure.error = AutomationManifestParser::packageError();
+        finishWithResult(m_lastFailure);
+        return;
+    }
+    // Never share a working directory, task file or script overrides with the installer.
+    m_temporaryDirectory = std::make_unique<QTemporaryDir>();
+    if (!m_temporaryDirectory->isValid()) {
+        m_lastFailure.error = m_temporaryDirectory->errorString();
+        finishWithResult(m_lastFailure);
+        return;
+    }
 
-    m_currentPythonCommand = command;
+    const auto& command = m_pythonCandidates.at(m_candidateIndex);
     m_phase = phase;
-    arguments = command.arguments + arguments;
+    QStringList arguments = command.arguments;
+    auto environment = pythonEnvironment();
+    QString workingDirectory = m_temporaryDirectory->path();
+    if (phase == RunPhase::InstallRequirements) {
+        arguments.append(
+            {"-I", "-m", "pip", "install", "-r", QDir(m_script.directoryPath).filePath("requirements.txt")});
+        if (!m_pythonSettings.pipIndexUrl.trimmed().isEmpty())
+            arguments.append({"-i", m_pythonSettings.pipIndexUrl.trimmed()});
+    }
+    else {
+        const auto inputPath = m_temporaryDirectory->filePath("input.json");
+        const auto written =
+            labelqt::core::AtomicFileWriter::writeNew(inputPath, QJsonDocument(m_input).toJson(QJsonDocument::Compact));
+        if (!written) {
+            m_lastFailure.error = written.error();
+            finishWithResult(m_lastFailure);
+            return;
+        }
+        m_outputPath = m_temporaryDirectory->filePath("output.json");
+        arguments.append({m_script.entryPath, "--input", inputPath, "--output", m_outputPath});
+        workingDirectory = m_script.directoryPath;
+        for (auto it = m_script.environment.cbegin(); it != m_script.environment.cend(); ++it)
+            environment.insert(it.key(), it.value());
+        for (const auto& secret : m_script.secrets) {
+            environment.remove(secret.environment);
+            if (m_environmentOverrides.contains(secret.environment))
+                environment.insert(secret.environment, m_environmentOverrides.value(secret.environment));
+        }
+    }
 
     m_process = new QProcess(this);
-    m_process->setWorkingDirectory(m_script.directoryPath);
-    QProcessEnvironment processEnvironment = QProcessEnvironment::systemEnvironment();
-    processEnvironment.insert(QStringLiteral("PYTHONUTF8"), QStringLiteral("1"));
-    processEnvironment.insert(QStringLiteral("PYTHONIOENCODING"), QStringLiteral("utf-8"));
-    for (auto it = m_script.environment.constBegin(); it != m_script.environment.constEnd(); ++it) {
-        processEnvironment.insert(it.key(), it.value());
-    }
-    for (auto it = m_environmentOverrides.constBegin(); it != m_environmentOverrides.constEnd(); ++it) {
-        processEnvironment.insert(it.key(), it.value());
-    }
-    m_process->setProcessEnvironment(processEnvironment);
+    m_process->setWorkingDirectory(workingDirectory);
+    m_process->setProcessEnvironment(environment);
 
-    connect(m_process, &QProcess::readyReadStandardOutput, this, &AutomationRunner::appendProcessOutput);
-    connect(m_process, &QProcess::readyReadStandardError, this, &AutomationRunner::appendProcessOutput);
+    // Redaction by chunk cannot protect a credential split across writes or streams.
+    if (phase == RunPhase::InstallRequirements || !m_environmentOverrides.isEmpty()) {
+        m_process->setStandardOutputFile(QProcess::nullDevice());
+        m_process->setStandardErrorFile(QProcess::nullDevice());
+    }
+    else {
+        connect(m_process, &QProcess::readyReadStandardOutput, this, &AutomationRunner::appendProcessOutput);
+        connect(m_process, &QProcess::readyReadStandardError, this, &AutomationRunner::appendProcessOutput);
+    }
     connect(m_process, &QProcess::started, this, &AutomationRunner::handleStarted);
     connect(m_process, &QProcess::errorOccurred, this, &AutomationRunner::handleError);
     connect(m_process, qOverload<int, QProcess::ExitStatus>(&QProcess::finished), this,
@@ -466,15 +310,14 @@ void AutomationRunner::handleStarted()
         const QString phaseText = m_phase == RunPhase::InstallRequirements
                                       ? QCoreApplication::translate("AutomationService", "Installing requirements")
                                       : QCoreApplication::translate("AutomationService", "Running script");
-        emit standardOutputReceived(
-            QStringLiteral("%1: %2\n")
-                .arg(phaseText, commandDisplayText(m_process->program(), m_process->arguments())));
+        emit standardOutputReceived(phaseText + QLatin1Char('\n'));
     }
 }
 
 void AutomationRunner::handleFinished(int exitCode, QProcess::ExitStatus exitStatus)
 {
-    appendProcessOutput();
+    if (m_phase == RunPhase::RunScript && m_environmentOverrides.isEmpty())
+        appendProcessOutput();
     if (m_timeoutTimer != nullptr) {
         m_timeoutTimer->stop();
     }
@@ -482,10 +325,6 @@ void AutomationRunner::handleFinished(int exitCode, QProcess::ExitStatus exitSta
     if (m_cancelRequested) {
         AutomationRunResult result;
         result.error = QStringLiteral("Automation script was canceled.");
-        if (m_process != nullptr) {
-            appendLog(&result.standardOutput, QString::fromUtf8(m_process->readAllStandardOutput()));
-            appendLog(&result.standardError, QString::fromUtf8(m_process->readAllStandardError()));
-        }
         finishWithResult(result);
         return;
     }
@@ -502,19 +341,20 @@ void AutomationRunner::handleFinished(int exitCode, QProcess::ExitStatus exitSta
     }
 
     if (m_phase == RunPhase::InstallRequirements) {
-        startProcess(m_currentPythonCommand, m_scriptArguments, RunPhase::RunScript);
+        startProcess(RunPhase::RunScript);
         return;
     }
 
-    QJsonObject output;
-    QString error;
-    if (!readJsonFile(m_outputPath, &output, &error)) {
-        m_lastFailure.error = QStringLiteral("Failed to read automation output: %1").arg(error);
+    const auto output = BoundedJsonIo::read(
+        m_outputPath, {BoundedJsonIo::SnapshotBytes, 120000},
+        QCoreApplication::translate("AutomationController",
+                                    "The script returned invalid or unauthorized changes. No changes were applied."));
+    if (!output) {
+        m_lastFailure.error = output.error();
         finishWithResult(m_lastFailure);
         return;
     }
-
-    const auto parsedResult = AutomationProtocol::result(output);
+    const auto parsedResult = AutomationProtocol::result(*output);
     if (!parsedResult.has_value()) {
         m_lastFailure.error = parsedResult.error();
         finishWithResult(m_lastFailure);
@@ -595,13 +435,10 @@ void AutomationRunner::finishWithResult(AutomationRunResult result)
     }
 
     m_running = false;
+    m_input = {};
+    m_environmentOverrides.clear();
     m_temporaryDirectory.reset();
     emit finished(result);
-}
-
-QStringList AutomationService::scriptsRootCandidates()
-{
-    return labelqt::core::automationScriptsRootCandidates();
 }
 
 } // namespace labelqt::services

@@ -1,9 +1,11 @@
 #include "core/AppPreferences.h"
+#include "core/AtomicFileWriter.h"
 #include "core/Label.h"
 #include "core/LabelPlusDocument.h"
 #include "core/Project.h"
 #include "core/ProjectMetadataService.h"
 #include "mobile/MobileLabelModel.h"
+#include "services/automation/AutomationManifestParser.h"
 #include "services/automation/AutomationService.h"
 #include "services/label/LabelClipboardService.h"
 #include "services/label/LabelEditController.h"
@@ -600,11 +602,12 @@ private slots:
         scriptFile.write("print('should not run')\n");
         scriptFile.close();
 
-        labelqt::services::AutomationScript script;
-        script.id = QStringLiteral("test:missing-python");
-        script.name = QStringLiteral("Missing Python");
-        script.directoryPath = directory.path();
-        script.entryPath = scriptPath;
+        QVERIFY(labelqt::core::AtomicFileWriter::write(directory.filePath("script.json"), R"({
+            "apiVersion":2, "entry":"script.py", "name":"Missing Python",
+            "task":{"scope":"project","read":[],"write":[]}})"));
+        const auto package = labelqt::services::AutomationManifestParser::parsePackage(directory.path(), false);
+        QVERIFY(package);
+        const auto& script = package->first();
 
         labelqt::services::AutomationPythonSettings pythonSettings;
         pythonSettings.command = directory.filePath(QStringLiteral("definitely_missing_python"));

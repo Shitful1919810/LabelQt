@@ -485,10 +485,12 @@ Python 返回字段变更，宿主验证权限与版本后一次性应用并注�
 
 - [开发指南与 v2 SDK](docs/automation-scripting.md)：清单、范围、输入/输出、SDK 用法、密钥与示例。
 - [宿主基础契约](docs/automation-foundation.md)：身份、版本、依赖、统一提交与线程规则。
+- [第三方自动化实施计划](docs/automation-v3-plan.md)：v2 加固、命令审核、分组编辑、翻译与自动打标的交付顺序。
 - `scripts/official/test` 提供字数统计、所选文本处理和新增标签示例，仅用于开发构建，不进入发行包。
 - `scripts/official/sdk/labelqt_task.py` 仅依赖 Python 标准库；没有捆绑模型或网络服务。
 
-密钥仍通过 QtKeychain 保存并注入子进程环境，不能写入 JSON、日志或工程文件。
+密钥由 QtKeychain 按安装位置和命令隔离，仅注入对应脚本，不传给依赖安装进程。
+从旧版升级时请重新绑定密钥，检查脚本是否依赖隐式读取写入字段，详见开发指南。
 只运行可信脚本：独立进程隔离不等于磁盘/网络访问沙箱。
 
 ## 开发检查

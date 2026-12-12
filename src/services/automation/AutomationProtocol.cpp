@@ -56,8 +56,12 @@ std::expected<QSet<ProjectField>, QString> fields(const QJsonValue& value, bool 
 
 std::expected<AutomationTaskSpec, QString> parseTaskSpec(const QJsonObject& object)
 {
-    if (!keys(object, {"scope", "read", "write", "allowCreate", "pageOrder", "groups", "metadata"}))
-        return std::unexpected(invalid());
+    const auto invalidScope = [] {
+        return std::unexpected(QCoreApplication::translate(
+            "AutomationService", "A version 2 manifest with a valid task scope is required."));
+    };
+    if (!keys(object, {"scope", "read", "write", "allowCreate", "pageOrder", "groups", "metadata", "allowBlindWrites"}))
+        return invalidScope();
     AutomationTaskSpec spec;
     const auto scope = object.value("scope").toString();
     if (scope == "project")
@@ -67,22 +71,26 @@ std::expected<AutomationTaskSpec, QString> parseTaskSpec(const QJsonObject& obje
     else if (scope == "selectedLabels")
         spec.scope = AutomationScope::SelectedLabels;
     else
-        return std::unexpected(invalid());
+        return invalidScope();
     const auto read = fields(object.value("read"), false);
     const auto write = fields(object.value("write"), true);
     if (!read || !write)
-        return std::unexpected(invalid());
+        return invalidScope();
     spec.readFields = *read;
     spec.writeFields = *write;
-    for (const auto& key : {"allowCreate", "pageOrder", "groups", "metadata"})
+    for (const auto& key : {"allowCreate", "pageOrder", "groups", "metadata", "allowBlindWrites"})
         if (object.contains(key) && !object.value(key).isBool())
-            return std::unexpected(invalid());
+            return invalidScope();
+    // Older v2 hosts disclosed write targets too. Never silently replace those values with None.
+    if (!object.value("allowBlindWrites").toBool() && !(*read | QSet{ProjectField::Deleted}).contains(*write))
+        return std::unexpected(QCoreApplication::translate(
+            "AutomationService", "Declare written fields in read or explicitly set allowBlindWrites to true."));
     spec.allowCreate = object.value("allowCreate").toBool();
     spec.pageOrder = object.value("pageOrder").toBool();
     spec.groups = object.value("groups").toBool();
     spec.metadata = object.value("metadata").toBool();
     if (spec.allowCreate && spec.scope == AutomationScope::SelectedLabels)
-        return std::unexpected(invalid());
+        return invalidScope();
     return spec;
 }
 

@@ -217,6 +217,26 @@
 <context>
     <name>AutomationService</name>
     <message>
+        <source>Invalid or changed script package. Check its manifest, IDs and local files, then refresh scripts.</source>
+        <translation>指令碼套件無效或已變更。請檢查清單、ID 和套件內檔案，然後重新整理指令碼。</translation>
+    </message>
+    <message>
+        <source>Duplicate automation ID %1. All commands with this ID were skipped.</source>
+        <translation>自動化 ID %1 重複，已略過使用該 ID 的所有命令。</translation>
+    </message>
+    <message>
+        <source>Invalid parameters, secret aliases or environment variables.</source>
+        <translation>參數、金鑰別名或環境變數無效。</translation>
+    </message>
+    <message>
+        <source>Declare written fields in read or explicitly set allowBlindWrites to true.</source>
+        <translation>請在 read 中宣告要寫入的欄位，或明確設定 allowBlindWrites 為 true。</translation>
+    </message>
+    <message>
+        <source>Enter the required secret %1 in the script parameters.</source>
+        <translation>請在指令碼參數中填入必要的金鑰 %1。</translation>
+    </message>
+    <message>
         <source>A version 2 manifest with a valid task scope is required.</source>
         <translation>需要版本為 2 且任務範圍有效的指令碼清單。</translation>
     </message>
@@ -238,16 +258,6 @@ Last error: %2</source>
 </translation>
     </message>
     <message>
-        <location filename="../src/services/automation/AutomationService.cpp" line="276"/>
-        <source>Skipped automation script %1: missing entry.</source>
-        <translation>已略過自動化腳本 %1：缺少 entry。</translation>
-    </message>
-    <message>
-        <location filename="../src/services/automation/AutomationService.cpp" line="285"/>
-        <source>Skipped automation script %1: entry file does not exist.</source>
-        <translation>已略過自動化腳本 %1：入口檔案不存在。</translation>
-    </message>
-    <message>
         <location filename="../src/services/automation/AutomationService.cpp" line="336"/>
         <source>Skipped automation script directory %1: %2</source>
         <translation>已略過自動化腳本目錄 %1：%2</translation>
@@ -261,11 +271,6 @@ Last error: %2</source>
         <location filename="../src/services/automation/AutomationService.cpp" line="415"/>
         <source>Failed to read automation secret %1: %2</source>
         <translation>無法讀取自動化密鑰 %1：%2</translation>
-    </message>
-    <message>
-        <location filename="../src/services/automation/AutomationService.cpp" line="420"/>
-        <source>Automation secret %1 is not configured. Run the script&apos;s configuration first.</source>
-        <translation>尚未設定自動化密鑰 %1。請先執行該腳本的設定項。</translation>
     </message>
     <message>
         <location filename="../src/services/automation/AutomationPythonResolver.cpp" line="107"/>
@@ -292,11 +297,6 @@ Last error: %2</source>
         <location filename="../src/services/automation/AutomationService.cpp" line="628"/>
         <source>Failed to install automation requirements with exit code %1.</source>
         <translation>自動化依賴套件安裝失敗，結束代碼為 %1。</translation>
-    </message>
-    <message>
-        <location filename="../src/services/automation/AutomationService.cpp" line="233"/>
-        <source>JSON root must be an object.</source>
-        <translation>JSON 根必須是物件。</translation>
     </message>
 </context>
 <context>

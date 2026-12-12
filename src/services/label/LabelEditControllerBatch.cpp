@@ -1,5 +1,6 @@
 #include "services/label/LabelEditController.h"
 
+#include "core/LabelPlusDocument.h"
 #include "core/ProjectIdentityService.h"
 #include <QCoreApplication>
 #include <QSet>
@@ -57,6 +58,8 @@ std::expected<LabelCommitReceipt, LabelCommitError> LabelEditController::commitC
         const auto page = std::ranges::find(pages, change.pageId, &labelqt::core::ImageEntry::id);
         if (page == pages.end())
             return std::unexpected(LabelCommitError::InvalidIdentity);
+        if (change.text && !labelqt::core::LabelPlusDocument::validateLabelText(*change.text))
+            return std::unexpected(LabelCommitError::InvalidChange);
         if (change.groupId && m_project.groupName(*change.groupId).isEmpty())
             return std::unexpected(LabelCommitError::InvalidChange);
         if (change.position &&

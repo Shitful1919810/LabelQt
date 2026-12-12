@@ -4,6 +4,7 @@
 
 #include <QByteArray>
 #include <QString>
+#include <expected>
 
 namespace labelqt::core {
 
@@ -16,6 +17,7 @@ class LabelPlusDocument {
 public:
     enum class CommentPolicy { Preserve, Omit };
     static bool isValidGroupName(const QString& group);
+    static std::expected<void, QString> validateLabelText(const QString& text);
     static Project loadFromFile(const QString& filePath);
     static LoadedProjectDocument readFromFile(const QString& filePath);
     // Decode and hash the same byte snapshot, without reopening its source.
