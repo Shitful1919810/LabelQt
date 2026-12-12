@@ -46,6 +46,9 @@ bool chunksPreserveInputs(const QVector<TextDiffChunk>& chunks, const QString& b
     QString reconstructedBefore;
     QString reconstructedAfter;
     for (const TextDiffChunk& chunk : chunks) {
+        if (!chunk.text.isValidUtf16()) {
+            return false;
+        }
         switch (chunk.operation) {
         case TextDiffOperation::Equal:
             reconstructedBefore += chunk.text;
@@ -118,7 +121,8 @@ QVector<TextDiffChunk> TextDiffService::diff(const QString& beforeText, const QS
 
     diff_match_patch differ;
     try {
-        QList<Diff> diffs = differ.diff_main(beforeText, afterText);
+        // Line mode runs semantic cleanup internally, bypassing our policy.
+        QList<Diff> diffs = differ.diff_main(beforeText, afterText, false);
         const QVector<TextDiffChunk> rawChunks = chunksFromDiffs(diffs);
         if (!chunksPreserveInputs(rawChunks, beforeText, afterText)) {
             return fallbackDiff(beforeText, afterText);

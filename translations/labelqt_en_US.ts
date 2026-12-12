@@ -2889,6 +2889,26 @@ Last error: %1</translation>
         <source>Pages: %1; Changes: %2; Summaries: %3</source>
         <translation>Pages: %1; Changes: %2; Summaries: %3</translation>
     </message>
+    <message>
+        <source>Export HTML report...</source>
+        <translation>Export HTML report...</translation>
+    </message>
+    <message>
+        <source>Export PDF report...</source>
+        <translation>Export PDF report...</translation>
+    </message>
+    <message>
+        <source>HTML files (*.html)</source>
+        <translation>HTML files (*.html)</translation>
+    </message>
+    <message>
+        <source>PDF files (*.pdf)</source>
+        <translation>PDF files (*.pdf)</translation>
+    </message>
+    <message>
+        <source>Export report...</source>
+        <translation>Export report...</translation>
+    </message>
 </context>
 <context>
     <name>main</name>
@@ -3531,6 +3551,10 @@ Missing images: %2</translation>
 <context>
     <name>ProjectFileTransaction</name>
     <message>
+        <source>Image path conflicts with project storage: %1</source>
+        <translation>Image path conflicts with project storage: %1</translation>
+    </message>
+    <message>
         <source>Could not lock the project for writing: %1</source>
         <translation>Could not lock the project for writing: %1</translation>
     </message>
@@ -3611,6 +3635,22 @@ Missing images: %2</translation>
         <source>The project changed while this dialog was open. Please try again.</source>
         <translation>The project changed while this dialog was open. Please try again.</translation>
     </message>
+    <message>
+        <source>Completed comments are read-only. Start a new round to add or edit comments.</source>
+        <translation>Completed comments are read-only. Start a new round to add or edit comments.</translation>
+    </message>
+    <message>
+        <source>The note text must not be empty.</source>
+        <translation>The note text must not be empty.</translation>
+    </message>
+    <message>
+        <source>The proofreading note no longer exists.</source>
+        <translation>The proofreading note no longer exists.</translation>
+    </message>
+    <message>
+        <source>The note target no longer exists.</source>
+        <translation>The note target no longer exists.</translation>
+    </message>
 </context>
 <context>
     <name>ReviewRoundService</name>
@@ -3633,6 +3673,829 @@ Missing images: %2</translation>
     <message>
         <source>The proofreading record is invalid or unsupported. It has not been changed.</source>
         <translation>The proofreading record is invalid or unsupported. It has not been changed.</translation>
+    </message>
+</context>
+<context>
+    <name>Main</name>
+    <message>
+        <source>About</source>
+        <translation>About</translation>
+    </message>
+    <message>
+        <source>Edited %1</source>
+        <translation>Edited %1</translation>
+    </message>
+    <message>
+        <source>Manage project</source>
+        <translation>Manage project</translation>
+    </message>
+    <message>
+        <source>Rename project</source>
+        <translation>Rename project</translation>
+    </message>
+    <message>
+        <source>Delete project</source>
+        <translation>Delete project</translation>
+    </message>
+    <message>
+        <source>ZIP file name</source>
+        <translation>ZIP file name</translation>
+    </message>
+    <message>
+        <source>The ZIP excludes comments and proofreading records. They remain in the local project.</source>
+        <translation>The ZIP excludes comments and proofreading records. They remain in the local project.</translation>
+    </message>
+    <message>
+        <source>Delete the local copy of &quot;%1&quot; and its images? This cannot be undone. The original imported file and shared ZIPs will be kept.</source>
+        <translation>Delete the local copy of &quot;%1&quot; and its images? This cannot be undone. The original imported file and shared ZIPs will be kept.</translation>
+    </message>
+    <message>
+        <source>Add</source>
+        <translation>Add</translation>
+    </message>
+    <message>
+        <source>Browse</source>
+        <translation>Browse</translation>
+    </message>
+    <message>
+        <source>Changes</source>
+        <translation>Changes</translation>
+    </message>
+    <message>
+        <source>Delete label</source>
+        <translation>Delete label</translation>
+    </message>
+    <message>
+        <source>Delete selected label?</source>
+        <translation>Delete selected label?</translation>
+    </message>
+    <message>
+        <source>Dismiss</source>
+        <translation>Dismiss</translation>
+    </message>
+    <message>
+        <source>Edits are saved to a local copy. Export a ZIP to send your changes.</source>
+        <translation>Edits are saved to a local copy. Export a ZIP to send your changes.</translation>
+    </message>
+    <message>
+        <source>Empty label</source>
+        <translation>Empty label</translation>
+    </message>
+    <message>
+        <source>Finish review</source>
+        <translation>Finish review</translation>
+    </message>
+    <message>
+        <source>Close project list</source>
+        <translation>Close project list</translation>
+    </message>
+    <message>
+        <source>Finish editing</source>
+        <translation>Finish editing</translation>
+    </message>
+    <message>
+        <source>Fit image</source>
+        <translation>Fit image</translation>
+    </message>
+    <message>
+        <source>Groups</source>
+        <translation>Groups</translation>
+    </message>
+    <message>
+        <source>Image</source>
+        <translation>Image</translation>
+    </message>
+    <message>
+        <source>Import archive or TXT</source>
+        <translation>Import archive or TXT</translation>
+    </message>
+    <message>
+        <source>Labels</source>
+        <translation>Labels</translation>
+    </message>
+    <message>
+        <source>Local projects</source>
+        <translation>Local projects</translation>
+    </message>
+    <message>
+        <source>Move</source>
+        <translation>Move</translation>
+    </message>
+    <message>
+        <source>New group</source>
+        <translation>New group</translation>
+    </message>
+    <message>
+        <source>Next page</source>
+        <translation>Next page</translation>
+    </message>
+    <message>
+        <source>Note</source>
+        <translation>Note</translation>
+    </message>
+    <message>
+        <source>Note for the selected label or current page</source>
+        <translation>Note for the selected label or current page</translation>
+    </message>
+    <message>
+        <source>Previous page</source>
+        <translation>Previous page</translation>
+    </message>
+    <message>
+        <source>Project actions</source>
+        <translation>Project actions</translation>
+    </message>
+    <message>
+        <source>Project files (*.zip *.7z *.rar *.tar *.tar.gz *.tgz *.txt)</source>
+        <translation>Project files (*.zip *.7z *.rar *.tar *.tar.gz *.tgz *.txt)</translation>
+    </message>
+    <message>
+        <source>Projects</source>
+        <translation>Projects</translation>
+    </message>
+    <message>
+        <source>Redo</source>
+        <translation>Redo</translation>
+    </message>
+    <message>
+        <source>Review</source>
+        <translation>Review</translation>
+    </message>
+    <message>
+        <source>Review note</source>
+        <translation>Review note</translation>
+    </message>
+    <message>
+        <source>Save</source>
+        <translation>Save</translation>
+    </message>
+    <message>
+        <source>Share ZIP</source>
+        <translation>Share ZIP</translation>
+    </message>
+    <message>
+        <source>Start review</source>
+        <translation>Start review</translation>
+    </message>
+    <message>
+        <source>Start a new review?</source>
+        <translation>Start a new review?</translation>
+    </message>
+    <message>
+        <source>The previous round and its notes will be replaced. Shared ZIPs do not retain this information.</source>
+        <translation>The previous round and its notes will be replaced. Shared ZIPs do not retain this information.</translation>
+    </message>
+    <message>
+        <source>Undo</source>
+        <translation>Undo</translation>
+    </message>
+    <message>
+        <source>Find and Review</source>
+        <translation>Find and Review</translation>
+    </message>
+    <message>
+        <source>Locate marker</source>
+        <translation>Locate marker</translation>
+    </message>
+    <message>
+        <source>The ZIP includes comments, proofreading records and their referenced images. LabelQt on PC or Android can continue the review.</source>
+        <translation>The ZIP includes comments, proofreading records and their referenced images. LabelQt on PC or Android can continue the review.</translation>
+    </message>
+    <message>
+        <source>Finish this review?</source>
+        <translation>Finish this review?</translation>
+    </message>
+    <message>
+        <source>Freeze the reviewed text and comment bodies? You can still resolve comments and change their linked labels.</source>
+        <translation>Freeze the reviewed text and comment bodies? You can still resolve comments and change their linked labels.</translation>
+    </message>
+    <message>
+        <source>The previous round and its notes will be replaced. Share a ZIP first to keep a copy.</source>
+        <translation>The previous round and its notes will be replaced. Share a ZIP first to keep a copy.</translation>
+    </message>
+    <message>
+        <source>All pages in this round</source>
+        <translation>All pages in this round</translation>
+    </message>
+    <message>
+        <source>Cancel export</source>
+        <translation>Cancel export</translation>
+    </message>
+    <message>
+        <source>Current page only</source>
+        <translation>Current page only</translation>
+    </message>
+    <message>
+        <source>PDF file name</source>
+        <translation>PDF file name</translation>
+    </message>
+    <message>
+        <source>Preparing PDF report...</source>
+        <translation>Preparing PDF report...</translation>
+    </message>
+    <message>
+        <source>Share proofreading PDF</source>
+        <translation>Share proofreading PDF</translation>
+    </message>
+    <message>
+        <source>The PDF includes text differences, images and comments. It does not replace the editable project ZIP.</source>
+        <translation>The PDF includes text differences, images and comments. It does not replace the editable project ZIP.</translation>
+    </message>
+    <message>
+        <source>Share last export</source>
+        <translation>Share last export</translation>
+    </message>
+</context>
+<context>
+    <name>MobileReviewController</name>
+    <message>
+        <source>A proofreading round already exists.</source>
+        <translation>A proofreading round already exists.</translation>
+    </message>
+    <message>
+        <source>Add proofreading note</source>
+        <translation>Add proofreading note</translation>
+    </message>
+    <message>
+        <source>An active proofreading round is required.</source>
+        <translation>An active proofreading round is required.</translation>
+    </message>
+    <message>
+        <source>Complete proofreading round</source>
+        <translation>Complete proofreading round</translation>
+    </message>
+    <message>
+        <source>No proofreading round exists.</source>
+        <translation>No proofreading round exists.</translation>
+    </message>
+    <message>
+        <source>No text changes</source>
+        <translation>No text changes</translation>
+    </message>
+    <message>
+        <source>Resolve proofreading note</source>
+        <translation>Resolve proofreading note</translation>
+    </message>
+    <message>
+        <source>Start proofreading round</source>
+        <translation>Start proofreading round</translation>
+    </message>
+    <message>
+        <source>The note target no longer exists.</source>
+        <translation>The note target no longer exists.</translation>
+    </message>
+    <message>
+        <source>The note text must not be empty.</source>
+        <translation>The note text must not be empty.</translation>
+    </message>
+    <message>
+        <source>The project changed. Calculate proofreading changes again.</source>
+        <translation>The project changed. Calculate proofreading changes again.</translation>
+    </message>
+    <message>
+        <source>The proofreading note no longer exists.</source>
+        <translation>The proofreading note no longer exists.</translation>
+    </message>
+    <message>
+        <source>This round is too large for the mobile preview.</source>
+        <translation>This round is too large for the mobile preview.</translation>
+    </message>
+    <message>
+        <source>Unable to calculate proofreading changes.</source>
+        <translation>Unable to calculate proofreading changes.</translation>
+    </message>
+    <message>
+        <source>Unable to edit the proofreading round.</source>
+        <translation>Unable to edit the proofreading round.</translation>
+    </message>
+    <message>
+        <source>Unable to read the proofreading round.</source>
+        <translation>Unable to read the proofreading round.</translation>
+    </message>
+    <message>
+        <source>The project changed while this dialog was open. Close it and try again.</source>
+        <translation>The project changed while this dialog was open. Close it and try again.</translation>
+    </message>
+    <message>
+        <source>Edit proofreading comments</source>
+        <translation>Edit proofreading comments</translation>
+    </message>
+</context>
+<context>
+    <name>ProjectCanvas</name>
+    <message>
+        <source>Image unavailable</source>
+        <translation>Image unavailable</translation>
+    </message>
+    <message>
+        <source>Label %1</source>
+        <translation>Label %1</translation>
+    </message>
+    <message>
+        <source>Loading image...</source>
+        <translation>Loading image...</translation>
+    </message>
+    <message>
+        <source>Select label</source>
+        <translation>Select label</translation>
+    </message>
+</context>
+<context>
+    <name>ProjectTransferService</name>
+    <message>
+        <source>Invalid or unsupported archive. Use an unencrypted, single-volume ZIP, 7z, RAR, tar or tar.gz.</source>
+        <translation>Invalid or unsupported archive. Use an unencrypted, single-volume ZIP, 7z, RAR, tar or tar.gz.</translation>
+    </message>
+    <message>
+        <source>Cannot read an image in the archive: %1</source>
+        <translation>Cannot read an image in the archive: %1</translation>
+    </message>
+    <message>
+        <source>Unsupported file content. Select a project TXT or a supported archive.</source>
+        <translation>Unsupported file content. Select a project TXT or a supported archive.</translation>
+    </message>
+    <message>
+        <source>The share cache is full (2 GiB). Exports are retained for seven days; try again after they expire.</source>
+        <translation>The share cache is full (2 GiB). Exports are retained for seven days; try again after they expire.</translation>
+    </message>
+    <message>
+        <source>A local project location is required for transfer.</source>
+        <translation>A local project location is required for transfer.</translation>
+    </message>
+    <message>
+        <source>A required image is missing: %1</source>
+        <translation>A required image is missing: %1</translation>
+    </message>
+    <message>
+        <source>A transfer source changed while being copied. Try again.</source>
+        <translation>A transfer source changed while being copied. Try again.</translation>
+    </message>
+    <message>
+        <source>An absolute app-owned transfer root is required.</source>
+        <translation>An absolute app-owned transfer root is required.</translation>
+    </message>
+    <message>
+        <source>An image cannot use the project TXT extension.</source>
+        <translation>An image cannot use the project TXT extension.</translation>
+    </message>
+    <message>
+        <source>An image has no transfer path.</source>
+        <translation>An image has no transfer path.</translation>
+    </message>
+    <message>
+        <source>Cannot create transfer staging directory.</source>
+        <translation>Cannot create transfer staging directory.</translation>
+    </message>
+    <message>
+        <source>Cannot inspect transfer input.</source>
+        <translation>Cannot inspect transfer input.</translation>
+    </message>
+    <message>
+        <source>Cannot protect the outgoing ZIP.</source>
+        <translation>Cannot protect the outgoing ZIP.</translation>
+    </message>
+    <message>
+        <source>Cannot publish the imported workspace.</source>
+        <translation>Cannot publish the imported workspace.</translation>
+    </message>
+    <message>
+        <source>Cannot publish the outgoing ZIP.</source>
+        <translation>Cannot publish the outgoing ZIP.</translation>
+    </message>
+    <message>
+        <source>Duplicate or colliding transfer path: %1</source>
+        <translation>Duplicate or colliding transfer path: %1</translation>
+    </message>
+    <message>
+        <source>Invalid or unsupported ZIP. Use an unencrypted, single-volume ZIP with UTF-8 names, store or deflate compression, and no ZIP64 extensions.</source>
+        <translation>Invalid or unsupported ZIP. Use an unencrypted, single-volume ZIP with UTF-8 names, store or deflate compression, and no ZIP64 extensions.</translation>
+    </message>
+    <message>
+        <source>Invalid transfer limits.</source>
+        <translation>Invalid transfer limits.</translation>
+    </message>
+    <message>
+        <source>Links are not allowed in transfer paths: %1</source>
+        <translation>Links are not allowed in transfer paths: %1</translation>
+    </message>
+    <message>
+        <source>Nested archives are not supported.</source>
+        <translation>Nested archives are not supported.</translation>
+    </message>
+    <message>
+        <source>The archive contains multiple TXT files. Select a single project before importing.</source>
+        <translation>The archive contains multiple TXT files. Select a single project before importing.</translation>
+    </message>
+    <message>
+        <source>The archive contains neither a project TXT nor supported images.</source>
+        <translation>The archive contains neither a project TXT nor supported images.</translation>
+    </message>
+    <message>
+        <source>The transfer root is unavailable.</source>
+        <translation>The transfer root is unavailable.</translation>
+    </message>
+    <message>
+        <source>Transfer accepts local files only.</source>
+        <translation>Transfer accepts local files only.</translation>
+    </message>
+    <message>
+        <source>Transfer cannot safely preserve unknown or unsupported project metadata.</source>
+        <translation>Transfer cannot safely preserve unknown or unsupported project metadata.</translation>
+    </message>
+    <message>
+        <source>Transfer could not read or write a regular local file: %1</source>
+        <translation>Transfer could not read or write a regular local file: %1</translation>
+    </message>
+    <message>
+        <source>Transfer entry limit exceeded.</source>
+        <translation>Transfer entry limit exceeded.</translation>
+    </message>
+    <message>
+        <source>Transfer size limit exceeded.</source>
+        <translation>Transfer size limit exceeded.</translation>
+    </message>
+    <message>
+        <source>Unsafe or nonportable transfer path: %1</source>
+        <translation>Unsafe or nonportable transfer path: %1</translation>
+    </message>
+    <message>
+        <source>Workspace title is too long.</source>
+        <translation>Workspace title is too long.</translation>
+    </message>
+    <message>
+        <source>ZIP verification failed.</source>
+        <translation>ZIP verification failed.</translation>
+    </message>
+    <message>
+        <source>The project is too large to inspect in the workspace list.</source>
+        <translation>The project is too large to inspect in the workspace list.</translation>
+    </message>
+</context>
+<context>
+    <name>labelqt::mobile::MobileDocument</name>
+    <message>
+        <source>Use a unique, nonempty group name without line breaks or the reserved name '-'.</source>
+        <translation>Use a unique, nonempty group name without line breaks or the reserved name '-'.</translation>
+    </message>
+    <message>
+        <source>The edited label changed. Your text has been kept in the editor.</source>
+        <translation>The edited label changed. Your text has been kept in the editor.</translation>
+    </message>
+</context>
+<context>
+    <name>labelqt::mobile::MobileWorkspaceController</name>
+    <message>
+        <source>Finish pending imports before adding more files.</source>
+        <translation>Finish pending imports before adding more files.</translation>
+    </message>
+    <message>
+        <source>Importing a private copy...</source>
+        <translation>Importing a private copy...</translation>
+    </message>
+    <message>
+        <source>Preparing a verified ZIP...</source>
+        <translation>Preparing a verified ZIP...</translation>
+    </message>
+    <message>
+        <source>Project imported. Select it to open.</source>
+        <translation>Project imported. Select it to open.</translation>
+    </message>
+    <message>
+        <source>Select a local archive or TXT file.</source>
+        <translation>Select a local archive or TXT file.</translation>
+    </message>
+    <message>
+        <source>The file operation failed. Existing workspaces were kept.</source>
+        <translation>The file operation failed. Existing workspaces were kept.</translation>
+    </message>
+    <message>
+        <source>The received file is outside the private inbox.</source>
+        <translation>The received file is outside the private inbox.</translation>
+    </message>
+    <message>
+        <source>The workspace is no longer available.</source>
+        <translation>The workspace is no longer available.</translation>
+    </message>
+    <message>
+        <source>Preparing PDF report...</source>
+        <translation>Preparing PDF report...</translation>
+    </message>
+</context>
+<context>
+    <name>labelqt::platform::AndroidFileBridge</name>
+    <message>
+        <source>An interrupted file import was discarded. Select the source file again.</source>
+        <translation>An interrupted file import was discarded. Select the source file again.</translation>
+    </message>
+    <message>
+        <source>Android file access is not available here.</source>
+        <translation>Android file access is not available here.</translation>
+    </message>
+    <message>
+        <source>Select a ZIP, 7z, RAR, tar, tar.gz or TXT file.</source>
+        <translation>Select a ZIP, 7z, RAR, tar, tar.gz or TXT file.</translation>
+    </message>
+    <message>
+        <source>Permission to read the selected file was lost. Select the file again.</source>
+        <translation>Permission to read the selected file was lost. Select the file again.</translation>
+    </message>
+    <message>
+        <source>Select one content URI for an archive or TXT file. Conflicting or local file URIs are not accepted.</source>
+        <translation>Select one content URI for an archive or TXT file. Conflicting or local file URIs are not accepted.</translation>
+    </message>
+    <message>
+        <source>The Android file bridge is not configured correctly.</source>
+        <translation>The Android file bridge is not configured correctly.</translation>
+    </message>
+    <message>
+        <source>The Android share chooser could not be opened. The exported file has been kept.</source>
+        <translation>The Android share chooser could not be opened. The exported file has been kept.</translation>
+    </message>
+    <message>
+        <source>The Android system file chooser could not be opened.</source>
+        <translation>The Android system file chooser could not be opened.</translation>
+    </message>
+    <message>
+        <source>The file could not be staged. Check available storage and select it again.</source>
+        <translation>The file could not be staged. Check available storage and select it again.</translation>
+    </message>
+    <message>
+        <source>The file inbox or system file chooser is busy. Finish a pending import and try again.</source>
+        <translation>The file inbox or system file chooser is busy. Finish a pending import and try again.</translation>
+    </message>
+    <message>
+        <source>The file or pending inbox exceeds the 2 GiB limit.</source>
+        <translation>The file or pending inbox exceeds the 2 GiB limit.</translation>
+    </message>
+</context>
+<context>
+    <name>WorkspaceStorageService</name>
+    <message>
+        <source>The local project is unavailable.</source>
+        <translation>The local project is unavailable.</translation>
+    </message>
+    <message>
+        <source>Enter a valid ZIP file name without folders or reserved characters.</source>
+        <translation>Enter a valid ZIP file name without folders or reserved characters.</translation>
+    </message>
+    <message>
+        <source>Enter a project name of 1 to 200 characters.</source>
+        <translation>Enter a project name of 1 to 200 characters.</translation>
+    </message>
+    <message>
+        <source>The project name could not be saved.</source>
+        <translation>The project name could not be saved.</translation>
+    </message>
+    <message>
+        <source>The local project could not be deleted.</source>
+        <translation>The local project could not be deleted.</translation>
+    </message>
+    <message>
+        <source>Some temporary files could not be removed. Cleanup will be retried later.</source>
+        <translation>Some temporary files could not be removed. Cleanup will be retried later.</translation>
+    </message>
+    <message>
+        <source>Cannot create report staging directory.</source>
+        <translation>Cannot create report staging directory.</translation>
+    </message>
+    <message>
+        <source>Cannot protect the exported file.</source>
+        <translation>Cannot protect the exported file.</translation>
+    </message>
+    <message>
+        <source>Cannot publish the exported file.</source>
+        <translation>Cannot publish the exported file.</translation>
+    </message>
+    <message>
+        <source>Enter a valid PDF file name without folders or reserved characters.</source>
+        <translation>Enter a valid PDF file name without folders or reserved characters.</translation>
+    </message>
+    <message>
+        <source>Export canceled.</source>
+        <translation>Export canceled.</translation>
+    </message>
+    <message>
+        <source>The exported file is empty.</source>
+        <translation>The exported file is empty.</translation>
+    </message>
+    <message>
+        <source>Cannot determine available storage for export.</source>
+        <translation>Cannot determine available storage for export.</translation>
+    </message>
+    <message>
+        <source>Not enough storage for export staging while keeping 256 MiB available for project saves.</source>
+        <translation>Not enough storage for export staging while keeping 256 MiB available for project saves.</translation>
+    </message>
+    <message>
+        <source>The last export is no longer available. Export the project or report again.</source>
+        <translation>The last export is no longer available. Export the project or report again.</translation>
+    </message>
+</context>
+<context>
+    <name>SubmitDialog</name>
+    <message>
+        <source>Confirm</source>
+        <translation>Confirm</translation>
+    </message>
+</context>
+<context>
+    <name>WorkspaceBrowser</name>
+    <message>
+        <source>No local projects</source>
+        <translation>No local projects</translation>
+    </message>
+    <message>
+        <source>Review in progress</source>
+        <translation>Review in progress</translation>
+    </message>
+</context>
+<context>
+    <name>AboutDialog</name>
+    <message>
+        <source>About LabelQt</source>
+        <translation>About LabelQt</translation>
+    </message>
+    <message>
+        <source>Version: %1</source>
+        <translation>Version: %1</translation>
+    </message>
+    <message>
+        <source>Author: %1</source>
+        <translation>Author: %1</translation>
+    </message>
+</context>
+<context>
+    <name>InspectionPanel</name>
+    <message>
+        <source>Clear search</source>
+        <translation>Clear search</translation>
+    </message>
+    <message>
+        <source>Review in progress</source>
+        <translation>Review in progress</translation>
+    </message>
+    <message>
+        <source>Completed review</source>
+        <translation>Completed review</translation>
+    </message>
+    <message>
+        <source>Results</source>
+        <translation>Results</translation>
+    </message>
+    <message>
+        <source>Notes</source>
+        <translation>Notes</translation>
+    </message>
+    <message>
+        <source>First %1 matches; narrow the search.</source>
+        <translation>First %1 matches; narrow the search.</translation>
+    </message>
+</context>
+<context>
+    <name>ReviewNoteDialog</name>
+    <message>
+        <source>Proofreading comment</source>
+        <translation>Proofreading comment</translation>
+    </message>
+    <message>
+        <source>Selected label</source>
+        <translation>Selected label</translation>
+    </message>
+    <message>
+        <source>Current page</source>
+        <translation>Current page</translation>
+    </message>
+    <message>
+        <source>Completed comments are read-only. Their resolved status and linked label can still be changed.</source>
+        <translation>Completed comments are read-only. Their resolved status and linked label can still be changed.</translation>
+    </message>
+    <message>
+        <source>Comment</source>
+        <translation>Comment</translation>
+    </message>
+</context>
+<context>
+    <name>ReviewNotesPanel</name>
+    <message>
+        <source>All pages</source>
+        <translation>All pages</translation>
+    </message>
+    <message>
+        <source>Current page</source>
+        <translation>Current page</translation>
+    </message>
+    <message>
+        <source>All comments</source>
+        <translation>All comments</translation>
+    </message>
+    <message>
+        <source>Unresolved</source>
+        <translation>Unresolved</translation>
+    </message>
+    <message>
+        <source>Resolved</source>
+        <translation>Resolved</translation>
+    </message>
+    <message>
+        <source>Missing target</source>
+        <translation>Missing target</translation>
+    </message>
+    <message>
+        <source>No comments in this view.</source>
+        <translation>No comments in this view.</translation>
+    </message>
+    <message>
+        <source>Label comment</source>
+        <translation>Label comment</translation>
+    </message>
+    <message>
+        <source>Page comment</source>
+        <translation>Page comment</translation>
+    </message>
+    <message>
+        <source>Comment actions</source>
+        <translation>Comment actions</translation>
+    </message>
+    <message>
+        <source>Go to target</source>
+        <translation>Go to target</translation>
+    </message>
+    <message>
+        <source>Attach to selected label</source>
+        <translation>Attach to selected label</translation>
+    </message>
+    <message>
+        <source>Delete comment</source>
+        <translation>Delete comment</translation>
+    </message>
+    <message>
+        <source>Delete this comment?</source>
+        <translation>Delete this comment?</translation>
+    </message>
+    <message>
+        <source>Attach this comment to the selected label? Its original quote will be preserved.</source>
+        <translation>Attach this comment to the selected label? Its original quote will be preserved.</translation>
+    </message>
+</context>
+<context>
+    <name>labelqt::mobile::MobileSearchController</name>
+    <message>
+        <source>Search failed.</source>
+        <translation>Search failed.</translation>
+    </message>
+</context>
+<context>
+    <name>ProofreadPdfReport</name>
+    <message>
+        <source>Cannot finish PDF output.</source>
+        <translation>Cannot finish PDF output.</translation>
+    </message>
+    <message>
+        <source>Cannot initialize PDF output.</source>
+        <translation>Cannot initialize PDF output.</translation>
+    </message>
+    <message>
+        <source>Cannot write PDF page.</source>
+        <translation>Cannot write PDF page.</translation>
+    </message>
+    <message>
+        <source>Image unavailable</source>
+        <translation>Image unavailable</translation>
+    </message>
+    <message>
+        <source>Report export canceled.</source>
+        <translation>Report export canceled.</translation>
+    </message>
+    <message>
+        <source>Too many changes. Export a smaller page range.</source>
+        <translation>Too many changes. Export a smaller page range.</translation>
+    </message>
+</context>
+<context>
+    <name>ProofreadReportShareService</name>
+    <message>
+        <source>All pages</source>
+        <translation>All pages</translation>
+    </message>
+    <message>
+        <source>Completed draft</source>
+        <translation>Completed draft</translation>
+    </message>
+    <message>
+        <source>Current draft</source>
+        <translation>Current draft</translation>
+    </message>
+    <message>
+        <source>Current page</source>
+        <translation>Current page</translation>
+    </message>
+    <message>
+        <source>No proofreading round exists.</source>
+        <translation>No proofreading round exists.</translation>
+    </message>
+    <message>
+        <source>Original draft</source>
+        <translation>Original draft</translation>
     </message>
 </context>
 </TS>

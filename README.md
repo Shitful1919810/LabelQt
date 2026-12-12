@@ -6,6 +6,17 @@ LabelQt 是一个使用 C++/Qt 6 开发的跨平台 LabelPlus 文本工程编辑
 
 本项目为独立实现，不包含原 WPF 项目的源代码。
 
+Android 分支已有 Qt Quick 技术预览和 ARM64 APK 构建目标，复用 C++ 编辑、撤销和校对内核。
+预览只编辑导入的本机副本，通过系统分享面板发送可编辑的工程 ZIP 或只读的校对 PDF，不包含 Python 自动化。
+支持 ZIP、7z、RAR/RAR5、tar/tar.gz 导入；含一个 TXT 时打开既有工程，没有 TXT 的原图包可直接新建工程。
+Android 的 7z 解码使用固定版本 liblzma，依赖和许可见 [移植依赖](docs/porting-dependencies.md)。
+它尚未达到完整移动版的发布条件。文档入口：
+
+- 使用手机编辑与分享：[Android 使用说明](docs/android-user-guide.md)。
+- 构建 APK 与安装测试：[Android 构建](docs/android-build.md)。
+- 开发及 Agent 协作：[Android 工程约定](docs/android-development.md)。
+- 后续功能与验收安排：[移植方案](docs/android-port-plan.md)。
+
 ![LabelQt 主界面：图像标注与标签文本编辑](manual/assets/main-window.png)
 
 截图来自 Fedora 44 KDE，不同平台和主题下的外观会有所不同。用户手册与 README 共用
@@ -26,6 +37,8 @@ LabelQt 是一个使用 C++/Qt 6 开发的跨平台 LabelPlus 文本工程编辑
 
 ## 功能概览
 
+以下为桌面版功能；Android 已实现范围和触控操作以 [移动版使用说明](docs/android-user-guide.md) 为准。
+
 - 从图片文件夹新建工程，或打开和保存经典 LabelPlus `.txt` 工程文件。
 - 支持选择多个 LabelPlus `.txt` 工程并按页合并，冲突页可在预览窗口中选择采用来源，并可在保存前调整最终页序。
 - 支持在编辑菜单中调整当前工程的页面顺序，适配图片文件名与实际阅读顺序不一致的图源。
@@ -44,7 +57,7 @@ LabelQt 是一个使用 C++/Qt 6 开发的跨平台 LabelPlus 文本工程编辑
 - 提供备份与恢复入口、工程 TXT 外部修改主动检测与重载确认、保存冲突处理，以及带文件内容校验的重命名恢复。
 - 页面管理支持累计待处理目标、局部撤销、范围与问题筛选，以及直接指定缺失图片。
 - 支持工程全文查找、分组和页码范围、替换预览与整批撤销。
-- 校对支持原译稿/完成稿快照、独立标签及页面批注、彩色审阅状态和筛选后报告导出；外部工程对比支持人工配对。见 [校对轮次说明](docs/proofreading-rounds.md)。
+- 校对支持原译稿/完成稿快照、独立标签及页面批注、彩色审阅状态和筛选后导出 HTML 或 PDF 报告；外部工程对比支持人工配对。见 [校对轮次说明](docs/proofreading-rounds.md)。
 - 支持通过“自动化”菜单运行外部 Python 自动化脚本，提供原生 v2 批处理 SDK 和开发示例；旧 OCR/AI 翻译脚本已移除。
 - 偏好设置窗口支持通过系统字体选择器分别调整标签列表和大文本编辑框字体。
 - 支持通过偏好设置启用内置 Breeze 风格 QSS 主题。

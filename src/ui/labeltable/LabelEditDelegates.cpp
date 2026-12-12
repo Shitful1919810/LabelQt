@@ -130,7 +130,7 @@ void LabelTextDelegate::scheduleEditorHeightHint(QPlainTextEdit* editor, QPersis
     }
 
     const auto* delegate = this;
-    QTimer::singleShot(0, editor, [delegate, guardedEditor = QPointer<QPlainTextEdit>(editor), index]() {
+    QTimer::singleShot(0, this, [delegate, guardedEditor = QPointer<QPlainTextEdit>(editor), index]() {
         if (guardedEditor == nullptr || !index.isValid()) {
             return;
         }

@@ -181,7 +181,9 @@ std::expected<QJsonObject, QString> ProjectMetadataService::tryMetadataObject(co
             hasMetadataBlock = true;
             continue;
         }
-        if (isInMetadataBlock && trimmedLine.startsWith(metadataEndMarker)) {
+        if (trimmedLine.startsWith(metadataEndMarker)) {
+            if (!isInMetadataBlock || trimmedLine != metadataEndMarker)
+                return invalidMetadata();
             hasEnd = true;
             isInMetadataBlock = false;
             continue;

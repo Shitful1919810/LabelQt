@@ -1,8 +1,49 @@
 # 架构说明
 
-LabelQt 是一个独立的 C++/Qt 6 Widgets 应用。它的核心目标是编辑经典 LabelPlus `.txt` 工程，同时支持合并、页面管理、校对与自动化 v2 批处理。基于新 API 的 OCR 与 AI 翻译提供者尚待实现，不内置旧版脚本。
+LabelQt 是一个独立的 C++/Qt 6 应用，桌面使用 Widgets，Android 技术预览使用 Qt Quick。
+它的核心目标是编辑经典 LabelPlus `.txt` 工程；桌面同时支持合并、页面管理、校对与自动化 v2 批处理。
+基于新 API 的 OCR 与 AI 翻译提供者尚待实现，不内置旧版脚本。
 
 这份文档记录当前代码的职责边界。新增功能前请先确认它应该放在哪一层，避免把新的状态机、文件格式处理或业务规则继续塞回 `MainWindow`。
+
+## Android 呈现边界
+
+Android 技术预览已引入独立 Qt Quick 前端；完整范围与验收基线见 [Android 移植实施方案](android-port-plan.md)，
+构建入口见 [Android 构建](android-build.md)，当前操作见 [使用说明](android-user-guide.md)，
+工程约定见 [Android 开发](android-development.md) 及 `AGENTS.md` / `CONTRIBUTING.md`。
+
+采用共用 C++ Core/Services、桌面 Widgets 与移动 Qt Quick 两套呈现。Android 预览编辑导入的本机副本，
+以标准 ZIP 导出和系统分享交接，不直接写回外部文档 URI。TXT/HTML 独立导出仍是后续任务。
+现有选择、编辑器及图片显示控制器中的无控件规则应按需抽取共享，具体 Widgets/Quick 绑定留在各前端；
+不得复制正文编辑、撤销、校对或文件事务逻辑，也不得为关掉移动 Python 而删除共用版本和提交机制。
+
+桌面 HTML/PDF 与移动 PDF 报告共用 `ProofreadReportService` / `ProofreadReportContent`，
+QtGui 原生分页渲染独立于两套前端。移动报告适配位于 `ProofreadReportShareService`，
+与 ZIP 共用 `WorkspaceStorageService` 的只读分享文件发布事务，详见 [报告设计](proofreading-reports.md)。
+
+- `LabelQtShared` 编译 Core 与平台无关服务；`LabelQtDesktop` 编译 Widgets、Python runner 与 QtKeychain。
+  桌面测试链接生产目标，不再各自维护一份服务源文件清单。Android 不链接 Widgets、Python runner 或 QtKeychain。
+- `ProjectTransferService` 负责导入/导出编排、元数据所有权验证、图源重定位和暂存发布；
+  `TransferArchive` 负责格式识别、白名单解码和 ZIP/RAR 预检，`TransferSupport` 负责共用路径、名称与 IO 校验。
+  无 TXT 的原图包复用 `ProjectCreationService` 构建新工程；桌面目录新建也复用该服务，不复制工程初始化规则。
+  它们只接受本地文件和工程值快照，不接受 URI、不修改活动工程；libarchive 是移动目标的独立依赖。
+- `MobileDocument` 是活动工程的命令与呈现适配器：稳定 ID 选择、文本提交、自动保存、只读列表模型；
+  标签变更委托 `LabelEditController`，持久化委托 `ProjectController`，撤销使用同一个 `UndoStack`。
+- `WorkspaceStorageService` 管理本机清单改名、确认删除后的目录移出及可丢弃文件的保留/容量策略；
+  原 ZIP 名独立于显示名持久化，清理不能遍历删除工作区或未解决事务。分享路径为 `outgoing/<UUID>/<用户文件名>`。
+- `MobileWorkspaceController` 串行协调导入、导出、工作区管理和后台清理；后台只捕获值，不持有活动文档指针。
+  删除活动工程先保存，目录移出成功后交给 `MobileDocument` 关闭会话及定时器，避免自动保存重新创建已删除文件。
+- `MobileWorkspaceModel` 按工作区 ID 稳定排序并增量更新名称/保存时间，不因状态提示或自动保存重建 QML 条目菜单。
+- `WorkspaceBrowser.qml` 由首页与工程抽屉共同使用，只展示列表并发出请求；文件管理仍由服务处理，首次扫描走后台队列。
+- `MobileLabelModel` 在可见 ID 序列不变时按实际变化的 role 更新，不因选择或正文编辑重建所有 marker；
+  过滤、换页、结构变化才重置。样式索引来自完整工程分组而非筛选结果，使用已有偏好设置颜色/形状。
+  分组筛选保留用户意图，但实际可见集合与当前分组取交集，撤销移除的分组不能成为新增标签的目标。
+- `SubmitDialog.qml` 复用需校验的提交交互：确认按钮只发出请求，操作成功才由调用方接受并关闭；
+  不使用会自动关闭弹窗的默认 AcceptRole 处理文件名校验或提交失败。
+- `MobileReviewController` 通过 `ReviewRoundEditService` 提交校对与批注；异步 diff 必须匹配会话与版本才交付。
+- `ProjectCanvas.qml` 只负责显示、坐标换算、触控手势与取消，拖动结束才发一次命令，不在 QML 内改工程。
+- `AndroidFileBridge` / `LabelQtActivity` 负责 Intent、系统选择器、有界流复制和只读分享授权；JNI 回调排入
+  Qt 所属线程。私有 inbox 与 outgoing 分离，FileProvider 不能访问工作区、恢复材料或应用根目录。
 
 ## 总体分层
 
@@ -10,6 +51,8 @@ LabelQt 是一个独立的 C++/Qt 6 Widgets 应用。它的核心目标是编辑
 src/core       平台无关的数据模型、文件格式、偏好设置、撤销栈
 src/services   工程工作流、会话状态、自动化、图片缓存、密钥等应用服务
 src/ui         Qt Widgets 界面、模型/委托、画布、对话框和 UI 控制器
+src/mobile     Qt Quick 呈现、移动文档/工作区/校对适配器
+src/platform   Android JNI 桥；Java Activity 和 Manifest 位于 android/
 scripts        官方/用户自动化脚本，以及官方脚本 SDK
 translations   Qt Linguist 翻译源文件
 tests          Qt Test 测试
@@ -76,7 +119,13 @@ src/ui/widgets            可复用小控件、主题、对话框窗口标志等
 
 - `ProjectController`：持有当前打开的 `Project`，负责打开、保存、新建工程、未保存修改状态和自动备份写入。
 - `FileRevision`：流式内容摘要；`ProjectController` 在加载、保存、覆盖确认和改名提交之间维护磁盘版本。
-- `ProjectFileTransaction`：工程级写入锁、最终磁盘版本复核、原子提交与上一磁盘版本保护。
+- `ProjectFileTransaction`：工程写锁、未完成重命名检查、最终磁盘版本复核、原子提交与上一磁盘版本保护。
+  新建、保存、另存、合并和改名提交共用 `writeProject`，不得让当前或校对历史图片占用 TXT、锁或上一版本路径。
+  在持锁后、改名创建自身日志前检查目录；仅恢复服务可以在已有日志时进入恢复事务。
+- `DocumentSessionGuard`：标签、排序、校对命令回放前验证控制器生命周期、所属线程和文档会话。
+  持久化 UUID 不是会话标识。重载同一 TXT 也要换会话；另存为保留会话并重定位历史引用。
+  图片事务另由 `RenameDirectoryLocks` 协调所有涉及目录，避免不同 TXT 共享图源时交错改名；
+  锁顺序和恢复门禁见 [持久化安全](persistence-safety.md)。
   改名及恢复工作流须在文件移动、工程写入和失败回滚全程持锁；格式层仍只负责序列化。
 - `ProjectLocationService`：另存、备份、恢复以及旧撤销快照的来源路径重定位。窗口不能自行拼接相对引用。
 - `ProjectRecoveryService`：版本化备份索引、保留策略、恢复副本与文件事务回放。`ProjectRecoveryController/Dialog` 只编排入口、确认和只读预览。
@@ -101,6 +150,7 @@ src/ui/widgets            可复用小控件、主题、对话框窗口标志等
 - `LabelEditController`：新增、删除、移动、改文本、改类别、批量切换、重排标签和分组编辑，并注册撤销/重做。
 - `LabelNavigator`：在当前分组筛选下查找上一条/下一条可见标签，跨页导航逻辑放这里而不是写在 UI 事件处理里。
 - `ImagePageCache`：异步加载图片、维护 LRU 缓存、预加载相邻页。UI 只请求“显示当前页”，不直接管理加载线程和缓存命中。
+  完成通知允许接收方清空或销毁缓存；每次通知后校验存活性与代数，不能继续向旧请求广播。
   GUI 线程拥有 `QFutureWatcher`；工作线程只捕获 loader 和路径等值，不接触 QObject。
   加载前后、结果交付和缓存命中均验证文件内容摘要；变化时最多重试一次。清空缓存递增代次，旧任务不能回填新请求。
 - `AutomationService` / `AutomationRunner`：脚本发现与密钥，以及进程、日志、取消和临时文件生命周期；不接收活动 Project。
@@ -128,6 +178,8 @@ src/ui/widgets            可复用小控件、主题、对话框窗口标志等
 - `ProjectViewController`：页码下拉框、来源显示、翻页控件刷新。
 - `LabelSelectionController`：右侧表格、左侧标签标记和当前标签之间的选择同步。`Ctrl` 多选、`Shift` 连续选择，以及“用户点表格”“程序同步选择”“修订模式下悬停标记”等选择来源语义应集中在这里。新增选择路径时，应通过 `selectSingle()`、`selectIndexes()` 或 `clearSelection()` 传入正确来源，不要在 `MainWindow` 里手写表格/画布双向同步状态。
 - `EditorStateController`：检测、提交和恢复当前活动文本编辑器。快捷键切换标签时保持编辑状态的逻辑放这里。
+  表格提交同步修改工程，避免立即切页/保存时错写或漏写；可能重建视图的刷新延后，按会话/页/标签身份复核。
+  延迟刷新不得重新夺回选择、覆盖新编辑器草稿；编辑器是否存在由该控制器判断，不在 MainWindow 重复探测。
 - `MainWindowShortcutController`：显式注册标签工作区后处理标签 / 翻页快捷键，只匹配按键并调用回调，不直接改工程数据；查找与其他表单保持原生键盘行为。翻页不再另设窗口级 QAction 重复截获。
 - `AutomationController`：自动化菜单构建、脚本发现、脚本运行、日志窗口、取消运行和结果派发。不要再把自动化菜单和进程生命周期散落回 `MainWindow`。
 - `ProofreadingController`：校对轮次与批注的交互编排、外部工程选择与异步比较、结果对话框启动和状态更新。`MainWindow` 只提供当前工程、偏好、选择跳转等回调，持久化提交委托 `ReviewRoundEditService`。
@@ -140,6 +192,9 @@ src/ui/widgets            可复用小控件、主题、对话框窗口标志等
 - `LabelTableModel` / `CurrentPageLabelContext`：右侧表格通过只读 provider 获取当前页标签，维护可见行映射，
   发出编辑/重排请求，但不直接修改标签。不缓存 `ImageEntry` 内部容器地址；工程快照的写时复制不会留下悬空绑定。
   provider 的宿主必须比模型活得久，宿主析构和工程切换时清空绑定。数据结构变化仍须按模型协议刷新可见行。
+- `LabelVisibility`：两端标签列表、桌面画布和导航共用的可见性及源索引投影规则。
+  显示编号等于可见行号加一，不能与保留删除条目的存储索引或稳定 UUID 混用。
+  UI 筛选不参与持久化；TXT 正文独立按全部未删除标签连续编号。
 - `LabelEditDelegates`：表格文本列和类别列的原地编辑控件。
 - `PageOrderDialog` / `PageOrderListModel`：页面管理界面与对应模型，负责页面排序、移除页面，以及展示按当前顺序生成的图片文件重命名或缺失页引用修复预览；真正的文件系统重命名和项目引用更新仍交给 `ProjectImageRenameService`。
 - `ProjectMergeDialog`：合并工程来源选择及当前冲突导航。仅使用两个 `MergeCandidatePreview`，后者复用 `ImagePageViewController` 和有界图片缓存，候选切换合并为最新请求，每个预览最多一个解码任务；不为隐藏冲突创建画布或解码图片。保留每页的来源选择和视口状态。
@@ -186,6 +241,7 @@ src/ui/widgets            可复用小控件、主题、对话框窗口标志等
 - 撤销/重做如果仍在当前页，应保持缩放和视图中心。
 
 由于图片通过 `ImagePageCache` 异步加载，恢复缩放和视图中心必须等目标 pixmap 安装进 `ImageCanvas` 后再做。需要恢复视图时，使用 `ImagePageViewController::restoreViewAfterCurrentImageDisplayed()`。
+新的图片显示请求使旧恢复请求失效；工程视图解绑时同时清空显示控制器，不能让上一工程的缩放/中心应用到新工程。
 
 `ImageCanvas::setImageLoading()` 表示真实换页，会清理当前页瞬时状态。`ImageCanvas::setImage()` 完成同一页加载后应保留已经恢复的选中标签标记，避免异步完成回调清掉会话恢复结果。
 
@@ -248,6 +304,8 @@ LabelQt 会把自身需要随工程流转的内部元数据写入 LabelPlus comm
 - `proofreading`：当前轮次的原译稿、完成稿、独立批注和审阅状态，由 `ReviewRoundService` 管理。
 - `identities`：工程、页面、Label、分组 UUID 及页面 Label 身份代次，由 `ProjectIdentityService` 管理。
 - `labelText`：经典文本格式中结尾空行、CR/LF 等歧义的原文保真信息，由 `LabelPlusDocument` 按正文校验值恢复。
+  先校验原文与记录自身的摘要，再决定是否与当前正文匹配。格式损坏拒读，正文被外部正常修改则以正文为准。
+  坐标必须有效，分组号必须在组表范围内；空组表先补齐默认两组再解析标签。
 
 这个块只是 `qCompress` 压缩和 base64 编码，不是加密。不要在其中保存 API key、访问令牌或其他秘密。
 新增工程内 metadata 时，应给统一 JSON object 增加新 section，并让对应服务只读写自己的 section。这样可以

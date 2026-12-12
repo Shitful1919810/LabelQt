@@ -8,6 +8,7 @@
 #include <QThread>
 #include <expected>
 
+#include <QObject>
 #include <QPointF>
 #include <QString>
 #include <QVector>
@@ -45,7 +46,7 @@ struct LabelEditCommandTexts {
     QString removeGroupMessage;
 };
 
-class LabelEditController {
+class LabelEditController : public QObject {
 public:
     using LabelSelectedCallback = std::function<void(int imageIndex, int labelIndex)>;
     using LabelsSelectedCallback = std::function<void(int imageIndex, QVector<int> labelIndexes)>;
@@ -87,6 +88,7 @@ public:
                                                                       const QString& commandText);
 
 private:
+    void pushUndo(const QString& text, const QString& message, std::function<void()> undo, std::function<void()> redo);
     void applyLabelText(int imageIndex, int labelIndex, const QString& text);
     bool writeLabelText(int imageIndex, int labelIndex, const QString& text);
     struct CommittedLabelChange {

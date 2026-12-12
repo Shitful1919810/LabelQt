@@ -24,7 +24,7 @@ struct ProjectViewState {
     QPointF normalizedCenter{0.5, 0.5};
 };
 
-class ProjectWorkflowController {
+class ProjectWorkflowController : public QObject {
 public:
     using ReplaceImagesCallback = std::function<void(
         QVector<labelqt::core::ImageEntry> images, const QString& preferredImageName, int fallbackImageIndex,

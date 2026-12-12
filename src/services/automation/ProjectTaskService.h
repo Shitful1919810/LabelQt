@@ -4,6 +4,7 @@
 #include "services/label/LabelChange.h"
 #include "services/project/ProjectRevisionTracker.h"
 #include <QObject>
+#include <QPointer>
 #include <QSet>
 #include <chrono>
 #include <expected>
@@ -90,8 +91,8 @@ private:
         QHash<QString, FileRevision> assets;
     };
     void prune();
-    ProjectController& m_project;
-    LabelEditController& m_editor;
+    QPointer<ProjectController> m_project;
+    QPointer<LabelEditController> m_editor;
     QHash<QUuid, Task> m_tasks;
 };
 } // namespace labelqt::services

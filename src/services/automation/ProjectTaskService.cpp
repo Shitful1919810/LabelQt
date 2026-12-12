@@ -17,13 +17,13 @@ bool labelField(ProjectField field)
 } // namespace
 
 ProjectTaskService::ProjectTaskService(ProjectController& project, LabelEditController& editor, QObject* parent)
-    : QObject(parent), m_project(project), m_editor(editor)
+    : QObject(parent), m_project(&project), m_editor(&editor)
 {
 }
 
 void ProjectTaskService::prune()
 {
-    const auto session = m_project.revisions().session();
+    const auto session = m_project->revisions().session();
     const auto now = std::chrono::steady_clock::now();
     m_tasks.removeIf([&](const auto& entry) {
         return entry.value().session != session || now - entry.value().started > std::chrono::minutes(30);
@@ -32,14 +32,14 @@ void ProjectTaskService::prune()
 
 std::expected<ProjectTaskSnapshot, TaskError> ProjectTaskService::capture(const ProjectTaskRequest& request)
 {
-    if (QThread::currentThread() != thread() || !m_project.isOwnerThread())
+    if (QThread::currentThread() != thread() || (m_project && !m_project->isOwnerThread()))
         return std::unexpected(TaskError::WrongThread);
-    if (!m_editor.belongsTo(m_project))
+    if (!m_project || !m_editor || !m_editor->belongsTo(*m_project))
         return std::unexpected(TaskError::InvalidScope);
     prune();
     if (m_tasks.size() >= 64)
         return std::unexpected(TaskError::LimitExceeded);
-    const auto& project = std::as_const(m_project).project();
+    const auto& project = std::as_const(*m_project).project();
     if (!labelqt::core::ProjectIdentityService::valid(project))
         return std::unexpected(TaskError::InvalidIdentity);
     for (auto field : request.writeFields)
@@ -53,7 +53,7 @@ std::expected<ProjectTaskSnapshot, TaskError> ProjectTaskService::capture(const 
     if (!request.pages.contains(request.writePages) || (request.allowCreate && request.writePages.isEmpty()))
         return std::unexpected(TaskError::InvalidScope);
 
-    const auto& revisions = m_project.revisions();
+    const auto& revisions = m_project->revisions();
     Task task{revisions.session(), request, {}, {}, std::chrono::steady_clock::now(), {}};
     const auto depend = [&](QUuid id, ProjectField field) {
         task.dependencies.insert({id, field}, revisions.version({id, field}));
@@ -139,7 +139,7 @@ std::expected<ProjectTaskSnapshot, TaskError> ProjectTaskService::capture(const 
 
 std::expected<void, TaskError> ProjectTaskService::cancel(QUuid taskId)
 {
-    if (QThread::currentThread() != thread() || !m_project.isOwnerThread())
+    if (QThread::currentThread() != thread() || (m_project && !m_project->isOwnerThread()))
         return std::unexpected(TaskError::WrongThread);
     if (!m_tasks.remove(taskId))
         return std::unexpected(TaskError::UnknownTask);
@@ -149,7 +149,7 @@ std::expected<void, TaskError> ProjectTaskService::cancel(QUuid taskId)
 std::expected<ProjectTaskCommitReceipt, TaskError>
 ProjectTaskService::submit(QUuid taskId, QVector<LabelChange> changes, const QString& commandText)
 {
-    if (QThread::currentThread() != thread() || !m_project.isOwnerThread())
+    if (QThread::currentThread() != thread() || (m_project && !m_project->isOwnerThread()))
         return std::unexpected(TaskError::WrongThread);
     auto it = m_tasks.find(taskId);
     if (it == m_tasks.end())
@@ -157,7 +157,10 @@ ProjectTaskService::submit(QUuid taskId, QVector<LabelChange> changes, const QSt
     const Task task = it.value();
     // Consume before callbacks: a duplicate, canceled or reentrant delivery cannot apply a result twice.
     m_tasks.erase(it);
-    const auto& revisions = m_project.revisions();
+    const auto project = m_project;
+    if (!project || !m_editor)
+        return std::unexpected(TaskError::StaleSession);
+    const auto& revisions = project->revisions();
     if (task.session != revisions.session())
         return std::unexpected(TaskError::StaleSession);
     if (std::chrono::steady_clock::now() - task.started > std::chrono::minutes(30))
@@ -194,11 +197,15 @@ ProjectTaskService::submit(QUuid taskId, QVector<LabelChange> changes, const QSt
         if (textSize > 4 * 1024 * 1024)
             return std::unexpected(TaskError::LimitExceeded);
     }
-    const auto committed = m_editor.commitChanges(std::move(changes), commandText);
-    // Also checkpoint when the editor is used without UI callbacks (tests, future headless host).
-    const auto& after = m_project.revisions();
+    const auto committed = m_editor->commitChanges(std::move(changes), commandText);
     if (!committed)
         return std::unexpected(TaskError::InvalidChange);
+    // Synchronous edit observers can replace the document or retire the task service.
+    if (!project)
+        return std::unexpected(TaskError::StaleSession);
+    const auto& after = project->revisions();
+    if (after.session() != task.session)
+        return std::unexpected(TaskError::StaleSession);
     return ProjectTaskCommitReceipt{taskId, after.session(), after.revision(), *committed};
 }
 } // namespace labelqt::services

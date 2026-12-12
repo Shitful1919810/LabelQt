@@ -12,9 +12,12 @@
 #include <QJsonArray>
 #include <QJsonObject>
 #include <QRegularExpression>
+#include <QSet>
+#include <QStringConverter>
 #include <QTextStream>
 #include <QVector>
 
+#include <cmath>
 #include <stdexcept>
 #include <utility>
 
@@ -61,6 +64,39 @@ QJsonObject checkedMetadata(const Project& project)
     const auto result = ProjectMetadataService::tryMetadataObject(project.commentLines());
     if (!result)
         throw std::runtime_error(result.error().toStdString());
+
+    // Saving regenerates these sections. Reject damaged originals before they can be replaced.
+    const auto identities = result->value("identities");
+    if (!identities.isUndefined() && identities.toObject().value("version").toInt() != 1)
+        invalidDocument();
+    if (result->contains("imagePaths")) {
+        const auto section = result->value("imagePaths").toObject();
+        if (section.value("version").toInt() != 1 || !section.value("paths").isObject())
+            invalidDocument();
+        const auto paths = section.value("paths").toObject();
+        for (auto it = paths.constBegin(); it != paths.constEnd(); ++it) {
+            const auto path = it.value().toString();
+            if (path.isEmpty() || path.contains(QChar::Null) || !path.isValidUtf16())
+                invalidDocument();
+        }
+    }
+    if (result->contains("labelText")) {
+        const auto section = result->value("labelText").toObject();
+        if (section.value("version").toInt() != 1 || !section.value("entries").isArray())
+            invalidDocument();
+        QSet<std::pair<QString, int>> seen;
+        for (const auto& value : section.value("entries").toArray()) {
+            const auto item = value.toObject();
+            const auto image = item.value("image").toString();
+            const int index = item.value("label").toInt(-1);
+            const auto original = item.value("text").toString();
+            if (image.isEmpty() || index < 0 || seen.contains({image, index}) || !item.value("text").isString() ||
+                original.contains(QChar::Null) || !original.isValidUtf16() ||
+                textDigest(bodyText(original)) != item.value("bodySha256").toString())
+                invalidDocument();
+            seen.insert({image, index});
+        }
+    }
     return *result;
 }
 
@@ -98,7 +134,9 @@ QString imagePathFor(const QString& baseFolder, const QString& imageName)
 int groupIndex(const QStringList& groups, const QString& group)
 {
     const int index = static_cast<int>(groups.indexOf(group));
-    return index >= 0 ? index + 1 : 1;
+    if (index < 0)
+        invalidDocument();
+    return index + 1;
 }
 
 QStringList commentLinesWithMetadata(const Project& project)
@@ -143,22 +181,17 @@ QStringList commentLinesWithMetadata(const Project& project)
     return labelqt::core::ProjectMetadataService::rewriteCommentLines(project.commentLines(), metadata);
 }
 
-void restoreTextMetadata(Project& project)
+void restoreTextMetadata(Project& project, const QJsonObject& section)
 {
-    const QJsonObject section = checkedMetadata(project).value(QStringLiteral("labelText")).toObject();
-    if (section.value(QStringLiteral("version")).toInt() != 1)
-        return;
     for (const QJsonValue& value : section.value(QStringLiteral("entries")).toArray()) {
         const QJsonObject item = value.toObject();
         ImageEntry* image = project.imageByName(item.value(QStringLiteral("image")).toString());
         const int labelIndex = item.value(QStringLiteral("label")).toInt(-1);
-        if (image == nullptr || labelIndex < 0 || labelIndex >= image->labels.size() ||
-            !item.value(QStringLiteral("text")).isString())
+        if (image == nullptr || labelIndex < 0 || labelIndex >= image->labels.size())
             continue;
         Label& label = image->labels[labelIndex];
         const QString original = item.value(QStringLiteral("text")).toString();
-        if (textDigest(label.text()) == item.value(QStringLiteral("bodySha256")).toString() &&
-            bodyText(original) == label.text()) {
+        if (bodyText(original) == label.text()) {
             label.setText(original);
         }
     }
@@ -166,19 +199,31 @@ void restoreTextMetadata(Project& project)
 
 void validateSerializable(const Project& project)
 {
-    if (project.sourceName().contains(QLatin1Char('\n')) || project.sourceName().contains(QLatin1Char('\r')))
+    if (project.sourceName().contains(QLatin1Char('\n')) || project.sourceName().contains(QLatin1Char('\r')) ||
+        project.sourceName().contains(QChar::Null) || !project.sourceName().isValidUtf16())
         invalidDocument();
+    for (const auto& comment : project.commentLines()) {
+        const auto line = comment.trimmed();
+        if (comment.contains(QChar::Null) || !comment.isValidUtf16() || comment.contains(QLatin1Char('\r')) ||
+            comment.contains(QLatin1Char('\n')) || imageLineRegex.match(line).hasMatch() ||
+            line.startsWith(QStringLiteral("关联文件:")))
+            invalidDocument();
+    }
     for (const QString& group : project.groups()) {
-        if (group.trimmed().isEmpty() || group != group.trimmed() || group == QStringLiteral("-") ||
-            group.contains(QLatin1Char('\n')) || group.contains(QLatin1Char('\r')))
+        if (!LabelPlusDocument::isValidGroupName(group))
             invalidDocument();
     }
     for (const ImageEntry& image : project.images()) {
-        if (image.name.contains(QLatin1Char('\n')) || image.name.contains(QLatin1Char('\r')))
+        const auto name = imageNameFor(image);
+        if (name.contains(QLatin1Char('\n')) || name.contains(QLatin1Char('\r')) || name.contains(QChar::Null) ||
+            !name.isValidUtf16() || image.path.contains(QChar::Null) || !image.path.isValidUtf16())
             invalidDocument();
         for (const Label& label : image.labels) {
             if (label.isDeleted())
                 continue;
+            if (!std::isfinite(label.position().x()) || !std::isfinite(label.position().y()) ||
+                label.text().contains(QChar::Null) || !label.text().isValidUtf16() || !label.group().isValidUtf16())
+                invalidDocument();
             for (const QString& line : normalizedText(label.text()).split(QLatin1Char('\n'))) {
                 if (imageLineRegex.match(line.trimmed()).hasMatch() ||
                     labelLineRegex.match(line.trimmed()).hasMatch()) {
@@ -193,6 +238,12 @@ void validateSerializable(const Project& project)
 }
 } // namespace
 
+bool LabelPlusDocument::isValidGroupName(const QString& group)
+{
+    return !group.isEmpty() && group.isValidUtf16() && group == group.trimmed() && group != QStringLiteral("-") &&
+           !group.contains(QLatin1Char('\n')) && !group.contains(QLatin1Char('\r')) && !group.contains(QChar::Null);
+}
+
 Project LabelPlusDocument::loadFromFile(const QString& filePath)
 {
     return readFromFile(filePath).project;
@@ -200,12 +251,30 @@ Project LabelPlusDocument::loadFromFile(const QString& filePath)
 
 LoadedProjectDocument LabelPlusDocument::readFromFile(const QString& filePath)
 {
-    const auto bytes = readFileBytes(filePath);
-    QTextStream stream(bytes);
-    stream.setEncoding(QStringConverter::Utf8);
-    const auto text = stream.readAll();
-    if (stream.status() != QTextStream::Ok)
+    return readFromBytes(readFileBytes(filePath), filePath);
+}
+
+LoadedProjectDocument LabelPlusDocument::readFromBytes(const QByteArray& bytes, const QString& filePath)
+{
+    const auto encoding = QStringConverter::encodingForData(bytes).value_or(QStringConverter::Utf8);
+    const int unitBytes = encoding == QStringConverter::Utf32LE || encoding == QStringConverter::Utf32BE   ? 4
+                          : encoding == QStringConverter::Utf16LE || encoding == QStringConverter::Utf16BE ? 2
+                                                                                                           : 1;
+    // Some Qt versions do not report incomplete UTF-32 code units, even with Stateless.
+    if (bytes.size() % unitBytes != 0)
         invalidDocument();
+    // A complete document is one conversion: incomplete final code units must fail too.
+    QStringDecoder decoder(encoding, QStringConverter::Flag::Stateless);
+    const QString text = decoder(bytes);
+    if (decoder.hasError() || !text.isValidUtf16() || text.contains(QChar::Null))
+        invalidDocument();
+    if (unitBytes == 4) {
+        // Qt can silently normalize invalid UTF-32 scalars. Require a lossless conversion.
+        QStringEncoder encoder(encoding, QStringConverter::Flag::WriteBom);
+        const QByteArray encoded = encoder(text);
+        if (encoder.hasError() || encoded != bytes)
+            invalidDocument();
+    }
     // Hash the same raw bytes we parsed, including BOM and original line endings.
     return {parse(text, filePath), QCryptographicHash::hash(bytes, QCryptographicHash::Sha256)};
 }
@@ -230,6 +299,7 @@ Project LabelPlusDocument::parse(const QString& content, const QString& filePath
     const QStringList lines = normalized.split(QLatin1Char('\n'));
 
     int sectionSeparatorCount = 0;
+    QStringList groups;
     ImageEntry* currentImage = nullptr;
     Label* currentLabel = nullptr;
     QStringList pendingLines;
@@ -258,6 +328,11 @@ Project LabelPlusDocument::parse(const QString& content, const QString& filePath
         }
         if (sectionSeparatorCount < 2 && line == "-") {
             ++sectionSeparatorCount;
+            if (sectionSeparatorCount == 2) {
+                if (groups.isEmpty())
+                    groups = {QStringLiteral("框内"), QStringLiteral("框外")};
+                project.setGroups(std::move(groups));
+            }
             continue;
         }
 
@@ -269,9 +344,9 @@ Project LabelPlusDocument::parse(const QString& content, const QString& filePath
 
         if (sectionSeparatorCount == 1) {
             if (!line.isEmpty()) {
-                auto groups = project.groups();
+                if (!isValidGroupName(line))
+                    invalidDocument();
                 groups.append(line);
-                project.setGroups(std::move(groups));
             }
             continue;
         }
@@ -305,12 +380,14 @@ Project LabelPlusDocument::parse(const QString& content, const QString& filePath
         if (labelMatch.hasMatch() && currentImage != nullptr) {
             commitText();
 
-            const double x = labelMatch.captured(2).toDouble();
-            const double y = labelMatch.captured(3).toDouble();
+            bool xOk = false;
+            bool yOk = false;
+            const double x = labelMatch.captured(2).toDouble(&xOk);
+            const double y = labelMatch.captured(3).toDouble(&yOk);
             const int rawGroupIndex = labelMatch.captured(4).toInt();
-            const QString group = rawGroupIndex > 0 && rawGroupIndex <= project.groups().size()
-                                      ? project.groups().at(rawGroupIndex - 1)
-                                      : QStringLiteral("框内");
+            if (!xOk || !yOk || x > 1 || y > 1 || rawGroupIndex <= 0 || rawGroupIndex > project.groups().size())
+                invalidDocument();
+            const QString group = project.groups().at(rawGroupIndex - 1);
 
             currentImage->labels.append(Label(QString(), group, QPointF(x, y)));
             currentLabel = &currentImage->labels.last();
@@ -319,42 +396,36 @@ Project LabelPlusDocument::parse(const QString& content, const QString& filePath
 
         if (currentLabel != nullptr && sectionSeparatorCount >= 2) {
             pendingLines.append(line);
+        } else if (!structureLine.isEmpty()) {
+            // Before the first label, an unrecognized line would otherwise disappear on save.
+            invalidDocument();
         }
     }
 
     commitText();
     if (!hasVersion || sectionSeparatorCount != 2)
         invalidDocument();
-    restoreTextMetadata(project);
-    const QJsonObject paths = checkedMetadata(project).value(QStringLiteral("imagePaths")).toObject();
+    const auto metadata = checkedMetadata(project);
+    restoreTextMetadata(project, metadata.value("labelText").toObject());
+    const QJsonObject paths = metadata.value("imagePaths").toObject();
     if (!paths.isEmpty()) {
-        if (paths.value(QStringLiteral("version")).toInt() != 1 || !paths.value(QStringLiteral("paths")).isObject())
-            invalidDocument();
         const QJsonObject entries = paths.value(QStringLiteral("paths")).toObject();
         for (ImageEntry& image : project.images()) {
             if (entries.contains(image.name)) {
                 const auto value = entries.value(image.name);
-                if (!value.isString() || value.toString().isEmpty())
-                    invalidDocument();
                 image.path = QDir::cleanPath(QDir(baseFolder).absoluteFilePath(value.toString()));
             }
         }
     }
 
-    if (project.groups().isEmpty()) {
-        project.setGroups({QStringLiteral("框内"), QStringLiteral("框外")});
-    }
-
-    const auto identitySection = checkedMetadata(project).value("identities");
-    if (!identitySection.isUndefined() && !identitySection.isObject())
-        invalidDocument();
+    const auto identitySection = metadata.value("identities");
     const auto identities = ProjectIdentityService::restore(project, identitySection.toObject());
     if (!identities)
         throw std::runtime_error(identities.error().toStdString());
     return project;
 }
 
-QString LabelPlusDocument::serialize(const Project& project)
+QString LabelPlusDocument::serialize(const Project& project, CommentPolicy comments)
 {
     validateSerializable(project);
     if (!ProjectIdentityService::valid(project))
@@ -374,11 +445,13 @@ QString LabelPlusDocument::serialize(const Project& project)
         stream << group << '\n';
     }
     stream << "-\n";
-    if (!project.sourceName().isEmpty()) {
-        stream << QStringLiteral("关联文件:") << project.sourceName() << "\n";
-    }
-    for (const QString& commentLine : commentLinesWithMetadata(project)) {
-        stream << commentLine << '\n';
+    if (comments == CommentPolicy::Preserve) {
+        if (!project.sourceName().isEmpty()) {
+            stream << QStringLiteral("关联文件:") << project.sourceName() << "\n";
+        }
+        for (const QString& commentLine : commentLinesWithMetadata(project)) {
+            stream << commentLine << '\n';
+        }
     }
     stream << '\n';
 
