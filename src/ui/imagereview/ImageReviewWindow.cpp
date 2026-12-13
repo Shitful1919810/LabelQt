@@ -1,5 +1,6 @@
 #include "ImageReviewWindow.h"
 #include "ReviewCanvas.h"
+#include "ReviewComparisonBar.h"
 #include "ReviewPageSidebar.h"
 #include "ReviewPairingDialog.h"
 #include "services/project/ProjectCreationService.h"
@@ -57,6 +58,8 @@ ImageReviewWindow::ImageReviewWindow(const labelqt::core::AppPreferences& prefer
     setupPane(panes, m_b, preferences);
     layout->addWidget(workspaceui::divider(this, Qt::Horizontal));
     setupNavigation(layout);
+    setHoldShortcut(preferences.imageReviewHoldShortcut());
+    connect(&m_pair, &ImageReviewPair::comparisonChanged, this, &ImageReviewWindow::updatePanes);
     connect(&m_pair, &ImageReviewPair::linkChanged, this, &ImageReviewWindow::refreshTools);
     connect(&m_pair, &ImageReviewPair::labelsChanged, this, &ImageReviewWindow::refreshLabels);
     connect(&m_pair, &ImageReviewPair::selectionChanged, this, [this] {
@@ -68,7 +71,7 @@ ImageReviewWindow::ImageReviewWindow(const labelqt::core::AppPreferences& prefer
         m_a.canvas->setGroups(m_pair.groups());
     });
     connect(&m_session, &ImageReviewSession::currentChanged, this, [this] {
-        m_peeking = false;
+        m_comparison->cancelHold();
         updatePanes();
         load(m_a, m_session.page(true));
         load(m_b, m_session.page(false));
@@ -82,7 +85,8 @@ ImageReviewWindow::~ImageReviewWindow()
 {
     for (auto* child : findChildren<QObject*>())
         disconnect(child, nullptr, this, nullptr);
-    // The canvases borrow the pair, which is destroyed before QDialog's children.
+    // These controls borrow the pair, which is destroyed before QDialog's children.
+    delete m_comparison;
     delete m_a.canvas;
     delete m_b.canvas;
 }
@@ -109,7 +113,7 @@ void ImageReviewWindow::setupToolbar(QVBoxLayout* layout)
     m_split->setCheckable(true);
     m_split->setChecked(true);
     connect(m_split, &QToolButton::toggled, this, [this] {
-        m_peeking = false;
+        m_comparison->cancelHold();
         updatePanes();
     });
     m_linked = add("link-2", tr("Link views"), true);
@@ -278,8 +282,7 @@ void ImageReviewWindow::setupNavigation(QVBoxLayout* layout)
     next->setObjectName("reviewNextPage");
     auto* summary = new workspaceui::Caption(this);
     m_warning = new QLabel(tr("Different aspect ratios"), this);
-    m_hold = workspaceui::tool(this, "eye", QCoreApplication::translate("ImageReviewPage", "Hold for original"), true);
-    m_hold->setObjectName("reviewHold");
+    m_comparison = new ReviewComparisonBar(m_pair, this);
     auto* correct = new QPushButton(workspaceui::icon("arrow-left-right", palette()), tr("Pair pages..."), this);
     correct->setObjectName("reviewCorrect");
     correct->setAutoDefault(false);
@@ -292,15 +295,13 @@ void ImageReviewWindow::setupNavigation(QVBoxLayout* layout)
     row->addWidget(summary, 1);
     row->addWidget(m_warning);
     row->addWidget(cancel);
-    row->addWidget(m_hold);
+    row->addWidget(m_comparison);
     row->addWidget(correct);
     auto* error = new QLabel(this);
     error->setWordWrap(true);
     error->setTextFormat(Qt::PlainText);
     error->setMargin(6);
     layout->addWidget(error);
-    connect(m_hold, &QToolButton::pressed, this, [this] { setPeeking(true); });
-    connect(m_hold, &QToolButton::released, this, [this] { setPeeking(false); });
     connect(cancel, &QToolButton::clicked, &m_session, &ImageReviewSession::cancel);
     connect(correct, &QPushButton::clicked, this, [this] { showReviewPairing(this, m_session); });
     connect(previous, &QToolButton::clicked, this, [this] { m_session.navigate(m_session.index() - 1); });
@@ -321,9 +322,20 @@ void ImageReviewWindow::setupNavigation(QVBoxLayout* layout)
     refresh();
 }
 
+void ImageReviewWindow::setHoldShortcut(const QKeySequence& shortcut)
+{
+    m_comparison->setShortcut(shortcut);
+}
+
+bool ImageReviewWindow::showingOriginal() const
+{
+    return !m_session.hasResult() ||
+           (m_session.hasOriginal() && (m_split->isChecked() || m_pair.originalOnTop()));
+}
+
 ImageReviewWindow::Pane& ImageReviewWindow::primaryPane()
 {
-    return m_peeking || !m_session.hasResult() || (m_split->isChecked() && m_session.hasOriginal()) ? m_a : m_b;
+    return showingOriginal() ? m_a : m_b;
 }
 
 void ImageReviewWindow::updatePanes()
@@ -332,23 +344,8 @@ void ImageReviewWindow::updatePanes()
     auto& primary = primaryPane();
     m_a.panel->setVisible(split || &primary == &m_a);
     m_b.panel->setVisible(split || &primary == &m_b);
-    m_hold->setVisible(!split && m_session.hasOriginal() && m_session.hasResult());
+    m_comparison->setVisible(!split && m_session.hasOriginal() && m_session.hasResult());
     refreshTools();
-}
-
-void ImageReviewWindow::setPeeking(bool peek)
-{
-    if (peek == m_peeking)
-        return;
-    m_peeking = peek;
-    updatePanes();
-}
-
-void ImageReviewWindow::changeEvent(QEvent* event)
-{
-    QDialog::changeEvent(event);
-    if (event->type() == QEvent::ActivationChange && !isActiveWindow())
-        setPeeking(false);
 }
 
 void ImageReviewWindow::resizeEvent(QResizeEvent* event)
@@ -504,7 +501,9 @@ void ImageReviewWindow::refreshLabels()
 void ImageReviewWindow::refreshTools()
 {
     updateZoom();
-    const bool project = !m_pair.groups().isEmpty() && (m_split->isChecked() || !m_session.hasResult());
+    // Temporary comparison must not reflow the toolbar or move the hold target under the pointer.
+    const bool project = !m_pair.groups().isEmpty() &&
+                         (m_split->isChecked() || !m_session.hasResult() || m_pair.originalPinned());
     const bool available = project && !m_a.canvas->imageSize().isEmpty();
     m_split->setEnabled(m_session.hasBoth());
     m_linked->setEnabled(m_pair.ready());

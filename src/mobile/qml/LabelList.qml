@@ -78,17 +78,25 @@ ColumnLayout {
             onClicked: root.selected(labelKey)
             contentItem: RowLayout {
                 spacing: 12
-                Rectangle {
+                Item {
+                    // Preserve the list's touch target independently of the outline.
                     implicitWidth: Math.max(26, number.implicitWidth + 10)
                     implicitHeight: 26
-                    color: markerColor
-                    radius: markerSquare ? 4 : 13
-                    Label {
-                        id: number
+                    Rectangle {
                         anchors.centerIn: parent
-                        font.bold: true
-                        color: markerColor.hslLightness > 0.6 ? "black" : "white"
-                        text: markerNumber
+                        width: Math.max(height, number.implicitWidth + 6)
+                        height: number.implicitHeight + 4
+                        color: "transparent"
+                        border.color: row.markerColor
+                        border.width: 1.5
+                        radius: row.markerSquare ? 3 : height / 2
+                        Label {
+                            id: number
+                            anchors.centerIn: parent
+                            font.pixelSize: 13
+                            color: row.palette.text
+                            text: row.markerNumber
+                        }
                     }
                 }
                 Label { visible: labelText.trim().length > 0; text: labelText; textFormat: Text.PlainText; wrapMode: Text.Wrap; maximumLineCount: 3; elide: Text.ElideRight; Layout.fillWidth: true }

@@ -82,6 +82,11 @@ class MobileShellTests : public QObject {
         QTRY_VERIFY(a->isVisible() && !b->isVisible());
         auto* pin = popup->findChild<QQuickItem*>("reviewSwitch");
         QVERIFY(pin && pin->isVisible());
+        QVERIFY(hold->isVisible());
+        QTest::mousePress(window, Qt::LeftButton, Qt::NoModifier, centre(hold));
+        QTRY_VERIFY(!a->isVisible() && b->isVisible());
+        QTest::mouseRelease(window, Qt::LeftButton, Qt::NoModifier, centre(hold));
+        QTRY_VERIFY(a->isVisible() && !b->isVisible());
         QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier, centre(pin));
         QTRY_VERIFY(!a->isVisible() && b->isVisible());
         pair->result()->moveTo({0.7, 0.4}, 2.0);
@@ -151,6 +156,11 @@ class MobileShellTests : public QObject {
         QTRY_VERIFY(centre(next).x() < window->width());
         QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier, centre(next));
         QTRY_COMPARE(pair->selectedText(), QStringLiteral("Updated\ntext"));
+        QTest::mousePress(window, Qt::LeftButton, Qt::NoModifier, centre(hold));
+        QTRY_VERIFY(!a->isVisible() && b->isVisible());
+        QTest::mouseRelease(window, Qt::LeftButton, Qt::NoModifier, centre(hold));
+        QTRY_VERIFY(a->isVisible() && !b->isVisible());
+        QCOMPARE(pair->row(), 0);
         QCOMPARE(pair->result()->center(), QPointF(0.3, 0.25));
         QCOMPARE(pair->result()->zoom(), 2.0);
         const auto markerCenter = centre(a);

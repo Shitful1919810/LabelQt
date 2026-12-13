@@ -21,6 +21,29 @@ class ImageReviewSessionTests final : public QObject {
         return result;
     }
 private slots:
+    void comparisonOnlyPersistsThePinnedSideBetweenPages()
+    {
+        services::ImageReviewSession session({});
+        auto* pair = session.pair();
+        pair->setPeeking(true);
+        QVERIFY(!pair->originalOnTop());
+        session.setSource(true, source({"01.jpg", "02.jpg"}));
+        session.setSource(false, source({"01.jpg", "02.jpg"}));
+        pair->setImageSizes({100, 200}, {100, 200}, {100, 100});
+        pair->setOriginalPinned(true);
+        pair->setPeeking(true);
+        QVERIFY(!pair->originalOnTop());
+        session.navigate(1);
+        QVERIFY(pair->originalPinned());
+        QVERIFY(pair->originalOnTop());
+        session.setSource(false, source({"01.jpg", "02.jpg"}));
+        QVERIFY(!pair->originalOnTop());
+        pair->setOriginalPinned(true);
+        session.clear();
+        QVERIFY(!pair->originalPinned());
+        QVERIFY(!pair->originalOnTop());
+    }
+
     void pageListReflectsMappingNotSelection()
     {
         services::ImageReviewSession session({});

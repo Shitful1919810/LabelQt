@@ -7,6 +7,7 @@
 #include <QDialog>
 
 class ReviewCanvas;
+class ReviewComparisonBar;
 class QCheckBox;
 class QLabel;
 class QVBoxLayout;
@@ -25,10 +26,10 @@ public:
     void openArchive(bool original, const QString& path);
 #endif
     void setProjectAvailable(bool available);
+    void setHoldShortcut(const QKeySequence& shortcut);
     void setProject(const labelqt::core::Project& project, int index);
 
 protected:
-    void changeEvent(QEvent* event) override;
     void resizeEvent(QResizeEvent* event) override;
 
 signals:
@@ -49,7 +50,7 @@ private:
     void setupPane(QHBoxLayout* panes, Pane& pane, const labelqt::core::AppPreferences& preferences);
     void setupNavigation(QVBoxLayout* layout);
     void updatePanes();
-    void setPeeking(bool peek);
+    bool showingOriginal() const;
     void changeZoom(double factor);
     void updateZoom();
     Pane& primaryPane();
@@ -64,10 +65,10 @@ private:
     const QVector<labelqt::core::LabelGroupStyle> m_styles;
     Pane m_a, m_b;
     ReviewPageSidebar* m_sidebar;
-    QToolButton *m_pages, *m_split, *m_linked, *m_fit, *m_previous, *m_next, *m_hold;
+    QToolButton *m_pages, *m_split, *m_linked, *m_fit, *m_previous, *m_next;
+    ReviewComparisonBar* m_comparison;
     QCheckBox* m_showLabels;
     GroupFilterComboBox* m_filter;
     QAction* m_projectPage;
     QLabel *m_counter, *m_warning, *m_zoom;
-    bool m_peeking{false};
 };

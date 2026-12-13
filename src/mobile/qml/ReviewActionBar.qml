@@ -8,14 +8,14 @@ RowLayout {
     required property var session
     required property var pair
     required property bool wide
-    required property bool pinned
+    required property bool canSwitch
     required property size originalViewport
     required property bool originalReady
     signal pin(bool original)
     signal hold(bool pressed)
     signal filterRequested()
     signal sourcesRequested()
-    readonly property bool canSwitch: !wide && session.hasOriginal && session.hasResult
+    readonly property bool pinned: pair.originalPinned
     readonly property bool hasLabels: session.hasOriginal && pair.groups.length > 0
     readonly property bool choosing: session.hasOriginal && session.labelSources.length > 1
     readonly property bool reading: hasLabels && pair.showLabels && (wide || pinned || !canSwitch)
@@ -55,19 +55,14 @@ RowLayout {
 
     Command {
         objectName: "reviewHold"
-        visible: bar.canSwitch && !bar.pinned
+        visible: bar.canSwitch
+        enabled: bar.pair.ready
         Layout.preferredWidth: 122
         iconName: "eye"
-        text: qsTranslate("ImageReviewPage", "Hold for original")
+        text: bar.pinned ? qsTranslate("ImageReviewPage", "Hold for result")
+                         : qsTranslate("ImageReviewPage", "Hold for original")
         onPressedChanged: bar.hold(pressed)
         onCanceled: bar.hold(false)
-    }
-    Command {
-        objectName: "reviewSwitch"
-        visible: bar.canSwitch && bar.pinned
-        iconName: "images"
-        text: qsTranslate("ImageReviewPage", "Show result")
-        onClicked: bar.pin(false)
     }
     Command {
         visible: !bar.canSwitch && !bar.hasLabels && !bar.choosing && !bar.session.hasBoth

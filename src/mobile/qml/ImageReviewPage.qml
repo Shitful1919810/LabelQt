@@ -16,9 +16,8 @@ Popup {
     readonly property bool landscape: availableWidth >= 640 && availableHeight < 480
     property bool singlePane: false
     readonly property bool hasResult: session.hasResult
-    property bool pinned: false
-    property bool peek: false
-    readonly property bool showOriginal: wide || !hasResult || (session.hasOriginal && (pinned || peek))
+    readonly property bool canSwitch: !wide && session.hasOriginal && hasResult
+    readonly property bool showOriginal: wide || !hasResult || (session.hasOriginal && pair.originalOnTop)
     readonly property bool showResult: wide || !showOriginal
     readonly property QtObject activeView: showOriginal ? pair.original : pair.result
     parent: Overlay.overlay
@@ -43,12 +42,9 @@ Popup {
         pages.close();
         filter.close();
         singlePane = false;
-        pinned = peek = false;
         review.clear();
     }
-    onWideChanged: peek = false
-    onShowOriginalChanged: if (!showOriginal)
-        pair.select("")
+    onWideChanged: pair.setPeeking(false)
     background: Rectangle {
         color: root.palette.window
     }
@@ -61,14 +57,13 @@ Popup {
         target: Qt.application
         function onStateChanged(state) {
             if (state !== Qt.ApplicationActive)
-                root.peek = false;
+                root.pair.setPeeking(false);
         }
     }
 
     Connections {
         target: root.session
         function onCurrentChanged() {
-            root.pinned = root.peek = false
             Qt.callLater(root.updateSizes)
         }
     }
@@ -235,16 +230,15 @@ Popup {
                 id: caption
                 required property bool original
                 readonly property string fileName: original ? root.session.originalName : root.session.resultName
-                readonly property bool canSwitch: !root.wide && root.session.hasOriginal && root.hasResult
                 width: parent.width
-                height: canSwitch ? 48 : 36
+                height: root.canSwitch ? 48 : 36
                 objectName: original ? "reviewOriginalCaption" : "reviewResultCaption"
-                enabled: canSwitch
+                enabled: root.canSwitch
                 opacity: 1
                 leftPadding: 10
                 rightPadding: 12
                 text: original ? qsTr("Show result") : qsTr("Show original")
-                onClicked: root.pinned = !root.pinned
+                onClicked: root.pair.originalPinned = !original
                 background: Rectangle {
                     color: caption.down ? root.palette.mid : root.palette.alternateBase
                 }
@@ -270,7 +264,8 @@ Popup {
                         text: Math.round(100 * (caption.original ? root.pair.original.zoom : root.pair.result.zoom)) + "%"
                     }
                     ToolButton {
-                        visible: caption.canSwitch
+                        objectName: caption.original ? "reviewSwitch" : "reviewSwitchToOriginal"
+                        visible: root.canSwitch
                         Accessible.name: caption.text
                         Layout.maximumHeight: caption.height
                         padding: 0
@@ -366,7 +361,7 @@ Popup {
             session: root.session
             pair: root.pair
             wide: root.wide
-            pinned: root.pinned
+            canSwitch: root.canSwitch
             visible: canSwitch || hasLabels || choosing || root.session.pageCount > 1 || !root.session.hasBoth
             originalViewport: Qt.size(original.width, original.height)
             originalReady: original.decodedSize.width > 0
@@ -377,8 +372,8 @@ Popup {
             Layout.rightMargin: 6
             Layout.fillHeight: false
             Layout.preferredHeight: root.landscape ? 48 : 64
-            onPin: original => root.pinned = original
-            onHold: pressed => root.peek = pressed
+            onPin: original => root.pair.originalPinned = original
+            onHold: pressed => root.pair.setPeeking(pressed)
             onSourcesRequested: sources.open()
             onFilterRequested: filter.open()
         }

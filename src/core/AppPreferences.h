@@ -66,6 +66,7 @@ enum class AppPreferenceWarningType {
     FindProjectShortcutInvalid,
     NextSearchMatchShortcutInvalid,
     PreviousSearchMatchShortcutInvalid,
+    ImageReviewHoldShortcutInvalid,
     BackupPathWrongType,
     BackupIntervalWrongType,
     BackupIntervalOutOfRange,
@@ -150,6 +151,7 @@ struct AppPreferencesValues {
     QKeySequence findProjectShortcut{QStringLiteral("Ctrl+F")};
     QKeySequence nextSearchMatchShortcut{QStringLiteral("F3")};
     QKeySequence previousSearchMatchShortcut{QStringLiteral("Shift+F3")};
+    QKeySequence imageReviewHoldShortcut{Qt::Key_Space};
     QString backupPath{QStringLiteral("bak")};
     int backupIntervalSeconds{200};
     int backupMaximumCount{0};
@@ -205,6 +207,7 @@ public:
     QKeySequence findProjectShortcut() const;
     QKeySequence nextSearchMatchShortcut() const;
     QKeySequence previousSearchMatchShortcut() const;
+    QKeySequence imageReviewHoldShortcut() const;
     QStringList conflictingSearchShortcuts() const;
     QString backupPath() const;
     int backupIntervalSeconds() const noexcept;

@@ -383,7 +383,8 @@ LabelQt 会把自身需要随工程流转的内部元数据写入 LabelPlus comm
 - `automation.shortcuts`：用户给自动化脚本绑定的快捷键。
 - `labelMarker`、`groupStyles`：标签标记默认样式和按分组覆盖的样式。
 - `labelTable`、`labelTextEditor`、`markerTextBubble`、`canvasLabelTextEditor`：表格、文本框、气泡和临时编辑框的字体、透明度和显示细节。`markerTextBubble.maxLineCharacters` 控制气泡单行软换行阈值；真实换行应保留可见换行标记。
-- `input`：主窗口快捷键和修饰键。
+- `input`：主窗口和图校的快捷键、修饰键。`AppPreferences` 按同一张字段表读写键位并区分窗口作用域，偏好页通过成员绑定读写草稿。
+- `input.imageReviewHoldShortcut`：图校单图临时对照，默认 `Space`。接受一个按键组合，空串禁用，非法或多段序列回退默认值。与主窗口查找、自动化快捷键互不冲突。`ReviewComparisonBar` 仅处理图校窗口及其焦点控件的按下、释放和取消，`ImageReviewPair` 为双端提供常显面和按住反转状态。
 - `backupPath`、`backupIntervalSeconds`：自动备份配置。
 - `backupMaximumCount`：每工程自动备份保留上限，0 为全部保留；只清理经核实的自动记录。
 - `input.findProjectShortcut`、`nextSearchMatchShortcut`、`previousSearchMatchShortcut`：查找导航键位；冲突检查统一由 AppPreferences 提供，避免 UI 和运行时各自定义优先级。

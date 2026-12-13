@@ -174,6 +174,7 @@ set(LABELQT_UI_SOURCES
     ui/canvas/ImageCanvas.cpp
     ui/canvas/ImagePageViewController.cpp
     ui/imagereview/ReviewCanvas.cpp
+    ui/imagereview/ReviewComparisonBar.cpp
     ui/imagereview/ReviewPageSidebar.cpp
     ui/imagereview/ReviewPairingDialog.cpp
     ui/imagereview/ReviewPreviewLoader.cpp

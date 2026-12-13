@@ -133,7 +133,7 @@ UI 上显示的序号是可见标签序号，也就是跳过已删除标签后�
 - 自动化 Python、日志和快捷键设置。
 - 标签标记、分组样式、气泡和临时编辑框样式。气泡设置包含字体、透明度和单行软换行阈值。
 - 标签表格与文本编辑器字体。
-- 主窗口快捷键与修饰键。
+- 主窗口快捷键与修饰键、图校单图对照键。
 - 自动备份路径与间隔。
 
 偏好缺失、损坏或类型错误时会回退到代码内置默认值，并把问题返回给 UI 显示在状态栏。
@@ -500,6 +500,7 @@ GUI 显示问题不一定都能单元测试，但容易回归的模型逻辑和�
 - 选择同步：`LabelSelectionController`。
 - 编辑器提交和焦点恢复：`EditorStateController`。
 - 主窗口快捷键：`MainWindowShortcutController`。
+- 图校临时对照：`ReviewComparisonBar` 处理桌面输入，`ImageReviewPair` 在两端共享对照方向。
 - 自动化脚本发现/运行：`AutomationController` / `AutomationService`。
 - 自动化脚本 JSON 词汇：`AutomationManifestParser` / `docs/automation-scripting.md`。
 - 自动化操作：`ProjectTaskService` / `LabelEditController::commitChanges()`，补作用域与冲突测试。

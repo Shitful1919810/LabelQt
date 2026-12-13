@@ -2204,6 +2204,10 @@ Labels: %4</translation>
 <context>
     <name>PreferenceDialog</name>
     <message>
+        <source>Image review: hold to compare</source>
+        <translation>Image review: hold to compare</translation>
+    </message>
+    <message>
         <source>Advanced</source>
         <translation>Advanced</translation>
     </message>
@@ -5116,6 +5120,10 @@ Missing images: %2</translation>
 </context>
 <context>
     <name>ImageReviewPage</name>
+    <message>
+        <source>Hold for result</source>
+        <translation>Hold for result</translation>
+    </message>
     <message>
         <source>Sync pan and zoom</source>
         <translation>Sync pan and zoom</translation>

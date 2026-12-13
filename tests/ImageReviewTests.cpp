@@ -196,6 +196,88 @@ private slots:
         QVERIFY(!pair.showLabels());
     }
 
+    void singlePaneComparison()
+    {
+        QTemporaryDir directory;
+        const auto path = directory.filePath("page.png");
+        QImage page(400, 800, QImage::Format_RGB32);
+        page.fill(Qt::white);
+        QVERIFY(page.save(path));
+        ImageReviewWindow window({});
+        window.show();
+        window.openImages(true, {path});
+        window.openImages(false, {path});
+        auto* a = window.findChild<ImageCanvas*>("reviewOriginal");
+        auto* b = window.findChild<ImageCanvas*>("reviewResult");
+        auto* split = window.findChild<QToolButton*>("reviewSplit");
+        auto* hold = window.findChild<QToolButton*>("reviewHold");
+        auto* swap = window.findChild<QToolButton*>("reviewSwitch");
+        QVERIFY(a && b && split && hold && swap);
+        QTRY_VERIFY(split->isEnabled() && hold->isEnabled());
+        QTest::mouseClick(split, Qt::LeftButton);
+        QTRY_VERIFY(!a->isVisible() && b->isVisible());
+        b->setFocus();
+        QTRY_VERIFY(b->hasFocus());
+        QTest::keyPress(b, Qt::Key_Space);
+        QVERIFY(a->isVisible() && !b->isVisible());
+        QTest::keyRelease(QApplication::focusWidget(), Qt::Key_Space);
+        QVERIFY(!a->isVisible() && b->isVisible());
+
+        // Opening a menu can redirect key release away from the review window.
+        swap->setFocus();
+        QTRY_VERIFY(swap->hasFocus());
+        QTest::keyPress(swap, Qt::Key_Space);
+        QVERIFY(a->isVisible());
+        QMenu menu(&window);
+        menu.addAction("item");
+        menu.popup(swap->mapToGlobal(QPoint{}));
+        QTRY_VERIFY(menu.isVisible());
+        QTest::keyRelease(&menu, Qt::Key_Space);
+        menu.hide();
+        QVERIFY(!a->isVisible() && b->isVisible());
+
+        const auto defaultText = hold->text();
+        QTest::mouseClick(swap, Qt::LeftButton);
+        QVERIFY(a->isVisible() && !b->isVisible());
+        QVERIFY(hold->text() != defaultText);
+        QTest::mousePress(hold, Qt::LeftButton);
+        QVERIFY(!a->isVisible() && b->isVisible());
+        QTest::keyPress(&window, Qt::Key_Space);
+        QTest::mouseRelease(hold, Qt::LeftButton);
+        QVERIFY(!a->isVisible() && b->isVisible());
+        QKeyEvent repeat(QEvent::KeyRelease, Qt::Key_Space, Qt::NoModifier, {}, true);
+        QApplication::sendEvent(&window, &repeat);
+        QVERIFY(!a->isVisible() && b->isVisible());
+        QTest::keyRelease(&window, Qt::Key_Space);
+        QVERIFY(a->isVisible() && !b->isVisible());
+
+        window.setHoldShortcut(QKeySequence("Ctrl+J"));
+        QTest::keyPress(&window, Qt::Key_Space);
+        QVERIFY(a->isVisible());
+        QTest::keyRelease(&window, Qt::Key_Space);
+        QTest::keyPress(&window, Qt::Key_J, Qt::ControlModifier);
+        QVERIFY(b->isVisible());
+        QTest::keyRelease(&window, Qt::Key_Control);
+        QTest::keyRelease(&window, Qt::Key_J);
+        QVERIFY(a->isVisible());
+        QTest::keyPress(&window, Qt::Key_J, Qt::ControlModifier);
+        QVERIFY(b->isVisible());
+        QEvent deactivate(QEvent::WindowDeactivate);
+        QApplication::sendEvent(&window, &deactivate);
+        QVERIFY(a->isVisible() && !b->isVisible());
+        QTest::keyRelease(&window, Qt::Key_J, Qt::ControlModifier);
+        split->click();
+        QVERIFY(a->isVisible() && b->isVisible() && !swap->isVisible());
+        QTest::keyPress(&window, Qt::Key_J, Qt::ControlModifier);
+        split->click();
+        QVERIFY(a->isVisible() && !b->isVisible());
+        QTest::keyRelease(&window, Qt::Key_J, Qt::ControlModifier);
+        window.setHoldShortcut({});
+        QTest::keyPress(&window, Qt::Key_Space);
+        QVERIFY(a->isVisible() && !b->isVisible());
+        QTest::keyRelease(&window, Qt::Key_Space);
+    }
+
     void desktopCanvasAndSourceReplacement()
     {
         QTemporaryDir directory;

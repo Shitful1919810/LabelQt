@@ -40,6 +40,8 @@ class ImageReviewPair final : public QObject {
     Q_PROPERTY(ReviewViewport* result READ result CONSTANT)
     Q_PROPERTY(bool linked READ linked WRITE setLinked NOTIFY linkChanged)
     Q_PROPERTY(bool ready READ ready NOTIFY linkChanged)
+    Q_PROPERTY(bool originalPinned READ originalPinned WRITE setOriginalPinned NOTIFY comparisonChanged)
+    Q_PROPERTY(bool originalOnTop READ originalOnTop NOTIFY comparisonChanged)
     Q_PROPERTY(bool similarAspect READ similarAspect NOTIFY linkChanged)
     Q_PROPERTY(QStringList groups READ groups NOTIFY groupsChanged)
     Q_PROPERTY(QStringList visibleGroups READ visibleGroups NOTIFY labelsChanged)
@@ -67,6 +69,16 @@ public:
     {
         return !m_a.isEmpty() && !m_b.isEmpty();
     }
+    bool originalPinned() const
+    {
+        return m_originalPinned;
+    }
+    bool originalOnTop() const
+    {
+        return m_originalPinned != m_peeking;
+    }
+    void setOriginalPinned(bool original);
+    Q_INVOKABLE void setPeeking(bool held);
     bool similarAspect() const;
     void setLinked(bool linked);
     Q_INVOKABLE void setLinkedFrom(bool linked, ReviewViewport* source);
@@ -112,6 +124,7 @@ public:
 
 signals:
     void linkChanged();
+    void comparisonChanged();
     void groupsChanged();
     void labelsChanged();
     void selectionChanged();
@@ -123,6 +136,8 @@ private:
     ReviewViewport m_result;
     QSizeF m_a, m_b;
     bool m_linked{false};
+    bool m_originalPinned{false};
+    bool m_peeking{false};
     QVector<core::Label> m_labels;
     QStringList m_groups, m_filter;
     bool m_showLabels{false};

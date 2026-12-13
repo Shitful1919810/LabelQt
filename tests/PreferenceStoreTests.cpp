@@ -11,6 +11,7 @@
 #include <QFileInfo>
 #include <QJsonArray>
 #include <QJsonObject>
+#include <QKeySequenceEdit>
 #include <QLabel>
 #include <QLineEdit>
 #include <QListWidget>
@@ -131,6 +132,7 @@ private slots:
     void dialogDiskDirtyCanMatchRuntime();
     void dialogCloseAndReloadProtectDraft();
     void dialogSearchAndOptionalJson();
+    void imageReviewHoldShortcut();
     void dialogOpacitySlidersPreservePercentValues();
 };
 
@@ -681,6 +683,39 @@ void PreferenceStoreTests::dialogSearchAndOptionalJson()
     previewDialog->close();
     QCoreApplication::sendPostedEvents(nullptr, QEvent::DeferredDelete);
     changeDraft(dialog);
+}
+
+void PreferenceStoreTests::imageReviewHoldShortcut()
+{
+    QTemporaryDir dir;
+    const auto path = dir.filePath("preference.json");
+    PreferenceDialog dialog(path, {}, {});
+    auto* editor = dialog.findChild<QKeySequenceEdit*>("imageReviewHoldShortcut");
+    QVERIFY(editor);
+    QCOMPARE(editor->maximumSequenceLength(), 1);
+    QCOMPARE(editor->keySequence(), QKeySequence(Qt::Key_Space));
+    // The main editor's search keys live in a different window.
+    const auto shortcut = AppPreferences{}.nextSearchMatchShortcut();
+    editor->setKeySequence(shortcut);
+    QVERIFY(dialog.hasUnsavedChanges());
+    applyButton(dialog)->click();
+    const auto saved = AppPreferences::loadFromFile(path);
+    QVERIFY(saved.warnings.isEmpty());
+    QCOMPARE(saved.preferences.imageReviewHoldShortcut(), shortcut);
+    QCOMPARE(saved.preferences.nextSearchMatchShortcut(), shortcut);
+    editor->clear();
+    applyButton(dialog)->click();
+    const auto disabled = AppPreferences::loadFromFile(path);
+    QVERIFY(disabled.warnings.isEmpty());
+    QVERIFY(disabled.preferences.imageReviewHoldShortcut().isEmpty());
+
+    for (const auto* invalid : {"Ctrl+A, B", "NoSuchKey"}) {
+        const auto loaded = AppPreferences::loadFromJson(
+            QJsonDocument(QJsonObject{{"input", QJsonObject{{"imageReviewHoldShortcut", invalid}}}}).toJson());
+        QCOMPARE(loaded.preferences.imageReviewHoldShortcut(), QKeySequence(Qt::Key_Space));
+        QCOMPARE(loaded.warnings.size(), 1);
+        QCOMPARE(loaded.warnings.first().type, labelqt::core::AppPreferenceWarningType::ImageReviewHoldShortcutInvalid);
+    }
 }
 
 void PreferenceStoreTests::dialogOpacitySlidersPreservePercentValues()

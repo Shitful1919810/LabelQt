@@ -2195,6 +2195,10 @@ Labels: %4</source>
 <context>
     <name>PreferenceDialog</name>
     <message>
+        <source>Image review: hold to compare</source>
+        <translation>圖校：按住對照</translation>
+    </message>
+    <message>
         <source>Advanced</source>
         <translation>進階</translation>
     </message>
@@ -5103,6 +5107,10 @@ Missing images: %2</source>
 </context>
 <context>
     <name>ImageReviewPage</name>
+    <message>
+        <source>Hold for result</source>
+        <translation>按住看成圖</translation>
+    </message>
     <message>
         <source>Sync pan and zoom</source>
         <translation>同步縮放與位置</translation>

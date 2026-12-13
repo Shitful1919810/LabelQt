@@ -190,26 +190,65 @@ Qt::KeyboardModifiers modifiersFromString(const QString& text, const QString& ke
     return modifiers;
 }
 
-QKeySequence keySequenceFromJsonValue(const QJsonValue& value, const QString& key, const QKeySequence& fallback,
-                                      AppPreferenceWarningType invalidType, QVector<AppPreferenceWarning>& warnings)
+enum class ShortcutUsage { MainWindow, ImageReviewHold };
+
+struct ShortcutSetting {
+    const char* key;
+    QKeySequence AppPreferencesValues::* field;
+    AppPreferenceWarningType invalid;
+    ShortcutUsage usage{ShortcutUsage::MainWindow};
+};
+
+constexpr ShortcutSetting shortcutSettings[] = {
+    {"undoShortcut", &AppPreferencesValues::undoShortcut, AppPreferenceWarningType::UndoShortcutInvalid},
+    {"redoShortcut", &AppPreferencesValues::redoShortcut, AppPreferenceWarningType::RedoShortcutInvalid},
+    {"nextLabelShortcut", &AppPreferencesValues::nextLabelShortcut, AppPreferenceWarningType::NextLabelShortcutInvalid},
+    {"alternatePreviousLabelShortcut", &AppPreferencesValues::alternatePreviousLabelShortcut,
+     AppPreferenceWarningType::AlternatePreviousLabelShortcutInvalid},
+    {"alternateNextLabelShortcut", &AppPreferencesValues::alternateNextLabelShortcut,
+     AppPreferenceWarningType::AlternateNextLabelShortcutInvalid},
+    {"previousPageShortcut", &AppPreferencesValues::previousPageShortcut,
+     AppPreferenceWarningType::PreviousPageShortcutInvalid},
+    {"nextPageShortcut", &AppPreferencesValues::nextPageShortcut, AppPreferenceWarningType::NextPageShortcutInvalid},
+    {"editLabelTextShortcut", &AppPreferencesValues::editLabelTextShortcut,
+     AppPreferenceWarningType::EditLabelTextShortcutInvalid},
+    {"commitLabelTextShortcut", &AppPreferencesValues::commitLabelTextShortcut,
+     AppPreferenceWarningType::CommitLabelTextShortcutInvalid},
+    {"deleteLabelShortcut", &AppPreferencesValues::deleteLabelShortcut,
+     AppPreferenceWarningType::DeleteLabelShortcutInvalid},
+    {"findProjectShortcut", &AppPreferencesValues::findProjectShortcut,
+     AppPreferenceWarningType::FindProjectShortcutInvalid},
+    {"nextSearchMatchShortcut", &AppPreferencesValues::nextSearchMatchShortcut,
+     AppPreferenceWarningType::NextSearchMatchShortcutInvalid},
+    {"previousSearchMatchShortcut", &AppPreferencesValues::previousSearchMatchShortcut,
+     AppPreferenceWarningType::PreviousSearchMatchShortcutInvalid},
+    {"imageReviewHoldShortcut", &AppPreferencesValues::imageReviewHoldShortcut,
+     AppPreferenceWarningType::ImageReviewHoldShortcutInvalid, ShortcutUsage::ImageReviewHold},
+};
+
+void readShortcuts(const QJsonObject& input, AppPreferencesValues& values, QVector<AppPreferenceWarning>& warnings)
 {
-    if (value.isUndefined()) {
-        return fallback;
-    }
+    for (const auto& setting : shortcutSettings) {
+        const auto key = QString::fromLatin1(setting.key);
+        const auto value = input.value(key);
+        if (value.isUndefined())
+            continue;
 
-    if (!value.isString()) {
-        warnings.append(makeWarning(invalidType, key));
-        return fallback;
+        const auto text = value.toString().trimmed();
+        const auto sequence = QKeySequence::fromString(text, QKeySequence::PortableText);
+        // An explicitly cleared hold key disables keyboard comparison. A hold cannot be a multi-step sequence.
+        const bool hold = setting.usage == ShortcutUsage::ImageReviewHold;
+        if (hold && value.isString() && text.isEmpty()) {
+            values.*setting.field = QKeySequence{};
+            continue;
+        }
+        if (sequence.isEmpty() || sequence.toString(QKeySequence::PortableText).isEmpty() ||
+            (hold && sequence.count() != 1)) {
+            warnings.append(makeWarning(setting.invalid, QStringLiteral("input.") + key));
+            continue;
+        }
+        values.*setting.field = sequence;
     }
-
-    const QString text = value.toString().trimmed();
-    const QKeySequence sequence = QKeySequence::fromString(text, QKeySequence::PortableText);
-    if (sequence.isEmpty()) {
-        warnings.append(makeWarning(invalidType, key));
-        return fallback;
-    }
-
-    return sequence;
 }
 
 QString modifiersToString(Qt::KeyboardModifiers modifiers)
@@ -741,55 +780,7 @@ AppPreferencesLoadResult AppPreferences::loadFromDocument(const QJsonDocument& d
                 }
             }
 
-            preferences.m_values.undoShortcut = keySequenceFromJsonValue(
-                input.value(QStringLiteral("undoShortcut")), QStringLiteral("input.undoShortcut"),
-                preferences.m_values.undoShortcut, AppPreferenceWarningType::UndoShortcutInvalid, warnings);
-            preferences.m_values.redoShortcut = keySequenceFromJsonValue(
-                input.value(QStringLiteral("redoShortcut")), QStringLiteral("input.redoShortcut"),
-                preferences.m_values.redoShortcut, AppPreferenceWarningType::RedoShortcutInvalid, warnings);
-            preferences.m_values.nextLabelShortcut = keySequenceFromJsonValue(
-                input.value(QStringLiteral("nextLabelShortcut")), QStringLiteral("input.nextLabelShortcut"),
-                preferences.m_values.nextLabelShortcut, AppPreferenceWarningType::NextLabelShortcutInvalid, warnings);
-            preferences.m_values.alternatePreviousLabelShortcut =
-                keySequenceFromJsonValue(input.value(QStringLiteral("alternatePreviousLabelShortcut")),
-                                         QStringLiteral("input.alternatePreviousLabelShortcut"),
-                                         preferences.m_values.alternatePreviousLabelShortcut,
-                                         AppPreferenceWarningType::AlternatePreviousLabelShortcutInvalid, warnings);
-            preferences.m_values.alternateNextLabelShortcut = keySequenceFromJsonValue(
-                input.value(QStringLiteral("alternateNextLabelShortcut")),
-                QStringLiteral("input.alternateNextLabelShortcut"), preferences.m_values.alternateNextLabelShortcut,
-                AppPreferenceWarningType::AlternateNextLabelShortcutInvalid, warnings);
-            preferences.m_values.previousPageShortcut = keySequenceFromJsonValue(
-                input.value(QStringLiteral("previousPageShortcut")), QStringLiteral("input.previousPageShortcut"),
-                preferences.m_values.previousPageShortcut, AppPreferenceWarningType::PreviousPageShortcutInvalid,
-                warnings);
-            preferences.m_values.nextPageShortcut = keySequenceFromJsonValue(
-                input.value(QStringLiteral("nextPageShortcut")), QStringLiteral("input.nextPageShortcut"),
-                preferences.m_values.nextPageShortcut, AppPreferenceWarningType::NextPageShortcutInvalid, warnings);
-            preferences.m_values.editLabelTextShortcut = keySequenceFromJsonValue(
-                input.value(QStringLiteral("editLabelTextShortcut")), QStringLiteral("input.editLabelTextShortcut"),
-                preferences.m_values.editLabelTextShortcut, AppPreferenceWarningType::EditLabelTextShortcutInvalid,
-                warnings);
-            preferences.m_values.commitLabelTextShortcut = keySequenceFromJsonValue(
-                input.value(QStringLiteral("commitLabelTextShortcut")), QStringLiteral("input.commitLabelTextShortcut"),
-                preferences.m_values.commitLabelTextShortcut, AppPreferenceWarningType::CommitLabelTextShortcutInvalid,
-                warnings);
-            preferences.m_values.deleteLabelShortcut = keySequenceFromJsonValue(
-                input.value(QStringLiteral("deleteLabelShortcut")), QStringLiteral("input.deleteLabelShortcut"),
-                preferences.m_values.deleteLabelShortcut, AppPreferenceWarningType::DeleteLabelShortcutInvalid,
-                warnings);
-            preferences.m_values.findProjectShortcut = keySequenceFromJsonValue(
-                input.value(QStringLiteral("findProjectShortcut")), QStringLiteral("input.findProjectShortcut"),
-                preferences.m_values.findProjectShortcut, AppPreferenceWarningType::FindProjectShortcutInvalid,
-                warnings);
-            preferences.m_values.nextSearchMatchShortcut = keySequenceFromJsonValue(
-                input.value(QStringLiteral("nextSearchMatchShortcut")), QStringLiteral("input.nextSearchMatchShortcut"),
-                preferences.m_values.nextSearchMatchShortcut, AppPreferenceWarningType::NextSearchMatchShortcutInvalid,
-                warnings);
-            preferences.m_values.previousSearchMatchShortcut = keySequenceFromJsonValue(
-                input.value(QStringLiteral("previousSearchMatchShortcut")),
-                QStringLiteral("input.previousSearchMatchShortcut"), preferences.m_values.previousSearchMatchShortcut,
-                AppPreferenceWarningType::PreviousSearchMatchShortcutInvalid, warnings);
+            readShortcuts(input, preferences.m_values, warnings);
         }
     }
 
@@ -835,10 +826,9 @@ AppPreferencesLoadResult AppPreferences::loadFromDocument(const QJsonDocument& d
 QStringList AppPreferences::conflictingSearchShortcuts() const
 {
     QMap<QString, QKeySequence> bindings;
-    const auto input = toJsonDocument().object().value(QStringLiteral("input")).toObject();
-    for (auto it = input.begin(); it != input.end(); ++it)
-        if (it.key().endsWith(QStringLiteral("Shortcut")))
-            bindings.insert(it.key(), QKeySequence::fromString(it.value().toString(), QKeySequence::PortableText));
+    for (const auto& setting : shortcutSettings)
+        if (setting.usage == ShortcutUsage::MainWindow)
+            bindings.insert(QString::fromLatin1(setting.key), m_values.*setting.field);
     for (auto it = m_values.automationShortcuts.begin(); it != m_values.automationShortcuts.end(); ++it)
         bindings.insert(QStringLiteral("automation.") + it.key(), it.value());
     for (auto standard : {QKeySequence::New, QKeySequence::Open, QKeySequence::Save, QKeySequence::SaveAs,
@@ -963,28 +953,8 @@ QJsonDocument AppPreferences::toJsonDocument() const
     QJsonObject input;
     input.insert(QStringLiteral("moveLabelModifier"), modifiersToString(m_values.moveLabelModifiers));
     input.insert(QStringLiteral("previousLabelModifier"), modifiersToString(m_values.previousLabelModifiers));
-    input.insert(QStringLiteral("undoShortcut"), m_values.undoShortcut.toString(QKeySequence::PortableText));
-    input.insert(QStringLiteral("redoShortcut"), m_values.redoShortcut.toString(QKeySequence::PortableText));
-    input.insert(QStringLiteral("nextLabelShortcut"), m_values.nextLabelShortcut.toString(QKeySequence::PortableText));
-    input.insert(QStringLiteral("alternatePreviousLabelShortcut"),
-                 m_values.alternatePreviousLabelShortcut.toString(QKeySequence::PortableText));
-    input.insert(QStringLiteral("alternateNextLabelShortcut"),
-                 m_values.alternateNextLabelShortcut.toString(QKeySequence::PortableText));
-    input.insert(QStringLiteral("previousPageShortcut"),
-                 m_values.previousPageShortcut.toString(QKeySequence::PortableText));
-    input.insert(QStringLiteral("nextPageShortcut"), m_values.nextPageShortcut.toString(QKeySequence::PortableText));
-    input.insert(QStringLiteral("editLabelTextShortcut"),
-                 m_values.editLabelTextShortcut.toString(QKeySequence::PortableText));
-    input.insert(QStringLiteral("commitLabelTextShortcut"),
-                 m_values.commitLabelTextShortcut.toString(QKeySequence::PortableText));
-    input.insert(QStringLiteral("deleteLabelShortcut"),
-                 m_values.deleteLabelShortcut.toString(QKeySequence::PortableText));
-    input.insert(QStringLiteral("findProjectShortcut"),
-                 m_values.findProjectShortcut.toString(QKeySequence::PortableText));
-    input.insert(QStringLiteral("nextSearchMatchShortcut"),
-                 m_values.nextSearchMatchShortcut.toString(QKeySequence::PortableText));
-    input.insert(QStringLiteral("previousSearchMatchShortcut"),
-                 m_values.previousSearchMatchShortcut.toString(QKeySequence::PortableText));
+    for (const auto& setting : shortcutSettings)
+        input.insert(QString::fromLatin1(setting.key), (m_values.*setting.field).toString(QKeySequence::PortableText));
 
     QJsonObject root;
     root.insert(QStringLiteral("appearance"), appearance);
@@ -1186,6 +1156,11 @@ QKeySequence AppPreferences::nextSearchMatchShortcut() const
 QKeySequence AppPreferences::previousSearchMatchShortcut() const
 {
     return m_values.previousSearchMatchShortcut;
+}
+
+QKeySequence AppPreferences::imageReviewHoldShortcut() const
+{
+    return m_values.imageReviewHoldShortcut;
 }
 
 QString AppPreferences::backupPath() const

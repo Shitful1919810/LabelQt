@@ -65,10 +65,28 @@ bool ImageReviewPair::similarAspect() const
     return std::abs(a - b) <= 0.01 * std::max(a, b);
 }
 
+void ImageReviewPair::setOriginalPinned(bool original)
+{
+    if (m_originalPinned == original && !m_peeking)
+        return;
+    m_originalPinned = original;
+    m_peeking = false;
+    emit comparisonChanged();
+}
+
+void ImageReviewPair::setPeeking(bool held)
+{
+    if (held == m_peeking || (held && !ready()))
+        return;
+    m_peeking = held;
+    emit comparisonChanged();
+}
+
 void ImageReviewPair::setImageSizes(QSizeF a, QSizeF b, QSizeF pane)
 {
     if (m_a == a && m_b == b)
         return;
+    setPeeking(false);
     m_linked = false;
     if (m_a != a)
         m_original.fitWidth(a, pane);

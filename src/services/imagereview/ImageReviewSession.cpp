@@ -33,6 +33,7 @@ void ImageReviewSession::cancel()
 void ImageReviewSession::clear()
 {
     cancel();
+    m_pair.setOriginalPinned(false);
     m_a = {};
     m_b = {};
     m_labelSource = -1;
@@ -90,6 +91,8 @@ void ImageReviewSession::setSource(bool original, ReviewSource source)
         m_labelSource = m_a.layers.size() == 1 ? 0 : -1;
     }
     else {
+        // Show the newly supplied result. In contrast, page navigation keeps the chosen side.
+        m_pair.setOriginalPinned(false);
         source.layers.clear();
         m_b = std::move(source);
     }

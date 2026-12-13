@@ -467,41 +467,36 @@ QWidget* PreferenceDialog::createKeyMappingPage(QWidget* parent)
 
     m_moveModifierComboBox = makeModifierComboBox(keyMappingPage);
     m_previousLabelModifierComboBox = makeModifierComboBox(keyMappingPage);
-    m_undoShortcutEdit = new QKeySequenceEdit(defaultPreferences().undoShortcut(), keyMappingPage);
-    m_redoShortcutEdit = new QKeySequenceEdit(defaultPreferences().redoShortcut(), keyMappingPage);
-    m_nextLabelShortcutEdit = new QKeySequenceEdit(defaultPreferences().nextLabelShortcut(), keyMappingPage);
-    m_alternatePreviousLabelShortcutEdit =
-        new QKeySequenceEdit(defaultPreferences().alternatePreviousLabelShortcut(), keyMappingPage);
-    m_alternateNextLabelShortcutEdit =
-        new QKeySequenceEdit(defaultPreferences().alternateNextLabelShortcut(), keyMappingPage);
-    m_previousPageShortcutEdit = new QKeySequenceEdit(defaultPreferences().previousPageShortcut(), keyMappingPage);
-    m_nextPageShortcutEdit = new QKeySequenceEdit(defaultPreferences().nextPageShortcut(), keyMappingPage);
-    m_editLabelTextShortcutEdit = new QKeySequenceEdit(defaultPreferences().editLabelTextShortcut(), keyMappingPage);
-    m_commitLabelTextShortcutEdit =
-        new QKeySequenceEdit(defaultPreferences().commitLabelTextShortcut(), keyMappingPage);
-    m_deleteLabelShortcutEdit = new QKeySequenceEdit(defaultPreferences().deleteLabelShortcut(), keyMappingPage);
-    m_findProjectShortcutEdit = new QKeySequenceEdit(defaultPreferences().findProjectShortcut(), keyMappingPage);
-    m_nextSearchMatchShortcutEdit =
-        new QKeySequenceEdit(defaultPreferences().nextSearchMatchShortcut(), keyMappingPage);
-    m_previousSearchMatchShortcutEdit =
-        new QKeySequenceEdit(defaultPreferences().previousSearchMatchShortcut(), keyMappingPage);
+    using Values = labelqt::core::AppPreferencesValues;
+    const auto addShortcut = [this](QFormLayout* form, const QString& title, QKeySequence Values::*field) {
+        auto* editor = new QKeySequenceEdit(form->parentWidget());
+        form->addRow(title, editor);
+        m_shortcutEditors.append({field, editor});
+        connect(editor, &QKeySequenceEdit::keySequenceChanged, this, &PreferenceDialog::updateJsonPreview);
+        return editor;
+    };
 
     leftLayout->addRow(tr("Move-label modifier"), m_moveModifierComboBox);
     leftLayout->addRow(tr("Previous label modifier"), m_previousLabelModifierComboBox);
-    leftLayout->addRow(tr("Undo"), m_undoShortcutEdit);
-    leftLayout->addRow(tr("Redo"), m_redoShortcutEdit);
-    leftLayout->addRow(tr("Delete label"), m_deleteLabelShortcutEdit);
-    leftLayout->addRow(tr("Find in project"), m_findProjectShortcutEdit);
-    leftLayout->addRow(tr("Next search match"), m_nextSearchMatchShortcutEdit);
-    leftLayout->addRow(tr("Previous search match"), m_previousSearchMatchShortcutEdit);
-    leftLayout->addRow(tr("Edit label text"), m_editLabelTextShortcutEdit);
-    leftLayout->addRow(tr("Commit label text"), m_commitLabelTextShortcutEdit);
+    addShortcut(leftLayout, tr("Undo"), &Values::undoShortcut);
+    addShortcut(leftLayout, tr("Redo"), &Values::redoShortcut);
+    addShortcut(leftLayout, tr("Delete label"), &Values::deleteLabelShortcut);
+    addShortcut(leftLayout, tr("Edit label text"), &Values::editLabelTextShortcut);
+    addShortcut(leftLayout, tr("Commit label text"), &Values::commitLabelTextShortcut);
 
-    rightLayout->addRow(tr("Switch label"), m_nextLabelShortcutEdit);
-    rightLayout->addRow(tr("Previous label"), m_alternatePreviousLabelShortcutEdit);
-    rightLayout->addRow(tr("Next label"), m_alternateNextLabelShortcutEdit);
-    rightLayout->addRow(tr("Previous page"), m_previousPageShortcutEdit);
-    rightLayout->addRow(tr("Next page"), m_nextPageShortcutEdit);
+    addShortcut(rightLayout, tr("Switch label"), &Values::nextLabelShortcut);
+    addShortcut(rightLayout, tr("Previous label"), &Values::alternatePreviousLabelShortcut);
+    addShortcut(rightLayout, tr("Next label"), &Values::alternateNextLabelShortcut);
+    addShortcut(rightLayout, tr("Previous page"), &Values::previousPageShortcut);
+    addShortcut(rightLayout, tr("Next page"), &Values::nextPageShortcut);
+    addShortcut(rightLayout, tr("Find in project"), &Values::findProjectShortcut);
+    addShortcut(rightLayout, tr("Next search match"), &Values::nextSearchMatchShortcut);
+    addShortcut(rightLayout, tr("Previous search match"), &Values::previousSearchMatchShortcut);
+
+    auto* hold = addShortcut(leftLayout, tr("Image review: hold to compare"), &Values::imageReviewHoldShortcut);
+    hold->setObjectName("imageReviewHoldShortcut");
+    hold->setMaximumSequenceLength(1);
+    hold->setClearButtonEnabled(true);
     return keyMappingPage;
 }
 
@@ -593,28 +588,6 @@ void PreferenceDialog::connectPreferenceChangeSignals()
     });
     connect(m_moveModifierComboBox, &QComboBox::currentTextChanged, this, &PreferenceDialog::updateJsonPreview);
     connect(m_previousLabelModifierComboBox, &QComboBox::currentTextChanged, this,
-            &PreferenceDialog::updateJsonPreview);
-    connect(m_undoShortcutEdit, &QKeySequenceEdit::keySequenceChanged, this, &PreferenceDialog::updateJsonPreview);
-    connect(m_redoShortcutEdit, &QKeySequenceEdit::keySequenceChanged, this, &PreferenceDialog::updateJsonPreview);
-    connect(m_nextLabelShortcutEdit, &QKeySequenceEdit::keySequenceChanged, this, &PreferenceDialog::updateJsonPreview);
-    connect(m_alternatePreviousLabelShortcutEdit, &QKeySequenceEdit::keySequenceChanged, this,
-            &PreferenceDialog::updateJsonPreview);
-    connect(m_alternateNextLabelShortcutEdit, &QKeySequenceEdit::keySequenceChanged, this,
-            &PreferenceDialog::updateJsonPreview);
-    connect(m_previousPageShortcutEdit, &QKeySequenceEdit::keySequenceChanged, this,
-            &PreferenceDialog::updateJsonPreview);
-    connect(m_nextPageShortcutEdit, &QKeySequenceEdit::keySequenceChanged, this, &PreferenceDialog::updateJsonPreview);
-    connect(m_editLabelTextShortcutEdit, &QKeySequenceEdit::keySequenceChanged, this,
-            &PreferenceDialog::updateJsonPreview);
-    connect(m_commitLabelTextShortcutEdit, &QKeySequenceEdit::keySequenceChanged, this,
-            &PreferenceDialog::updateJsonPreview);
-    connect(m_deleteLabelShortcutEdit, &QKeySequenceEdit::keySequenceChanged, this,
-            &PreferenceDialog::updateJsonPreview);
-    connect(m_findProjectShortcutEdit, &QKeySequenceEdit::keySequenceChanged, this,
-            &PreferenceDialog::updateJsonPreview);
-    connect(m_nextSearchMatchShortcutEdit, &QKeySequenceEdit::keySequenceChanged, this,
-            &PreferenceDialog::updateJsonPreview);
-    connect(m_previousSearchMatchShortcutEdit, &QKeySequenceEdit::keySequenceChanged, this,
             &PreferenceDialog::updateJsonPreview);
     connect(m_backupPathEdit, &QLineEdit::textChanged, this, &PreferenceDialog::updateJsonPreview);
     connect(m_backupMaximumSpinBox, &QSpinBox::valueChanged, this, &PreferenceDialog::updateJsonPreview);
@@ -754,19 +727,9 @@ void PreferenceDialog::loadPreferences(const labelqt::core::AppPreferences& pref
     };
     m_moveModifierComboBox->setCurrentText(modifierText(preferences.moveLabelModifiers()));
     m_previousLabelModifierComboBox->setCurrentText(modifierText(preferences.previousLabelModifiers()));
-    m_undoShortcutEdit->setKeySequence(preferences.undoShortcut());
-    m_redoShortcutEdit->setKeySequence(preferences.redoShortcut());
-    m_nextLabelShortcutEdit->setKeySequence(preferences.nextLabelShortcut());
-    m_alternatePreviousLabelShortcutEdit->setKeySequence(preferences.alternatePreviousLabelShortcut());
-    m_alternateNextLabelShortcutEdit->setKeySequence(preferences.alternateNextLabelShortcut());
-    m_previousPageShortcutEdit->setKeySequence(preferences.previousPageShortcut());
-    m_nextPageShortcutEdit->setKeySequence(preferences.nextPageShortcut());
-    m_editLabelTextShortcutEdit->setKeySequence(preferences.editLabelTextShortcut());
-    m_commitLabelTextShortcutEdit->setKeySequence(preferences.commitLabelTextShortcut());
-    m_deleteLabelShortcutEdit->setKeySequence(preferences.deleteLabelShortcut());
-    m_findProjectShortcutEdit->setKeySequence(preferences.findProjectShortcut());
-    m_nextSearchMatchShortcutEdit->setKeySequence(preferences.nextSearchMatchShortcut());
-    m_previousSearchMatchShortcutEdit->setKeySequence(preferences.previousSearchMatchShortcut());
+    const auto values = preferences.values();
+    for (const auto& [field, editor] : m_shortcutEditors)
+        editor->setKeySequence(values.*field);
     m_backupPathEdit->setText(preferences.backupPath());
     m_backupIntervalSpinBox->setValue(preferences.backupIntervalSeconds());
     m_backupMaximumSpinBox->setValue(preferences.backupMaximumCount());
@@ -827,19 +790,8 @@ labelqt::core::AppPreferences PreferenceDialog::preferencesFromUi() const
     };
     values.moveLabelModifiers = parseModifiers(m_moveModifierComboBox->currentText());
     values.previousLabelModifiers = parseModifiers(m_previousLabelModifierComboBox->currentText());
-    values.undoShortcut = m_undoShortcutEdit->keySequence();
-    values.redoShortcut = m_redoShortcutEdit->keySequence();
-    values.nextLabelShortcut = m_nextLabelShortcutEdit->keySequence();
-    values.alternatePreviousLabelShortcut = m_alternatePreviousLabelShortcutEdit->keySequence();
-    values.alternateNextLabelShortcut = m_alternateNextLabelShortcutEdit->keySequence();
-    values.previousPageShortcut = m_previousPageShortcutEdit->keySequence();
-    values.nextPageShortcut = m_nextPageShortcutEdit->keySequence();
-    values.editLabelTextShortcut = m_editLabelTextShortcutEdit->keySequence();
-    values.commitLabelTextShortcut = m_commitLabelTextShortcutEdit->keySequence();
-    values.deleteLabelShortcut = m_deleteLabelShortcutEdit->keySequence();
-    values.findProjectShortcut = m_findProjectShortcutEdit->keySequence();
-    values.nextSearchMatchShortcut = m_nextSearchMatchShortcutEdit->keySequence();
-    values.previousSearchMatchShortcut = m_previousSearchMatchShortcutEdit->keySequence();
+    for (const auto& [field, editor] : m_shortcutEditors)
+        values.*field = editor->keySequence();
     values.backupPath = m_backupPathEdit->text().trimmed();
     values.backupIntervalSeconds = m_backupIntervalSpinBox->value();
     values.backupMaximumCount = m_backupMaximumSpinBox->value();

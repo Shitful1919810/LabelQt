@@ -3108,6 +3108,8 @@ void MainWindow::applyPreferences(labelqt::core::AppPreferencesLoadResult result
     m_preferences = result.preferences;
     if (m_searchPanel)
         m_searchPanel->setPreferences(m_preferences);
+    if (m_imageReview)
+        m_imageReview->setHoldShortcut(m_preferences.imageReviewHoldShortcut());
     m_preferenceWarnings = std::move(result.warnings);
     labelqt::services::TextDiffService::setCleanupMode(m_preferences.textDiffCleanupMode());
     m_labelTableMaxTextRows = m_preferences.labelTableMaxTextRows();
@@ -3281,6 +3283,7 @@ QString MainWindow::preferenceWarningText(const labelqt::core::AppPreferenceWarn
     case AppPreferenceWarningType::FindProjectShortcutInvalid:
     case AppPreferenceWarningType::NextSearchMatchShortcutInvalid:
     case AppPreferenceWarningType::PreviousSearchMatchShortcutInvalid:
+    case AppPreferenceWarningType::ImageReviewHoldShortcutInvalid:
         return tr("%1 must be a valid key sequence; using the default value.").arg(warning.key);
     case AppPreferenceWarningType::BackupPathWrongType:
         return tr("%1 must be a non-empty string; using the default value.").arg(warning.key);
