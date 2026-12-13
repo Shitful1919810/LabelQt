@@ -44,6 +44,8 @@ enum class FileDialogScope {
     MergeSaveProject,
     CompareProject,
     ExportProofreadingReport,
+    ReviewOriginal,
+    ReviewResult,
 };
 
 class SessionStateStore {

@@ -1,0 +1,209 @@
+#include "core/LabelPlusDocument.h"
+#include "services/imagereview/ImageReviewSession.h"
+#include "services/transfer/TransferSupport.h"
+#include <QImage>
+#include <QSemaphore>
+#include <QSignalSpy>
+#include <QTemporaryDir>
+#include <QTest>
+#include <QThreadPool>
+
+using namespace labelqt;
+
+class ImageReviewSessionTests final : public QObject {
+    Q_OBJECT
+    static services::ReviewSource source(const QStringList& names)
+    {
+        services::ReviewSource result;
+        for (const auto& name : names)
+            result.pages.append({name, "/private/" + name, "digest", QSize(120, 160), {}});
+        return result;
+    }
+private slots:
+    void discoverLabelLayersWithoutChangingPageOrder()
+    {
+        QTemporaryDir directory;
+        const auto root = directory.path();
+        const auto path = [&](const QString& name) { return directory.filePath(name); };
+        QVERIFY(QDir().mkpath(path("book/art")));
+        QVERIFY(QDir().mkpath(path("book/_history/1")));
+        QImage image(20, 30, QImage::Format_RGB32);
+        image.fill(Qt::blue);
+        for (const auto& name : {"book/art/2.png", "book/art/10.png", "book/_history/1/2.png", "2.png"})
+            QVERIFY(image.save(path(name)));
+        const auto cancel = std::make_shared<std::atomic_bool>(false);
+        const auto scan = [&] { return services::ReviewSource::directory(root, cancel); };
+        const auto write = [&](const QString& file, const QByteArray& data) {
+            services::transfer::writeFile(path(file), data);
+        };
+        write("book/readme.txt", "instructions");
+        write("book/broken.txt", QByteArray::fromHex("312c300aff"));
+        write("book/missing.txt",
+              "1,0\n-\ng\n-\n>>>>>>>>[missing.png]<<<<<<<<\n----------------[1]----------------[0.5,0.5,1]\nmissing");
+        write("book/escape.txt",
+              "1,0\n-\ng\n-\n>>>>>>>>[../2.png]<<<<<<<<\n----------------[1]----------------[0.5,0.5,1]\noutside");
+        auto plain = scan();
+        QVERIFY(plain && plain->layers.isEmpty());
+        QCOMPARE(plain->names(), QStringList({"2.png", "book/art/2.png", "book/art/10.png"}));
+
+        core::Project project;
+        project.setFilePath(path("book/first.txt"));
+        project.setGroups({"notes", "dialogue"});
+        // The metadata path, not the legacy name or a file with the same basename elsewhere, owns this marker.
+        project.images().append({"alias.png", path("book/art/10.png"), {core::Label("one", "dialogue", {0.4, 0.6})}});
+        write("book/first.txt", core::LabelPlusDocument::serialize(project).toUtf8());
+        auto single = scan();
+        QVERIFY(single && single->layers.size() == 1);
+        QCOMPARE(single->names(), plain->names());
+        services::ImageReviewSession session({});
+        session.setSource(true, *single);
+        QCOMPARE(session.labelSource(), 0);
+        auto* pair = session.pair();
+        pair->setShowLabels(true);
+        QCOMPARE(pair->count(), 0);
+        session.navigate(2);
+        QCOMPARE(pair->count(), 1);
+        QCOMPARE(pair->groups(), project.groups());
+        pair->locate(0);
+        QCOMPARE(pair->selectedText(), "one");
+
+        write("book/second.TXT",
+              "1,0\n-\ng\n-\n>>>>>>>>[art/10.PNG]<<<<<<<<\n----------------[1]----------------[0.1,0.2,1]\ntwo");
+        auto multi = scan();
+        QVERIFY(multi);
+        session.setSource(true, *multi);
+        QCOMPARE(session.labelSource(), -1);
+        QCOMPARE(session.labelSources(), QStringList({"book/first.txt", "book/second.TXT"}));
+        QVERIFY(pair->groups().isEmpty());
+        session.navigate(2);
+        pair->original()->moveTo({0.7, 0.2}, 2.5);
+        QSignalSpy changed(&session, &services::ImageReviewSession::currentChanged);
+        session.selectLabelSource(1);
+        QCOMPARE(pair->count(), 1);
+        QCOMPARE(pair->labels().first().text(), "two");
+        session.selectLabelSource(0);
+        QCOMPARE(pair->labels().first().text(), "one");
+        QCOMPARE(pair->original()->center(), QPointF(0.7, 0.2));
+        QCOMPARE(pair->original()->zoom(), 2.5);
+        QCOMPARE(changed.count(), 0);
+        session.setSource(false, *multi);
+        QCOMPARE(session.labelSource(), 0);
+        QVERIFY(session.page(false));
+        session.setSource(true, *plain);
+        QVERIFY(pair->groups().isEmpty());
+        QVERIFY(!pair->showLabels());
+    }
+
+    void gapsAndAmbiguities()
+    {
+        const auto rows = core::matchReviewPages({"1.jpg", "2.jpg", "3.jpg", "4.jpg"},
+                                                 {"out/cover.png", "out/1.jpg", "out/3.png", "out/4.jpg"});
+        QVERIFY(core::validReviewMapping(rows, 4, 4));
+        QCOMPARE(rows.size(), 5);
+        QCOMPARE(rows[0].b, 1);
+        QCOMPARE(rows[1].b, -1);
+        QCOMPARE(rows[2].basis, core::MatchBasis::Stem);
+        QCOMPARE(rows[4].b, 0);
+        const auto ambiguous = core::matchReviewPages({"a.png", "b.png", "c.png", "d.png"},
+                                                      {"A.png", "a.png", "B.jpg", "b.bmp", "C.png", "D.png"});
+        QCOMPARE(ambiguous[0].b, -1);
+        QCOMPARE(ambiguous[1].b, -1);
+        QCOMPARE(ambiguous[2].b, 4);
+        QCOMPARE(core::matchReviewPages({"a/1.png", "b/1.png"}, {"b/1.png", "a/1.png"})[0].b, 1);
+        const auto locked = core::pairReviewPages(rows, 2, 2);
+        const auto sequence = core::pairReviewPages(locked, 0, 0, 4);
+        QCOMPARE(sequence[1].b, 1);
+        QCOMPARE(sequence[2], locked[2]);
+        const auto partial = core::pairReviewPages(rows, 0, 0, 2);
+        QCOMPARE(partial[1].b, 1);
+        QCOMPARE(partial[2], rows[2]);
+        QVERIFY(core::validReviewMapping(sequence, 4, 4));
+        for (int i = 0; i < rows.size(); ++i)
+            for (int j = -1; j < 5; ++j)
+                for (int range : {1, 2, 4})
+                    QVERIFY(core::validReviewMapping(core::pairReviewPages(rows, i, j, range), 4, 4));
+    }
+    void draftAndConflict()
+    {
+        QTemporaryDir dir;
+        const auto init = [](services::ImageReviewSession& session) {
+            session.setSource(true, source({"1.jpg", "2.jpg"}));
+            session.setSource(false, source({"1.png", "2.png"}));
+        };
+        services::ImageReviewSession s(dir.path()), other(dir.path());
+        init(s);
+        init(other);
+        QCOMPARE(s.maximumCount(0), 2);
+        QCOMPARE(s.previewSource(false, 1).toLocalFile(), "/private/2.png");
+        QCOMPARE(s.preview(1, 1).split('\n').size(), 3);
+        s.assign(1, 1);
+        QVERIFY2(s.error().isEmpty(), qPrintable(s.error()));
+        QCOMPARE(s.resultName(), "2.png");
+        QCOMPARE(s.rows().size(), 3);
+        s.undo();
+        QCOMPARE(s.resultName(), "1.png");
+        s.redo();
+        QCOMPARE(s.resultName(), "2.png");
+        other.assign(-1, 1);
+        QVERIFY(!other.error().isEmpty());
+        QCOMPARE(other.resultName(), "1.png");
+        init(other);
+        QCOMPARE(other.resultName(), "2.png");
+        const auto path = dir.filePath("export.labelqt-qc.json");
+        QVERIFY(s.exportRecord(path));
+        QVERIFY(!s.exportRecord(path));
+        QFile file(path);
+        QVERIFY(file.open(QIODevice::ReadOnly));
+        const auto bytes = file.readAll();
+        QVERIFY(!bytes.contains("/private/"));
+        file.close();
+        other.assign(-1, 1);
+        QVERIFY(!other.hasResult());
+        QVERIFY(other.importRecord(path));
+        QCOMPARE(other.resultName(), "2.png");
+        s.undo();
+        QVERIFY(!s.error().isEmpty());
+        QCOMPARE(s.resultName(), "2.png");
+        auto different = source({"1.png", "2.png"});
+        different.pages[0].digest = "changed";
+        other.setSource(false, different);
+        QVERIFY(!other.importRecord(path));
+        QCOMPARE(other.resultName(), "1.png");
+        QVERIFY(file.open(QIODevice::WriteOnly));
+        file.write(bytes.left(25));
+        file.close();
+        QVERIFY(!other.importRecord(path));
+    }
+    void scanAndCancel()
+    {
+        QTemporaryDir dir;
+        QImage image(20, 30, QImage::Format_RGB32);
+        image.fill(Qt::blue);
+        for (const auto& name : {"10.png", "2.png"})
+            QVERIFY(image.save(dir.filePath(name)));
+        QFile bad(dir.filePath("3.png"));
+        QVERIFY(bad.open(QIODevice::WriteOnly));
+        bad.close();
+        auto flag = std::make_shared<std::atomic_bool>(false);
+        auto scan = services::ReviewSource::directory(dir.path(), flag);
+        QVERIFY(scan);
+        QCOMPARE(scan->names(), QStringList({"2.png", "3.png", "10.png"}));
+        QVERIFY(scan->pages[1].size.isEmpty());
+        flag->store(true);
+        QVERIFY(!services::ReviewSource::directory(dir.path(), flag));
+        services::ImageReviewSession s(dir.path());
+        auto blocker = std::make_shared<QSemaphore>();
+        s.load(true, [blocker](const auto&) {
+            blocker->acquire();
+            return source({"old.png"});
+        });
+        s.cancel();
+        s.setSource(true, source({"new.png"}));
+        blocker->release();
+        QVERIFY(QThreadPool::globalInstance()->waitForDone(3000));
+        QCoreApplication::processEvents();
+        QCOMPARE(s.originalName(), "new.png");
+    }
+};
+QTEST_GUILESS_MAIN(ImageReviewSessionTests)
+#include "ImageReviewSessionTests.moc"

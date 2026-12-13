@@ -22,7 +22,7 @@ class QGraphicsRectItem;
 class QGraphicsTextItem;
 class QLabel;
 
-class ImageCanvas final : public QGraphicsView {
+class ImageCanvas : public QGraphicsView {
     Q_OBJECT
 
 public:
@@ -88,6 +88,7 @@ signals:
     void imageCopiedToClipboard();
 
 protected:
+    void updateScenePadding();
     void keyPressEvent(QKeyEvent* event) override;
     void mousePressEvent(QMouseEvent* event) override;
     void mouseDoubleClickEvent(QMouseEvent* event) override;
@@ -102,7 +103,6 @@ private:
     void showSceneMessage(const QString& message);
     void rebuildLabelItems();
     void applyZoom();
-    void updateScenePadding();
     void setZoomPercentAt(int percent, QPointF sceneAnchor, QPointF globalAnchor);
     void scrollScenePointToViewportPosition(QPointF scenePoint, QPointF viewportPosition);
     void scheduleResizeCenterRestore(QPointF sceneCenter);

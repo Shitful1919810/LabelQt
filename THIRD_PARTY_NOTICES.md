@@ -29,10 +29,11 @@ release artifacts.
 
 QtKeychain and the Python runner are desktop-only; they are not linked into the Android preview.
 
-## libarchive (Mobile Transfer)
+## libarchive (Mobile Transfer and Optional Desktop Image Review)
 
 - Source: <https://github.com/libarchive/libarchive/releases/tag/v3.8.11>
-- Usage: ZIP/7z/RAR/tar workspace import and ZIP export in `src/services/transfer`; not linked by the desktop-only target.
+- Usage: ZIP/7z/RAR/tar import in `src/services/transfer` and mobile ZIP export. Desktop image review optionally
+  links the installed libarchive (>= 3.6). Include the actual build's notices and those of linked codecs when bundling.
 - Android: source release 3.8.11, SHA256 `a3dc0872b1b39da34dc18ef1b944f0f11ffd37425d70ae04be679279f1cf43d2`,
   fetched by CMake and statically linked. zlib and liblzma are enabled; tools, XML,
   cryptography and other compression dependencies are disabled. Host mobile tests use system libarchive >= 3.6 with LZMA.

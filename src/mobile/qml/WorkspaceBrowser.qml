@@ -8,6 +8,7 @@ ColumnLayout {
     property bool busy: false
     property bool showHeading: true
     signal importRequested()
+    signal reviewRequested()
     signal openRequested(string key)
     signal renameRequested(string key, string title)
     signal deleteRequested(string key, string title)
@@ -26,6 +27,14 @@ ColumnLayout {
         Layout.fillWidth: true
         enabled: !root.busy
         onClicked: root.importRequested()
+    }
+    Button {
+        visible: root.showHeading
+        objectName: "homeImageReview"
+        text: qsTranslate("ImageReviewWindow", "Image review")
+        Layout.fillWidth: true
+        enabled: !root.busy
+        onClicked: root.reviewRequested()
     }
     ListView {
         id: list

@@ -35,6 +35,7 @@ python scripts/devtool.py check --mode i18n
 ```bash
 python scripts/devtool.py module-map proofread
 python scripts/devtool.py module-map automation
+python scripts/devtool.py module-map image-review
 python scripts/devtool.py module-map selection
 ```
 

@@ -10,6 +10,7 @@
 | [使用说明](android-user-guide.md) | 只介绍已实现的操作、数据边界与用户可见限制 |
 | [构建与测试](android-build.md) | 工具链、命令、存储策略、验证记录与发行门槛 |
 | [移植方案](android-port-plan.md) | 完整首版的设计基线，包含尚未实现的能力 |
+| [跨端图校方案](image-proofreading-plan.md) | G1 双图浏览、只读标签、配页及本地记录；后续反馈分享、返稿复查与 G4 图校 PDF 分享 |
 | [TODO](../TODO.md) | 实施状态；部分能力完成不等于整个里程碑通过 |
 | [2026-11-11 审查](android-review-2026-11-11.md) | 特定时间的审查证据，不替代持续回归 |
 
@@ -32,10 +33,27 @@
 | `ProjectTransferService` / `TransferArchive` / `TransferSupport` | 导入编排、白名单归档解码、共用路径/IO 校验、快照打包与暂存发布 | 操作活动文档、接受 URI、UI 状态 |
 | `WorkspaceStorageService` | 工作区清单、显示名、分享文件名校验、删除与清理策略 | 关闭编辑器、清理撤销栈 |
 | `ProofreadReportShareService` / `ProofreadReportService` | 校对快照到报告参数适配、两端共用 PDF 渲染 | 读取活动 UI、直接调用 Intent |
+| `MobileImageReview` / `ImageReviewPage.qml` | 工程快照、按工作区 ID 或图包摘要选源、配页与临时对照 | 修改活动工程、以列表行号绑定图源、复用文本校对轮次 |
 | `src/mobile/qml` | 呈现、手势、坐标转换、发出命令 | 工程结构修改、业务撤销、磁盘事务 |
 | `src/platform/android`、`android/` | Intent、授权流、JNI、FileProvider | 工程解析、编辑、校对或归档规则 |
 
 构建保持 `LabelQtShared`、`LabelQtDesktop` 与移动目标的边界。
+图校用 `ImageReviewPair` 协调视口与可见标签，复用 `ProjectCanvas.qml` 手势与独立的 `MobileLabelModel`。
+同步的是归一化中心与相对栏宽倍率，不做像素配准。单图模式以当前可见视口重新开启同步，取消同步后适宽仅重置当前侧；
+双栏与桌面保持一致，以 A 为同步基准。全屏图校层在 `Overlay.overlay` 上，四边显式读取父项的 `SafeArea.margins`，
+断点与画布布局使用扣除系统栏、挖孔后的空间。居中滚动弹窗同样须避让安全区，不能写死状态栏高度。
+原图与成图只切显隐，临时对照失焦或取消即结束。模态层不能单靠遮挡隔离被动手势：
+图校显示时停用后台编辑器和侧滑抽屉，隐藏或禁用的画布不接收点击、拖动、捏合或滚轮。
+`ImageReviewSession` 管理两侧请求代次、当前配对与独立撤销；后台只接收值快照，换源和退出取消旧请求。
+`ProjectTransferService::reviewProject` 校验工作区路径、预算与历史引用，不接管活动文档。仅 A 可显示标签。
+收包或系统选取走 `offerReceived`，在 `IncomingFileDialog` 明确选择工程、图包或取消，不按到达顺序猜 A/B。
+`MobileWorkspaceController` 串行调度，`ReviewPackStore` 通过 `ReviewArchive` 受限解包，原子发布图片和提供匹配标签的工程 TXT，
+按压缩包 SHA-256 去重，发布到 `review-images/`。删除必须以已认可的包 ID 定位，禁止删除在用图包。
+取消只释放私有 inbox 副本，图包导入不打开工程或改变 A/B。图源选择由 `ReviewSources.qml` 明确触发。
+从图包选择 A 时用 `ReviewInventory` 重建只读标签层；多份译稿由 `ImageReviewSession` 管理，QML 不解析 TXT。
+选择 B 时不加载标签。普通“翻译工程”导入仍要求至多一个 TXT，不能套用图校的容错规则。
+`image-review/` 下的配页记录不属于工作区、清理缓存或分享白名单。
+
 优先复用已有服务，确有跨前端规则才抽取共享层；不创建隐藏 Widgets 来复用 UI 控制器，
 不把所有移动逻辑塞入 `Main.qml` 或单个控制器。
 脚本协议、范围规划、脚本任务服务、Python runner 和 QtKeychain 仅在桌面目标构建。

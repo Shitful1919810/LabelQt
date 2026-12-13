@@ -380,19 +380,7 @@ WorkspaceInfo readWorkspace(const QString& directory)
 Project archiveProject(const QString& directory, const QStringList& files, const QString& title,
                        const TransferLimits& limits)
 {
-    QStringList projects, images;
-    const auto filters = ProjectCreationService::supportedImageNameFilters();
-    for (const auto& file : files) {
-        // Finder resource forks are transport metadata, not images or LabelPlus documents.
-        // This runs after extraction, so these entries still undergo all archive safety checks.
-        const auto components = file.split('/');
-        if (components.contains("__MACOSX") || components.last().startsWith("._"))
-            continue;
-        if (QFileInfo(file).suffix().compare("txt", Qt::CaseInsensitive) == 0)
-            projects.append(file);
-        else if (QDir::match(filters, QFileInfo(file).fileName()))
-            images.append(file);
-    }
+    auto [projects, images] = archiveContents(files);
     require(projects.size() <= 1,
             ProjectTransferService::tr(
                 "The archive contains multiple TXT files. Select a single project before importing."));
@@ -477,6 +465,20 @@ QVector<WorkspaceInfo> ProjectTransferService::listWorkspaces() const
     return result;
 }
 
+std::expected<core::Project, QString> ProjectTransferService::reviewProject(const WorkspaceInfo& workspace)
+{
+    try {
+        const TransferLimits limits;
+        noLinks(workspace.projectPath);
+        const auto project = readProject(workspace.projectPath, limits);
+        validateProject(project, limits);
+        return project;
+    }
+    catch (const std::exception& error) {
+        return std::unexpected(QString::fromUtf8(error.what()));
+    }
+}
+
 std::expected<WorkspaceInfo, QString> ProjectTransferService::importFile(QString path) const
 {
     return importFile(std::move(path), true);
@@ -496,17 +498,11 @@ std::expected<WorkspaceInfo, QString> ProjectTransferService::importFile(QString
         makeDirectory(workspaces);
         QTemporaryDir stage(QDir(root).filePath(".staging-import-XXXXXX"));
         require(stage.isValid(), tr("Cannot create transfer staging directory."));
-        const auto input = stage.filePath("input");
-        qint64 remaining = m_limits.inputBytes;
-        copyFile(path, input, m_limits.inputBytes, remaining);
-        QFile probe(input);
-        require(probe.open(QIODevice::ReadOnly), tr("Cannot inspect transfer input."));
-        const auto format = detectArchive(probe);
-        probe.close();
-        const auto sourceName = QFileInfo(displayName.isEmpty() ? path : displayName).fileName();
-        QString title = QFileInfo(sourceName).completeBaseName();
-        if (sourceName.endsWith(".tar.gz", Qt::CaseInsensitive))
-            title.chop(4);
+        auto stagedInput = stageInput(stage, path, displayName, m_limits);
+        const auto& input = stagedInput.input;
+        const auto& format = stagedInput.format;
+        const auto& sourceName = stagedInput.sourceName;
+        auto& title = stagedInput.title;
         Project project;
         if (format) {
             const auto extracted = stage.filePath("extracted");

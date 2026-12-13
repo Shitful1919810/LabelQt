@@ -4748,4 +4748,259 @@ Missing images: %2</translation>
         <translation>Original draft</translation>
     </message>
 </context>
+<context>
+    <name>ImageReviewWindow</name>
+    <message>
+        <source>Archive...</source>
+        <translation>Archive...</translation>
+    </message>
+    <message>
+        <source>Archives (%1)</source>
+        <translation>Archives (%1)</translation>
+    </message>
+    <message>
+        <source>Choose label TXT</source>
+        <translation>Choose label TXT</translation>
+    </message>
+    <message>
+        <source>Folder...</source>
+        <translation>Folder...</translation>
+    </message>
+    <message>
+        <source>Cancel scan</source>
+        <translation>Cancel scan</translation>
+    </message>
+    <message>
+        <source>Pair pages...</source>
+        <translation>Pair pages...</translation>
+    </message>
+    <message>
+        <source>Pairing</source>
+        <translation>Pairing</translation>
+    </message>
+    <message>
+        <source>Undo pairing</source>
+        <translation>Undo pairing</translation>
+    </message>
+    <message>
+        <source>Redo pairing</source>
+        <translation>Redo pairing</translation>
+    </message>
+    <message>
+        <source>Open record...</source>
+        <translation>Open record...</translation>
+    </message>
+    <message>
+        <source>Save a copy...</source>
+        <translation>Save a copy...</translation>
+    </message>
+    <message>
+        <source>Review record (*.labelqt-qc.json)</source>
+        <translation>Review record (*.labelqt-qc.json)</translation>
+    </message>
+    <message>
+        <source>Choose original</source>
+        <translation>Choose original</translation>
+    </message>
+    <message>
+        <source>Choose result</source>
+        <translation>Choose result</translation>
+    </message>
+    <message>
+        <source>Unpair</source>
+        <translation>Unpair</translation>
+    </message>
+    <message>
+        <source>Continue in order until the next manual pair</source>
+        <translation>Continue in order until the next manual pair</translation>
+    </message>
+    <message>
+        <source>Image review</source>
+        <translation>Image review</translation>
+    </message>
+    <message>
+        <source>A: Original...</source>
+        <translation>A: Original...</translation>
+    </message>
+    <message>
+        <source>B: Result...</source>
+        <translation>B: Result...</translation>
+    </message>
+    <message>
+        <source>Current project page</source>
+        <translation>Current project page</translation>
+    </message>
+    <message>
+        <source>Images (%1)</source>
+        <translation>Images (%1)</translation>
+    </message>
+    <message>
+        <source>Link views</source>
+        <translation>Link views</translation>
+    </message>
+    <message>
+        <source>Different aspect ratios</source>
+        <translation>Different aspect ratios</translation>
+    </message>
+    <message>
+        <source>Fit width</source>
+        <translation>Fit width</translation>
+    </message>
+    <message>
+        <source>Show labels</source>
+        <translation>Show labels</translation>
+    </message>
+    <message>
+        <source>Previous label</source>
+        <translation>Previous label</translation>
+    </message>
+    <message>
+        <source>Next label</source>
+        <translation>Next label</translation>
+    </message>
+</context>
+<context>
+    <name>ImageReviewPage</name>
+    <message>
+        <source>Sync pan and zoom</source>
+        <translation>Sync pan and zoom</translation>
+    </message>
+    <message>
+        <source>Previous pair</source>
+        <translation>Previous pair</translation>
+    </message>
+    <message>
+        <source>Next pair</source>
+        <translation>Next pair</translation>
+    </message>
+    <message>
+        <source>Back</source>
+        <translation>Back</translation>
+    </message>
+    <message>
+        <source>Hold for original</source>
+        <translation>Hold for original</translation>
+    </message>
+    <message>
+        <source>Show result</source>
+        <translation>Show result</translation>
+    </message>
+    <message>
+        <source>Show original</source>
+        <translation>Show original</translation>
+    </message>
+</context>
+<context>
+    <name>ReviewSource</name>
+    <message>
+        <source>Choose a readable source with 1 to 10000 images.</source>
+        <translation>Choose a readable source with 1 to 10000 images.</translation>
+    </message>
+</context>
+<context>
+    <name>ReviewRecord</name>
+    <message>
+        <source>Invalid review record or different image sources. The current pairing was kept.</source>
+        <translation>Invalid review record or different image sources. The current pairing was kept.</translation>
+    </message>
+    <message>
+        <source>Cannot save the review record. Check space or reload the latest record.</source>
+        <translation>Cannot save the review record. Check space or reload the latest record.</translation>
+    </message>
+</context>
+<context>
+    <name>labelqt::services::ImageReviewSession</name>
+    <message>
+        <source>Cannot read the image source.</source>
+        <translation>Cannot read the image source.</translation>
+    </message>
+    <message>
+        <source>Manual</source>
+        <translation>Manual</translation>
+    </message>
+    <message>
+        <source>Missing original: %1</source>
+        <translation>Missing original: %1</translation>
+    </message>
+    <message>
+        <source>Missing result: %1</source>
+        <translation>Missing result: %1</translation>
+    </message>
+    <message>
+        <source>Pair pages</source>
+        <translation>Pair pages</translation>
+    </message>
+    <message>
+        <source>Same name</source>
+        <translation>Same name</translation>
+    </message>
+    <message>
+        <source>Same stem</source>
+        <translation>Same stem</translation>
+    </message>
+    <message>
+        <source>%1 paired, %2 unpaired, %3 unreadable</source>
+        <translation>%1 paired, %2 unpaired, %3 unreadable</translation>
+    </message>
+</context>
+<context>
+    <name>ReviewArchive</name>
+    <message>
+        <source>Choose an archive containing supported images.</source>
+        <translation>Choose an archive containing supported images.</translation>
+    </message>
+</context>
+<context>
+    <name>labelqt::mobile::MobileImageReview</name>
+    <message>
+        <source>Close the current review before removing this image pack.</source>
+        <translation>Close the current review before removing this image pack.</translation>
+    </message>
+</context>
+<context>
+    <name>ReviewSources</name>
+    <message>
+        <source>A  Original</source>
+        <translation>A  Original</translation>
+    </message>
+    <message>
+        <source>B  Result</source>
+        <translation>B  Result</translation>
+    </message>
+    <message>
+        <source>Image sources</source>
+        <translation>Image sources</translation>
+    </message>
+    <message>
+        <source>Image packs</source>
+        <translation>Image packs</translation>
+    </message>
+    <message>
+        <source>Import archive</source>
+        <translation>Import archive</translation>
+    </message>
+    <message>
+        <source>Remove image pack...</source>
+        <translation>Remove image pack...</translation>
+    </message>
+    <message>
+        <source>Remove the local image pack %1? Pairing records and projects will be kept.</source>
+        <translation>Remove the local image pack %1? Pairing records and projects will be kept.</translation>
+    </message>
+</context>
+<context>
+    <name>IncomingFileDialog</name>
+    <message>
+        <source>Import as</source>
+        <translation>Import as</translation>
+    </message>
+    <message>
+        <source>Translation project</source>
+        <translation>Translation project</translation>
+    </message>
+    <message>
+        <source>Image pack for review</source>
+        <translation>Image pack for review</translation>
+    </message>
+</context>
 </TS>

@@ -47,6 +47,7 @@ class LabelSelectionController;
 class LabelTableView;
 class LabelTextDelegate;
 class ImagePageViewController;
+class ImageReviewWindow;
 class MainWindowShortcutController;
 class PageSelectorComboBox;
 class ProjectViewController;
@@ -89,6 +90,7 @@ private:
     void startProofreadingBaseline();
     void showProofreadingChanges();
     void compareWithProject();
+    void showImageReview();
     void showAutomationDiscoveryWarnings(const QStringList& warnings);
     void openRecentProjectFromAction();
     void openPreferences();
@@ -264,6 +266,7 @@ private:
     std::unique_ptr<labelqt::services::LabelEditController> m_labelEditController;
     labelqt::core::AppPreferences m_preferences;
     QPointer<PreferenceDialog> m_preferenceDialog;
+    QPointer<ImageReviewWindow> m_imageReview;
     QVector<labelqt::core::AppPreferenceWarning> m_preferenceWarnings;
     int m_currentImageIndex{-1};
     int m_currentLabelIndex{-1};

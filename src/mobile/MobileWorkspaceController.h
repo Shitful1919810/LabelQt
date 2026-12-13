@@ -13,6 +13,7 @@ namespace labelqt::mobile {
 class MobileWorkspaceController final : public QObject {
     Q_OBJECT
     Q_PROPERTY(QAbstractItemModel* workspaces READ workspaces CONSTANT)
+    Q_PROPERTY(QString incomingName READ incomingName NOTIFY incomingChanged)
     Q_PROPERTY(bool busy READ busy NOTIFY changed)
     Q_PROPERTY(QString message READ message NOTIFY changed)
     Q_PROPERTY(QString lastExport READ lastExport NOTIFY changed)
@@ -39,13 +40,24 @@ public:
         return m_lastExport;
     }
     Q_INVOKABLE void importLocal(const QUrl& url);
-    void importReceived(const QString& path, const QString& displayName = {});
+    const QString& root() const
+    {
+        return m_root;
+    }
+    QString incomingName() const;
+    void offerReceived(const QString& path, const QString& displayName);
+    Q_INVOKABLE void offerLocal(const QUrl& url);
+    Q_INVOKABLE void resolveIncoming(bool confirmed, bool forReview);
+    bool removeReviewPack(const QString& key);
     Q_INVOKABLE bool openWorkspace(const QString& id);
     Q_INVOKABLE bool exportProject(const QString& fileName);
     Q_INVOKABLE bool exportProofreadingPdf(const QString& fileName, bool currentPage);
     Q_INVOKABLE bool shareLastExport();
     Q_INVOKABLE void cancelReportExport();
-    bool reportExporting() const { return m_busy && bool(m_reportCancel); }
+    bool reportExporting() const
+    {
+        return m_busy && bool(m_reportCancel);
+    }
     QString suggestedReportName() const;
     Q_INVOKABLE bool renameWorkspace(const QString& id, const QString& title);
     Q_INVOKABLE bool deleteWorkspace(const QString& id);
@@ -54,6 +66,8 @@ public:
     void showMessage(const QString& message);
 signals:
     void changed();
+    void incomingChanged();
+    void packsChanged();
     void exportReady(QString path);
 
 private:
@@ -67,13 +81,18 @@ private:
         bool adjacentImages;
         bool inbox;
         QString displayName;
+        bool pack{};
     };
+    bool checkInbox(const QString& path);
+    void offer(Input input);
+    QList<Input> m_offers;
+    QString m_activeInput;
     void import(Input input);
     void startNextImport();
     void startMaintenance();
     void refreshActiveReview();
     bool activeReview();
-    enum class Operation { Import, Export, Maintenance };
+    enum class Operation { Import, Export, Maintenance, Pack };
     Operation m_operation = Operation::Maintenance;
     QTimer m_cleanupTimer;
     MobileDocument& m_document;

@@ -26,7 +26,7 @@ QtGui 原生分页渲染独立于两套前端。移动报告适配位于 `Proofr
 - `ProjectTransferService` 负责导入/导出编排、元数据所有权验证、图源重定位和暂存发布；
   `TransferArchive` 负责格式识别、白名单解码和 ZIP/RAR 预检，`TransferSupport` 负责共用路径、名称与 IO 校验。
   无 TXT 的原图包复用 `ProjectCreationService` 构建新工程；桌面目录新建也复用该服务，不复制工程初始化规则。
-  它们只接受本地文件和工程值快照，不接受 URI、不修改活动工程；libarchive 是移动目标的独立依赖。
+  它们只接受本地文件和工程值快照，不接受 URI、不修改活动工程。`LabelQtArchive` 为移动端和启用归档的桌面端共享 libarchive 适配。
 - `MobileDocument` 是活动工程的命令与呈现适配器：稳定 ID 选择、文本提交、自动保存、只读列表模型；
   标签变更委托 `LabelEditController`，持久化委托 `ProjectController`，撤销使用同一个 `UndoStack`。
 - `WorkspaceStorageService` 管理本机清单改名、确认删除后的目录移出及可丢弃文件的保留/容量策略；
@@ -72,6 +72,7 @@ tests          Qt Test 测试
 src/services/automation   自动化脚本发现、运行、Python 解析、密钥和操作应用
 src/services/preferences  偏好文件的版本基线、写锁与原子保存
 src/services/io           图片异步缓存等输入输出设施
+src/services/imagereview  图校双图视口联动、只读标签投影与定位
 src/services/label        标签编辑、导航、复制剪切粘贴规划
 src/services/project      工程打开保存、合并、页序调整、来源信息、会话状态
 src/services/proofread    校对/工程对比、文本 diff、报告导出和修订元数据
@@ -82,6 +83,7 @@ src/services/proofread    校对/工程对比、文本 diff、报告导出和修
 ```text
 src/ui/automation         自动化菜单、参数窗口、日志窗口和快捷键配置
 src/ui/canvas             图像预览画布、标记绘制、临时文本框和图片页显示控制
+src/ui/imagereview        图校窗口、手动选源与只读画布适配
 src/ui/labeltable         右侧标签表格、委托、选择同步和表格列宽辅助
 src/ui/preferences        偏好设置窗口和复杂配置子控件
 src/ui/project            页面选择、页面顺序调整、工程合并和主界面页控件
@@ -341,6 +343,26 @@ LabelQt 会把自身需要随工程流转的内部元数据写入 LabelPlus comm
 自动化的任务会话仍在另存后失效，二者生命周期不可混用。
 详细操作、兼容边界及交互测试见 [校对轮次](proofreading-rounds.md)，算法见
 [校对差异](proofreading-diff.md)。
+
+## 图校
+
+[图校](image-proofreading-plan.md)的 G1 工作区只读对照两套图源，与文本校对轮次和工程比较独立。
+共享 `ImageReviewPair` 持有两侧 `ReviewViewport`、A 页标签值快照和独立筛选。中心为转正后图像的归一化坐标，
+缩放为相对适宽的倍率。联动传连续坐标，不读回另一栏的整数滚动条；不同宽高比不应默认视为已对齐。
+编号和筛选使用 `LabelVisibility`，不将可见行号当作标签身份。图校不持有活动页面、编辑器选择或工程撤销栈。
+
+- `ReviewSource` 从工程值快照、文件集、目录或受限解包结果生成带相对名和摘要的清单。`core/imagereview/ReviewMapping` 只负责一对一匹配与纠偏，先列 A 再追加未使用的 B。
+- `ReviewInventory` 按实际图片自然排序，跳过 `_history` 和 Finder 资源；通过 `LabelPlusDocument::readFromBytes` 解析候选 TXT。只按 TXT 相对路径在已扫描清单中唯一查找，不按文件主名猜、不打开 TXT 提供的图片路径。每个有效译稿是独立标签层，切换时不换图、不改变配页记录。只有 A 持有标签。
+- `ReviewArchive` 复用 `TransferArchive` 路径和展开预算。桌面仅保留临时图片，`ReviewPage` 与异步预览共持临时目录；Android 额外保存提供标签的 TXT。图校不把归档导入主工程，也不会写回归档。
+- `ImageReviewSession` 管理取消标记、页序、当前行与独立 `UndoStack`；配页持久化失败不前进。`ReviewRecord` 只在本机已绑定清单中解析 ID，校验完整覆盖、重复项和版本。保存使用记录锁、原始字节摘要与原子写入，另存不覆盖。
+- 桌面 `MainWindow` 只负责单实例入口和显式取工程快照。`ImageReviewWindow` 每侧至多一个后台解码和一个待替换路径，
+  使用 `ImagePageCache::previewLoader` 在后台校验与解码。`ReviewCanvas` 复用只读 `ImageCanvas` 的手势和标记，
+  用共享视口投影替代编辑器的延迟视口恢复。打开新图先清旧图和命中区，后到的旧请求不能覆盖新选择。
+- 移动端 `MobileImageReview` 接受工作区或独立图包，`ImageReviewPage.qml` 复用 `ProjectCanvas.qml`；
+  选择 B 不调用打开工程、导入、保存或导出。详见 [移动端开发约定](android-development.md)。
+
+问题标注、返稿与跨端记录交换尚未实现。G4 图校报告计划独立构建问题清单，
+桌面 HTML/PDF 与移动 PDF 共用内容规则，并复用现有报告的通用渲染和安全发布能力，尚未实现。
 
 ## 偏好设置
 

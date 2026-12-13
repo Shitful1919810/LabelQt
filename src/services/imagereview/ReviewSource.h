@@ -1,0 +1,42 @@
+#pragma once
+#include "ReviewInventory.h"
+#include "core/Project.h"
+#include <QCoreApplication>
+#include <QSize>
+#include <atomic>
+#include <expected>
+#include <memory>
+
+class QTemporaryDir;
+
+namespace labelqt::services {
+
+struct ReviewPage {
+    QString name;
+    QString path;
+    QByteArray digest;
+    QSize size;
+    // A pending desktop preview keeps its extracted file alive across source changes.
+    std::shared_ptr<QTemporaryDir> storage;
+};
+
+struct ReviewSource {
+    Q_DECLARE_TR_FUNCTIONS(ReviewSource)
+public:
+    using Cancel = std::shared_ptr<std::atomic_bool>;
+    using Result = std::expected<ReviewSource, QString>;
+    static constexpr int limit = 10000;
+    QString title;
+    QString packKey;
+    QVector<ReviewLabelLayer> layers;
+    QVector<ReviewPage> pages;
+    int initial{};
+    bool singleFile{};
+    QStringList names() const;
+    static Result files(QStringList files, const Cancel& cancel);
+    static Result directory(const QString& path, const Cancel& cancel, bool withLabels = true);
+    static Result fromInventory(const QString& path, ReviewInventory inventory, const Cancel& cancel,
+                                const std::shared_ptr<QTemporaryDir>& storage = {});
+    static Result project(const core::Project& project, int initial, const Cancel& cancel);
+};
+} // namespace labelqt::services

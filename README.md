@@ -58,6 +58,7 @@ Android 的 7z 解码使用固定版本 liblzma，依赖和许可见 [移植依�
 - 页面管理支持累计待处理目标、局部撤销、范围与问题筛选，以及直接指定缺失图片。
 - 支持工程全文查找、分组和页码范围、替换预览与整批撤销。
 - 校对支持原译稿/完成稿快照、独立标签及页面批注、彩色审阅状态和筛选后导出 HTML 或 PDF 报告；外部工程对比支持人工配对。见 [校对轮次说明](docs/proofreading-rounds.md)。
+- [图校](docs/image-proofreading-plan.md)：桌面从“编辑 → 图校”选择工程、图片、目录或压缩包，Android 从首页或工程菜单选择本地工程或图包。原图目录或压缩包内的工程 TXT 可提供只读标签，多份译稿可切换。支持自动配页、手动纠偏与恢复、联动浏览；问题标注和图校报告尚未实现。
 - 支持通过“自动化”菜单运行外部 Python 命令，按页和分组批处理、定位诊断、勾选并应用修改。提供 v3 SDK、离线示例及 v2 批处理兼容入口。
 - 偏好设置窗口支持通过系统字体选择器分别调整标签列表和大文本编辑框字体。
 - 支持通过偏好设置启用内置 Breeze 风格 QSS 主题。
@@ -109,6 +110,7 @@ Qt GRPC、Qt HTTP Server、Qt MQTT、Qt Virtual Keyboard、Qt Wayland Compositor
 - Qt 6.5 或更高版本，至少需要 Qt Core、Gui、Widgets、Concurrent；建议安装 Qt Svg 以完整显示内置 Breeze 主题图标；开发翻译资源时还需要 Qt Linguist Tools。
 - QtKeychain，用于通过系统密钥环保存自动化脚本所需的 API key 等敏感信息。
 - zlib 开发包，用于对工程元数据进行有大小限制的流式解压；兼容 zlib ABI 的 zlib-ng 也可使用。
+- 可选：libarchive ≥ 3.6 开发包，用于桌面图校直接打开 ZIP、7z、RAR、tar 和 tar.gz。未检测到时仍可选目录，详见[移植依赖](docs/porting-dependencies.md)。
 - Python 3 为自动化脚本运行时依赖；只使用主程序基础编辑功能时不是必需项。
 
 ## 构建

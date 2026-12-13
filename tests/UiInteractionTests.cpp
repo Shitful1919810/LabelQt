@@ -6,6 +6,7 @@
 #include "ui/MainWindowShortcutController.h"
 #include "ui/canvas/CanvasLabelItems.h"
 #include "ui/canvas/ImagePageViewController.h"
+#include "ui/imagereview/ImageReviewWindow.h"
 #include "ui/labeltable/LabelEditDelegates.h"
 #include "ui/labeltable/LabelSelectionController.h"
 #include "ui/labeltable/LabelTableView.h"
@@ -16,6 +17,7 @@
 #include "ui/widgets/GroupFilterComboBox.h"
 #include <QAbstractItemModelTester>
 #include <QAction>
+#include <QCheckBox>
 #include <QElapsedTimer>
 #include <QFile>
 #include <QFileDialog>
@@ -96,6 +98,45 @@ private slots:
     void init()
     {
         QSettings().clear();
+    }
+
+    void imageReviewIsAnIndependentSnapshot()
+    {
+        QTemporaryDir directory;
+        const auto path = createProject(directory);
+        MainWindow window;
+        window.show();
+        auto* action = window.findChild<QAction*>("imageReviewAction");
+        QVERIFY(action && action->isEnabled());
+        action->trigger();
+        auto* review = window.findChild<ImageReviewWindow*>();
+        QVERIFY(review);
+        auto* projectPage = review->findChild<QPushButton*>("reviewProjectPage");
+        auto* toggle = review->findChild<QCheckBox*>("reviewShowLabels");
+        QVERIFY(projectPage && toggle);
+        QVERIFY(!projectPage->isVisible() && !toggle->isVisible());
+        QVERIFY(window.openProjectFile(path));
+        QTRY_VERIFY(projectPage->isVisible());
+        projectPage->click();
+        QTRY_VERIFY(toggle->isVisible() && toggle->isEnabled());
+        auto* table = window.findChild<LabelTableView*>();
+        auto* model = window.findChild<LabelTableModel*>();
+        auto* undo = actionForShortcut(window, QKeySequence::Undo);
+        QVERIFY(table && model && undo);
+        const auto current = table->currentIndex();
+        const auto before = model->index(0, LabelTableModel::TextColumn).data().toString();
+        const auto undoAvailable = undo->isEnabled();
+        toggle->click();
+        auto* next = review->findChild<QPushButton*>("reviewNextLabel");
+        QVERIFY(next && next->isEnabled());
+        next->click();
+        action->trigger();
+        QCOMPARE(window.findChildren<ImageReviewWindow*>().size(), 1);
+        review->close();
+        QTRY_VERIFY(!window.findChild<ImageReviewWindow*>());
+        QCOMPARE(table->currentIndex(), current);
+        QCOMPARE(model->index(0, LabelTableModel::TextColumn).data().toString(), before);
+        QCOMPARE(undo->isEnabled(), undoAvailable);
     }
 
     void tableCommitPrecedesPageShortcut_data()

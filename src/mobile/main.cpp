@@ -1,6 +1,7 @@
 #include "core/AppPreferences.h"
 #include "core/TranslationManager.h"
 #include "mobile/MobileDocument.h"
+#include "mobile/MobileImageReview.h"
 #include "mobile/MobileSearchController.h"
 #include "mobile/MobileReviewController.h"
 #include "mobile/MobileWorkspaceController.h"
@@ -47,6 +48,7 @@ int main(int argc, char* argv[])
     labelqt::mobile::MobileSearchController search(document);
     document.setGroupStyles(preferences.groupStyles());
     labelqt::mobile::MobileWorkspaceController workspace(document, workspaceRoot);
+    labelqt::mobile::MobileImageReview imageReview(document, workspace, preferences.groupStyles());
     labelqt::platform::AndroidFileBridge files;
     MobileReviewController review(document.controller(), document.undoStack());
     QObject::connect(&document, &labelqt::mobile::MobileDocument::edited, &review, &MobileReviewController::refresh);
@@ -55,7 +57,7 @@ int main(int argc, char* argv[])
         document.save();
     });
     QObject::connect(&files, &labelqt::platform::AndroidFileBridge::fileReceived, &workspace,
-                     &labelqt::mobile::MobileWorkspaceController::importReceived);
+                     &labelqt::mobile::MobileWorkspaceController::offerReceived);
     QObject::connect(&files, &labelqt::platform::AndroidFileBridge::failure, &workspace,
                      &labelqt::mobile::MobileWorkspaceController::showMessage);
 #ifdef Q_OS_ANDROID
@@ -77,6 +79,7 @@ int main(int argc, char* argv[])
     engine.rootContext()->setContextProperty("workspaceController", &workspace);
     engine.rootContext()->setContextProperty("androidFiles", &files);
     engine.rootContext()->setContextProperty("mobileReview", &review);
+    engine.rootContext()->setContextProperty("mobileImageReview", &imageReview);
     QObject::connect(
         &engine, &QQmlApplicationEngine::objectCreationFailed, &app, [] { QCoreApplication::exit(1); },
         Qt::QueuedConnection);

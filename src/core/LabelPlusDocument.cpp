@@ -260,7 +260,8 @@ LoadedProjectDocument LabelPlusDocument::readFromFile(const QString& filePath)
     return readFromBytes(readFileBytes(filePath), filePath);
 }
 
-LoadedProjectDocument LabelPlusDocument::readFromBytes(const QByteArray& bytes, const QString& filePath)
+LoadedProjectDocument LabelPlusDocument::readFromBytes(const QByteArray& bytes, const QString& filePath,
+                                                       const DocumentReadLimits* limits)
 {
     const auto encoding = QStringConverter::encodingForData(bytes).value_or(QStringConverter::Utf8);
     const int unitBytes = encoding == QStringConverter::Utf32LE || encoding == QStringConverter::Utf32BE   ? 4
@@ -282,7 +283,7 @@ LoadedProjectDocument LabelPlusDocument::readFromBytes(const QByteArray& bytes, 
             invalidDocument();
     }
     // Hash the same raw bytes we parsed, including BOM and original line endings.
-    return {parse(text, filePath), QCryptographicHash::hash(bytes, QCryptographicHash::Sha256)};
+    return {parse(text, filePath, limits), QCryptographicHash::hash(bytes, QCryptographicHash::Sha256)};
 }
 
 void LabelPlusDocument::saveToFile(const Project& project, const QString& filePath)
@@ -292,7 +293,7 @@ void LabelPlusDocument::saveToFile(const Project& project, const QString& filePa
     writeTextFile(filePath, serialize(output));
 }
 
-Project LabelPlusDocument::parse(const QString& content, const QString& filePath)
+Project LabelPlusDocument::parse(const QString& content, const QString& filePath, const DocumentReadLimits* limits)
 {
     Project project;
     project.setFilePath(filePath);
@@ -302,7 +303,10 @@ Project LabelPlusDocument::parse(const QString& content, const QString& filePath
     QString normalized = normalizedText(content);
     if (normalized.startsWith(QChar::ByteOrderMark))
         normalized.remove(0, 1);
+    if (limits && normalized.count(QLatin1Char('\n')) >= limits->lines)
+        throw std::length_error("lines");
     const QStringList lines = normalized.split(QLatin1Char('\n'));
+    qsizetype labelCount = 0;
 
     int sectionSeparatorCount = 0;
     QStringList groups;
@@ -337,6 +341,8 @@ Project LabelPlusDocument::parse(const QString& content, const QString& filePath
             if (sectionSeparatorCount == 2) {
                 if (groups.isEmpty())
                     groups = {QStringLiteral("框内"), QStringLiteral("框外")};
+                if (limits && groups.size() > limits->groups)
+                    throw std::length_error("groups");
                 project.setGroups(std::move(groups));
             }
             continue;
@@ -352,6 +358,8 @@ Project LabelPlusDocument::parse(const QString& content, const QString& filePath
             if (!line.isEmpty()) {
                 if (!isValidGroupName(line))
                     invalidDocument();
+                if (limits && groups.size() >= limits->groups)
+                    throw std::length_error("groups");
                 groups.append(line);
             }
             continue;
@@ -366,6 +374,8 @@ Project LabelPlusDocument::parse(const QString& content, const QString& filePath
         const QRegularExpressionMatch imageMatch = imageLineRegex.match(structureLine);
         if (imageMatch.hasMatch()) {
             commitText();
+            if (limits && project.images().size() >= limits->pages)
+                throw std::length_error("pages");
 
             const QString imageName = imageMatch.captured(1);
             ImageEntry entry;
@@ -385,6 +395,9 @@ Project LabelPlusDocument::parse(const QString& content, const QString& filePath
         const QRegularExpressionMatch labelMatch = labelLineRegex.match(structureLine);
         if (labelMatch.hasMatch() && currentImage != nullptr) {
             commitText();
+            if (limits && (currentImage->labels.size() >= limits->pageLabels || labelCount >= limits->labels))
+                throw std::length_error("labels");
+            ++labelCount;
 
             bool xOk = false;
             bool yOk = false;

@@ -3,8 +3,10 @@
 #include "services/transfer/ProofreadReportShareService.h"
 #include <QFile>
 
+#include "services/transfer/ReviewPackStore.h"
 #include <QDir>
 #include <QFileInfo>
+#include <QScopeGuard>
 #include <QTimer>
 #include <QtConcurrentRun>
 #include <algorithm>
@@ -13,11 +15,10 @@ namespace labelqt::mobile {
 MobileWorkspaceController::MobileWorkspaceController(MobileDocument& document, QString root, QObject* parent)
     : QObject(parent), m_document(document), m_root(std::move(root))
 {
-    connect(&document.controller(), &services::ProjectController::storageChanged, this,
-            [this] {
-                m_workspaces.refreshSavedTime(m_document.controller().project().filePath());
-                refreshActiveReview();
-            });
+    connect(&document.controller(), &services::ProjectController::storageChanged, this, [this] {
+        m_workspaces.refreshSavedTime(m_document.controller().project().filePath());
+        refreshActiveReview();
+    });
     connect(&document, &MobileDocument::changed, this, &MobileWorkspaceController::refreshActiveReview);
     connect(&m_cleanupTimer, &QTimer::timeout, this, &MobileWorkspaceController::startMaintenance);
     m_cleanupTimer.start(60 * 60 * 1000);
@@ -26,20 +27,25 @@ MobileWorkspaceController::MobileWorkspaceController(MobileDocument& document, Q
         const auto completedOperation = m_operation;
         try {
             const auto result = m_job.result();
-            auto entries = result.workspaces;
-            // A worker's disk snapshot may predate edits to the active document.
-            const auto& project = m_document.controller().project();
-            const bool active = activeReview();
-            for (auto& entry : entries)
-                if (entry.projectPath == project.filePath())
-                    entry.reviewActive = active;
-            m_workspaces.replace(std::move(entries));
-            if (m_operation == Operation::Export)
-                m_lastExport = m_reportCancel && m_reportCancel->load() ? QString{} : result.exportPath;
-            if (m_operation != Operation::Maintenance || !result.error.isEmpty())
-                m_message = !result.error.isEmpty()            ? result.error
-                            : m_operation == Operation::Import ? tr("Project imported. Select it to open.")
-                                                               : QString{};
+            if (m_operation == Operation::Pack) {
+                m_message = result.error;
+            }
+            else {
+                auto entries = result.workspaces;
+                // A worker's disk snapshot may predate edits to the active document.
+                const auto& project = m_document.controller().project();
+                const bool active = activeReview();
+                for (auto& entry : entries)
+                    if (entry.projectPath == project.filePath())
+                        entry.reviewActive = active;
+                m_workspaces.replace(std::move(entries));
+                if (m_operation == Operation::Export)
+                    m_lastExport = m_reportCancel && m_reportCancel->load() ? QString{} : result.exportPath;
+                if (m_operation != Operation::Maintenance || !result.error.isEmpty())
+                    m_message = !result.error.isEmpty()            ? result.error
+                                : m_operation == Operation::Import ? tr("Project imported. Select it to open.")
+                                                                   : QString{};
+            }
         }
         catch (const std::exception& e) {
             m_message = QString::fromUtf8(e.what());
@@ -49,10 +55,13 @@ MobileWorkspaceController::MobileWorkspaceController(MobileDocument& document, Q
             m_message = tr("The file operation failed. Existing workspaces were kept.");
             m_lastExport.clear();
         }
+        m_activeInput.clear();
         m_busy = false;
         m_reportCancel.reset();
         const auto exportPath = completedOperation == Operation::Export ? m_lastExport : QString{};
         emit changed();
+        if (completedOperation == Operation::Pack)
+            emit packsChanged();
         if (!exportPath.isEmpty())
             emit exportReady(exportPath);
         QTimer::singleShot(0, this, &MobileWorkspaceController::startNextImport);
@@ -106,15 +115,85 @@ void MobileWorkspaceController::importLocal(const QUrl& url)
     import({url.toLocalFile(), true, false, {}});
 }
 
-void MobileWorkspaceController::importReceived(const QString& path, const QString& displayName)
+bool MobileWorkspaceController::checkInbox(const QString& path)
 {
     const auto inbox = QDir(m_root).filePath("inbox");
     const QFileInfo info(path);
-    if (info.isSymLink() || !info.isFile() || info.dir().canonicalPath() != QFileInfo(inbox).canonicalFilePath()) {
+    if (m_root.isEmpty() || QFileInfo(inbox).isSymLink() || !QFileInfo(inbox).isDir() || info.isSymLink() ||
+        !info.isFile() || info.dir().canonicalPath() != QFileInfo(inbox).canonicalFilePath()) {
         showMessage(tr("The received file is outside the private inbox."));
+        return false;
+    }
+    return true;
+}
+
+void MobileWorkspaceController::offerReceived(const QString& path, const QString& displayName)
+{
+    if (checkInbox(path))
+        offer({path, false, true, displayName});
+}
+
+void MobileWorkspaceController::offerLocal(const QUrl& url)
+{
+    if (url.isLocalFile())
+        offer({url.toLocalFile(), true, false, {}});
+}
+
+QString MobileWorkspaceController::incomingName() const
+{
+    if (m_offers.isEmpty())
+        return {};
+    const auto& input = m_offers.first();
+    return input.displayName.isEmpty() ? QFileInfo(input.path).fileName() : input.displayName;
+}
+
+void MobileWorkspaceController::offer(Input input)
+{
+    // Do not let a redelivered intent remove a staged file from an earlier job.
+    const auto duplicate = [&](const Input& item) { return item.path == input.path; };
+    if (input.path == m_activeInput || std::ranges::any_of(m_pending, duplicate) ||
+        std::ranges::any_of(m_offers, duplicate))
+        return;
+    if (m_offers.size() + m_pending.size() >= 3) {
+        if (input.inbox)
+            QFile::remove(input.path);
+        showMessage(tr("Finish pending imports before adding more files."));
         return;
     }
-    import({path, false, true, displayName});
+    m_offers.append(std::move(input));
+    if (m_offers.size() == 1)
+        emit incomingChanged();
+}
+
+void MobileWorkspaceController::resolveIncoming(bool confirmed, bool forReview)
+{
+    if (m_offers.isEmpty())
+        return;
+    auto input = m_offers.takeFirst();
+    if (!input.inbox || checkInbox(input.path)) {
+        if (confirmed) {
+            input.pack = forReview;
+            import(std::move(input));
+        }
+        else if (input.inbox)
+            QFile::remove(input.path);
+    }
+    emit incomingChanged();
+}
+
+bool MobileWorkspaceController::removeReviewPack(const QString& key)
+{
+    if (m_busy || !m_pending.isEmpty())
+        return false;
+    m_busy = true;
+    m_operation = Operation::Pack;
+    m_message.clear();
+    emit changed();
+    m_job.setFuture(QtConcurrent::run([root = m_root, key] {
+        const auto result = services::ReviewPackStore::remove(root, key);
+        return Result{result ? QString{} : result.error(), {}, {}};
+    }));
+    return true;
 }
 
 void MobileWorkspaceController::import(Input input)
@@ -132,17 +211,25 @@ void MobileWorkspaceController::startNextImport()
     if (m_busy || m_pending.isEmpty())
         return;
     const Input input = m_pending.takeFirst();
+    m_activeInput = input.path;
     m_busy = true;
-    m_operation = Operation::Import;
-    m_lastExport.clear();
+    m_operation = input.pack ? Operation::Pack : Operation::Import;
+    if (!input.pack)
+        m_lastExport.clear();
     m_message = tr("Importing a private copy...");
     emit changed();
     m_job.setFuture(QtConcurrent::run([root = m_root, input] {
+        // Only transport-owned copies are released, never local picker sources.
+        const auto release = qScopeGuard([&] {
+            if (input.inbox)
+                QFile::remove(input.path);
+        });
+        if (input.pack) {
+            const auto imported = services::ReviewPackStore::importPack(root, input.path, input.displayName);
+            return Result{imported ? QString{} : imported.error(), {}, {}};
+        }
         services::ProjectTransferService transfer(root);
         const auto result = transfer.importFile(input.path, input.adjacentImages, input.displayName);
-        // Only transport-owned copies are released; picker/command-line source files are never removed.
-        if (input.inbox)
-            QFile::remove(input.path);
         return Result{result ? QString{} : result.error(), {}, transfer.listWorkspaces()};
     }));
 }
@@ -216,9 +303,11 @@ bool MobileWorkspaceController::exportProofreadingPdf(const QString& fileName, b
     m_job.setFuture(QtConcurrent::run([root = m_root, snapshot, page, name = *name, canceled = m_reportCancel] {
         services::ProjectTransferService transfer(root);
         const auto cleaned = services::WorkspaceStorageService(root).cleanDisposableFiles();
-        const auto result = services::ProofreadReportShareService::exportPdf(
-            root, snapshot, name, page, [canceled] { return canceled->load(); });
-        return Result{!result ? result.error() : !cleaned ? cleaned.error() : QString{},
+        const auto result = services::ProofreadReportShareService::exportPdf(root, snapshot, name, page,
+                                                                             [canceled] { return canceled->load(); });
+        return Result{!result    ? result.error()
+                      : !cleaned ? cleaned.error()
+                                 : QString{},
                       result ? *result : QString{}, transfer.listWorkspaces()};
     }));
     return true;

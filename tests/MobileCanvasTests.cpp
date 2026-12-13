@@ -1,5 +1,6 @@
 #include "core/Label.h"
 #include "mobile/MobileLabelModel.h"
+#include "services/imagereview/ImageReviewPair.h"
 
 #include <QAbstractItemModelTester>
 #include <QDir>
@@ -552,6 +553,31 @@ private slots:
         QSignalSpy tapped(m_host->canvas.get(), SIGNAL(labelTapped(QString)));
         tap(m_host->markerCenter(0), true);
         QTRY_COMPARE(tapped.count(), 1);
+    }
+
+    void linkedReviewPinchKeepsPoseOnRelease()
+    {
+        labelqt::services::ImageReviewPair pair;
+        pair.setImageSizes({2400, 3600}, {1200, 1800}, {640, 480});
+        QVERIFY(m_host->canvas->setProperty("sharedView", QVariant::fromValue<QObject*>(pair.original())));
+        const auto detach =
+            qScopeGuard([&] { m_host->canvas->setProperty("sharedView", QVariant::fromValue<QObject*>(nullptr)); });
+        auto touch = QTest::touchEvent(&m_host->window, m_touchDevice, false);
+        touch.press(0, {220, 180}).press(1, {400, 200}).commit();
+        QTest::qWait(frameDelay);
+        touch.move(0, {190, 150}).move(1, {430, 230}).commit();
+        QTest::qWait(frameDelay);
+        touch.move(0, {140, 120}).move(1, {480, 270}).commit();
+        QTRY_VERIFY(pair.result()->zoom() > 1.1);
+        const auto center = pair.result()->center();
+        const auto zoom = pair.result()->zoom();
+        touch.release(0, {140, 120}).stationary(1).commit();
+        touch.move(1, {520, 300}).commit();
+        touch.release(1, {520, 300}).commit();
+        QTest::qWait(frameDelay);
+        QCOMPARE(pair.original()->center(), center);
+        QCOMPARE(pair.result()->center(), center);
+        QCOMPARE(pair.original()->zoom(), zoom);
     }
 
     void markerRenumberingKeepsTapIdentity()

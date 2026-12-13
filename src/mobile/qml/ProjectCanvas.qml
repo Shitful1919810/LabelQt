@@ -10,6 +10,9 @@ Item {
     property var labelModel: null
     property string selectedLabel: ""
     property int toolMode: 0
+    // Paired views own their pose outside the canvas; the editor keeps its own fit-to-window pose.
+    property QtObject sharedView: null
+    readonly property size decodedSize: view.ready ? view.previewSize : Qt.size(0, 0)
 
     signal labelTapped(string key)
     signal labelAdded(real x, real y)
@@ -24,9 +27,10 @@ Item {
             return;
         cancelFocusRequest();
         cancelInteraction();
-        view.zoom = 1;
-        view.centerX = 0.5;
-        view.centerY = 0.5;
+        if (!sharedView) {
+            view.localZoom = 1;
+            view.localCenter = Qt.point(0.5, 0.5);
+        }
     }
 
     function clamp(value, low, high) {
@@ -62,17 +66,25 @@ Item {
         if (!view.ready || !marker)
             return;
         cancelFocusRequest();
-        view.centerX = marker.positionX;
-        view.centerY = marker.positionY;
+        moveView(Qt.point(marker.positionX, marker.positionY), false);
+    }
+
+    function moveView(center, constrain = true) {
+        if (sharedView) {
+            sharedView.moveTo(center, view.zoom);
+            return;
+        }
+        view.localCenter = center;
+        if (constrain)
+            constrainView();
     }
 
     function constrainView() {
-        if (!view || !view.ready)
+        if (!view || !view.ready || sharedView)
             return;
         const halfX = Math.min(0.5, width / (2 * view.imageWidth));
         const halfY = Math.min(0.5, height / (2 * view.imageHeight));
-        view.centerX = clamp(view.centerX, halfX, 1 - halfX);
-        view.centerY = clamp(view.centerY, halfY, 1 - halfY);
+        view.localCenter = Qt.point(clamp(view.centerX, halfX, 1 - halfX), clamp(view.centerY, halfY, 1 - halfY));
     }
 
     function normalized(point) {
@@ -126,7 +138,7 @@ Item {
             view.candidatePoint = point;
             candidates.open();
         } else if (insideImage(point)) {
-            if (toolMode === 1) {
+            if (!sharedView && toolMode === 1) {
                 const p = normalized(point);
                 labelAdded(p.x, p.y);
             } else {
@@ -162,7 +174,7 @@ Item {
         view.dragStart = point;
         view.dragCenter = Qt.point(view.centerX, view.centerY);
         view.dragKind = 1;
-        if (view.blockEdits || toolMode !== 2 || selectedLabel.length === 0)
+        if (sharedView || toolMode !== 2 || selectedLabel.length === 0)
             return;
         const hits = hitMarkers(point);
         for (let i = 0; i < hits.length; ++i) {
@@ -187,9 +199,7 @@ Item {
         if (view.dragKind === 2) {
             view.movePreview = Qt.point(clamp(view.moveStart.x + dx, 0, 1), clamp(view.moveStart.y + dy, 0, 1));
         } else {
-            view.centerX = view.dragCenter.x - dx;
-            view.centerY = view.dragCenter.y - dy;
-            constrainView();
+            moveView(Qt.point(view.dragCenter.x - dx, view.dragCenter.y - dy));
         }
     }
 
@@ -205,24 +215,24 @@ Item {
             labelMoved(key, destination.x, destination.y);
     }
 
-    function zoomAt(point, zoom) {
+    function zoomAt(point, zoom, fixedAnchor = null) {
         if (!view.ready)
             return;
         cancelFocusRequest();
-        const anchor = normalized(point);
-        view.zoom = clamp(zoom, 1, 8);
-        view.centerX = anchor.x - (point.x - width / 2) / view.imageWidth;
-        view.centerY = anchor.y - (point.y - height / 2) / view.imageHeight;
-        constrainView();
+        const anchor = fixedAnchor || normalized(point);
+        const offset = Qt.point(point.x - width / 2, point.y - height / 2);
+        if (sharedView) {
+            sharedView.zoomAt(anchor, offset, zoom, Qt.size(view.imageWidth, view.imageHeight));
+            return;
+        }
+        view.localZoom = clamp(zoom, 1, 8);
+        moveView(Qt.point(anchor.x - offset.x / view.imageWidth, anchor.y - offset.y / view.imageHeight));
     }
 
     function updatePinch() {
         if (!pinch.active || !view.pinchValid || !view.ready)
             return;
-        view.zoom = clamp(view.pinchZoom * pinch.activeScale, 1, 8);
-        view.centerX = view.pinchAnchor.x - (pinch.centroid.position.x - width / 2) / view.imageWidth;
-        view.centerY = view.pinchAnchor.y - (pinch.centroid.position.y - height / 2) / view.imageHeight;
-        constrainView();
+        zoomAt(pinch.centroid.position, view.pinchZoom * pinch.activeScale, view.pinchAnchor);
     }
 
     onImageSourceChanged: resetView()
@@ -251,16 +261,21 @@ Item {
         id: view
 
         property size previewSize: Qt.size(0, 0)
+        // Passive grabs can reach canvases beneath an overlay. Only the active surface handles gestures.
+        readonly property bool interactive: root.enabled && root.visible && ready && !candidates.visible
         readonly property bool ready: page.status === Image.Ready && previewSize.width > 0 && previewSize.height > 0 && root.width > 0 && root.height > 0
         onReadyChanged: if (ready) Qt.callLater(root.applyPendingFocus)
         property url focusSource
         property string focusKey: ""
-        readonly property real fit: ready ? Math.min(Math.max(1, root.width - 16) / previewSize.width, Math.max(1, root.height - 16) / previewSize.height) : 0
+        readonly property real fit: !ready ? 0 : root.sharedView ? root.width / previewSize.width
+            : Math.min(Math.max(1, root.width - 16) / previewSize.width, Math.max(1, root.height - 16) / previewSize.height)
         readonly property real imageWidth: previewSize.width * fit * zoom
         readonly property real imageHeight: previewSize.height * fit * zoom
-        property real zoom: 1
-        property real centerX: 0.5
-        property real centerY: 0.5
+        property real localZoom: 1
+        property point localCenter: Qt.point(0.5, 0.5)
+        readonly property real zoom: root.sharedView ? root.sharedView.zoom : localZoom
+        readonly property real centerX: root.sharedView ? root.sharedView.center.x : localCenter.x
+        readonly property real centerY: root.sharedView ? root.sharedView.center.y : localCenter.y
         property bool blockEdits: true
         property int dragKind: 0 // 0 idle, 1 pan, 2 uncommitted marker preview
         property point dragStart
@@ -405,7 +420,7 @@ Item {
     // One set of handlers owns all canvas gestures, including presses over markers.
     TapHandler {
         id: tap
-        enabled: view.ready && !candidates.visible
+        enabled: view.interactive
         acceptedButtons: Qt.LeftButton
         gesturePolicy: TapHandler.DragThreshold
         onGrabChanged: (transition, point) => {
@@ -423,7 +438,7 @@ Item {
     DragHandler {
         id: drag
         target: null
-        enabled: view.ready && !candidates.visible
+        enabled: view.interactive
         acceptedButtons: Qt.LeftButton
         minimumPointCount: 1
         maximumPointCount: 1
@@ -454,7 +469,7 @@ Item {
     PinchHandler {
         id: pinch
         target: null
-        enabled: view.ready && !candidates.visible
+        enabled: view.interactive
         minimumPointCount: 2
         maximumPointCount: 2
         rotationAxis.enabled: false
@@ -494,7 +509,7 @@ Item {
 
     WheelHandler {
         target: null
-        enabled: view.ready && !drag.active && !pinch.active && !candidates.visible
+        enabled: view.interactive && !drag.active && !pinch.active
         onWheel: event => {
             const delta = event.angleDelta.y !== 0 ? event.angleDelta.y : event.pixelDelta.y;
             root.zoomAt(Qt.point(event.x, event.y), view.zoom * Math.pow(1.0015, delta));

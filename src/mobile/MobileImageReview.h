@@ -1,0 +1,46 @@
+#pragma once
+#include "mobile/MobileWorkspaceController.h"
+#include "services/imagereview/ImageReviewSession.h"
+#include "services/transfer/ReviewPackStore.h"
+
+namespace labelqt::mobile {
+class MobileImageReview final : public QObject {
+    Q_OBJECT
+    Q_PROPERTY(QObject* pair READ pair CONSTANT)
+    Q_PROPERTY(QObject* labels READ labels CONSTANT)
+    Q_PROPERTY(QObject* session READ session CONSTANT)
+    Q_PROPERTY(QVariantList packs READ packs NOTIFY packsChanged)
+public:
+    MobileImageReview(MobileDocument& document, MobileWorkspaceController& workspace,
+                      QVector<core::LabelGroupStyle> styles);
+    QObject* pair()
+    {
+        return m_session.pair();
+    }
+    QObject* labels()
+    {
+        return &m_labels;
+    }
+    services::ImageReviewSession* session()
+    {
+        return &m_session;
+    }
+    QVariantList packs() const;
+    Q_INVOKABLE bool begin();
+    Q_INVOKABLE void clear();
+    Q_INVOKABLE void chooseWorkspace(const QString& key, bool original = false);
+    Q_INVOKABLE void choosePack(const QString& key, bool original);
+    Q_INVOKABLE void removePack(const QString& key);
+signals:
+    void packsChanged();
+
+private:
+    void refreshPacks();
+    void captureProject();
+    MobileDocument& m_document;
+    MobileWorkspaceController& m_workspace;
+    services::ImageReviewSession m_session;
+    MobileLabelModel m_labels;
+    QVector<services::ReviewPack> m_packs;
+};
+} // namespace labelqt::mobile

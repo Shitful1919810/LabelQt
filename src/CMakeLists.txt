@@ -4,6 +4,7 @@ set(LABELQT_CORE_SOURCES
     core/AtomicFileWriter.cpp
     core/CommandLineUtils.cpp
     core/CommandLineUtils.h
+    core/imagereview/ReviewMapping.cpp
     core/Label.cpp
     core/LabelPlusDocument.cpp
     core/Project.cpp
@@ -18,6 +19,14 @@ set(LABELQT_CORE_SOURCES
 )
 
 set(LABELQT_SERVICE_SOURCES
+    services/imagereview/ReviewSource.cpp
+    services/imagereview/ReviewInventory.cpp
+    services/transfer/TransferSupport.cpp
+    services/imagereview/ReviewRecord.cpp
+    services/imagereview/ImageReviewSession.cpp
+    services/imagereview/ImageReviewSession.h
+    services/imagereview/ImageReviewPair.cpp
+    services/imagereview/ImageReviewPair.h
     services/io/ImagePageCache.cpp
     services/io/FileRenameTransaction.cpp
     services/io/FileRevision.cpp
@@ -102,6 +111,20 @@ target_link_libraries(LabelQtShared
 set_target_properties(LabelQtShared PROPERTIES POSITION_INDEPENDENT_CODE ON)
 labelqt_enable_warnings(LabelQtShared)
 
+function(labelqt_add_archive target)
+    add_library(LabelQtArchive STATIC
+        ${PROJECT_SOURCE_DIR}/src/services/transfer/TransferArchive.cpp
+        ${PROJECT_SOURCE_DIR}/src/services/transfer/ReviewArchive.cpp
+    )
+    target_link_libraries(LabelQtArchive PUBLIC LabelQtShared PRIVATE ${target} ZLIB::ZLIB)
+    set_target_properties(LabelQtArchive PROPERTIES POSITION_INDEPENDENT_CODE ON)
+    labelqt_enable_warnings(LabelQtArchive)
+endfunction()
+
+if(NOT ANDROID AND LibArchive_FOUND)
+    labelqt_add_archive(LibArchive::LibArchive)
+endif()
+
 if(LABELQT_BUILD_MOBILE)
     add_subdirectory(mobile)
 endif()
@@ -136,6 +159,9 @@ set(LABELQT_UI_SOURCES
     ui/canvas/CanvasLabelTextEditor.cpp
     ui/canvas/ImageCanvas.cpp
     ui/canvas/ImagePageViewController.cpp
+    ui/imagereview/ReviewCanvas.cpp
+    ui/imagereview/ReviewPreviewLoader.cpp
+    ui/imagereview/ImageReviewWindow.cpp
     ui/labeltable/LabelEditDelegates.cpp
     ui/labeltable/LabelSelectionController.cpp
     ui/labeltable/LabelTableModel.cpp
@@ -185,6 +211,10 @@ target_link_libraries(LabelQtDesktop
     PUBLIC LabelQtShared Qt6::Widgets
     PRIVATE Qt6::Concurrent Qt6Keychain::Qt6Keychain
 )
+if(LABELQT_DESKTOP_ARCHIVES AND TARGET LabelQtArchive)
+    target_link_libraries(LabelQtDesktop PRIVATE LabelQtArchive)
+    target_compile_definitions(LabelQtDesktop PUBLIC LABELQT_DESKTOP_ARCHIVES)
+endif()
 set_target_properties(LabelQtDesktop PROPERTIES POSITION_INDEPENDENT_CODE ON)
 labelqt_enable_warnings(LabelQtDesktop)
 

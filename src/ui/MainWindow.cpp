@@ -17,6 +17,7 @@
 #include "ui/canvas/CanvasBottomBar.h"
 #include "ui/canvas/CanvasLabelTextEditController.h"
 #include "ui/canvas/ImagePageViewController.h"
+#include "ui/imagereview/ImageReviewWindow.h"
 #include "ui/labeltable/LabelEditDelegates.h"
 #include "ui/labeltable/LabelSelectionController.h"
 #include "ui/labeltable/LabelTableView.h"
@@ -521,6 +522,8 @@ void MainWindow::createMenus()
     m_proofreadingMenu->addAction(m_startProofreadingAction);
     m_proofreadingMenu->addAction(m_showProofreadingChangesAction);
     editMenu->addAction(m_compareWithProjectAction);
+    auto* imageReview = editMenu->addAction(ImageReviewWindow::tr("Image review"), this, &MainWindow::showImageReview);
+    imageReview->setObjectName("imageReviewAction");
 
     QMenu* automationMenu = menuBar()->addMenu(tr("&Automation"));
     if (m_automationController != nullptr) {
@@ -1046,6 +1049,26 @@ void MainWindow::showProofreadingChanges()
 void MainWindow::compareWithProject()
 {
     if (m_proofreadingController != nullptr) m_proofreadingController->compareWithProject();
+}
+
+void MainWindow::showImageReview()
+{
+    if (!m_imageReview) {
+        m_imageReview = new ImageReviewWindow(m_preferences, this);
+        m_imageReview->setAttribute(Qt::WA_DeleteOnClose);
+        const auto capturePage = [this] {
+            commitActiveTextInput();
+            if (currentImage())
+                m_imageReview->setProject(project(), m_currentImageIndex);
+        };
+        connect(m_imageReview, &ImageReviewWindow::projectPageRequested, this, capturePage);
+        connect(&m_projectController, &labelqt::services::ProjectController::storageChanged, m_imageReview,
+                [this] { m_imageReview->setProjectAvailable(!project().images().isEmpty()); });
+        capturePage();
+    }
+    m_imageReview->show();
+    m_imageReview->raise();
+    m_imageReview->activateWindow();
 }
 
 void MainWindow::showAutomationDiscoveryWarnings(const QStringList& warnings)

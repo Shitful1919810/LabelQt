@@ -1,0 +1,256 @@
+#include "ui/imagereview/ImageReviewWindow.h"
+#include "ui/imagereview/ReviewCanvas.h"
+#include "ui/widgets/GroupFilterComboBox.h"
+#ifdef LABELQT_DESKTOP_ARCHIVES
+#include "services/transfer/ReviewArchive.h"
+#include "services/transfer/TransferSupport.h"
+#endif
+
+#include <QCheckBox>
+#include <QComboBox>
+#include <QGraphicsPixmapItem>
+#include <QPainter>
+#include <QPushButton>
+#include <QSignalSpy>
+#include <QTemporaryDir>
+#include <QTest>
+#include <QTimer>
+#include <QWheelEvent>
+
+using labelqt::core::Label;
+using labelqt::services::ImageReviewPair;
+
+class ImageReviewTests final : public QObject {
+    Q_OBJECT
+private slots:
+#ifdef LABELQT_DESKTOP_ARCHIVES
+    void archiveSourcesAndLabelSelection()
+    {
+        using namespace labelqt::services;
+        QTemporaryDir directory;
+        const auto root = directory.path();
+        const auto archive = directory.filePath("book.cbz");
+        QImage image(80, 120, QImage::Format_RGB32);
+        image.fill(Qt::white);
+        QVERIFY(image.save(directory.filePath("p.png")));
+        const QByteArray text(
+            "1,0\n-\ng\n-\n>>>>>>>>[p.png]<<<<<<<<\n----------------[1]----------------[0.4,0.5,1]\n");
+        transfer::writeFile(directory.filePath("original.txt"), text + "first");
+        transfer::writeFile(directory.filePath("revision.txt"), text + "second");
+        transfer::writeZip(root, {"p.png", "original.txt", "revision.txt"}, archive, {});
+        const auto stop = std::make_shared<std::atomic_bool>(false);
+        auto source = ReviewArchive::open(archive, stop, true);
+        QVERIFY2(source, qPrintable(source ? QString{} : source.error()));
+        QCOMPARE(source->layers.size(), 2);
+        auto folder = ReviewSource::directory(root, stop);
+        QVERIFY(folder);
+        QCOMPARE(folder->names(), source->names());
+        QCOMPARE(folder->pages.first().digest, source->pages.first().digest);
+        const auto extracted = source->pages.first().path;
+        QVERIFY(QFileInfo::exists(extracted));
+        QVERIFY(!QFileInfo::exists(QFileInfo(extracted).absolutePath() + "/original.txt"));
+        auto lease = source->pages.first().storage;
+        source->pages.clear();
+        QVERIFY(QFileInfo::exists(extracted));
+        lease.reset();
+        QVERIFY(!QFileInfo::exists(extracted));
+        stop->store(true);
+        QVERIFY(!ReviewArchive::open(archive, stop, true));
+
+        ImageReviewWindow window({});
+        window.show();
+        window.openArchive(true, archive);
+        window.openArchive(false, archive);
+        auto* selector = window.findChild<QComboBox*>("reviewLabelSource");
+        auto* labels = window.findChild<QCheckBox*>("reviewShowLabels");
+        auto* next = window.findChild<QPushButton*>("reviewNextLabel");
+        auto* pages = window.findChild<QComboBox*>("reviewPages");
+        QVERIFY(selector && labels && next && pages);
+        QTRY_VERIFY(selector->isVisible());
+        QCOMPARE(selector->count(), 2);
+        QCOMPARE(selector->currentIndex(), -1);
+        QVERIFY(!labels->isVisible());
+        selector->activated(1);
+        QTRY_VERIFY(labels->isChecked() && next->isEnabled());
+        QCOMPARE(selector->currentText(), "revision.txt");
+        QTRY_COMPARE(pages->count(), 1);
+        auto* correct = window.findChild<QPushButton*>("reviewCorrect");
+        QVERIFY(correct);
+        window.openArchive(true, directory.filePath("original.txt"));
+        QTRY_VERIFY(correct->isEnabled());
+        QCOMPARE(selector->currentText(), "revision.txt");
+        QVERIFY(labels->isChecked());
+        QVERIFY(QFileInfo::exists(archive));
+    }
+#endif
+
+    void continuousZoomAndIndependentViews()
+    {
+        ImageReviewPair pair;
+        auto* a = pair.original();
+        auto* b = pair.result();
+        const QSizeF pane{400, 600};
+        pair.setImageSizes({1600, 4800}, {2400, 7200}, pane);
+        QVERIFY(pair.linked());
+        QCOMPARE(a->center(), QPointF(0.5, 0.25));
+        const QPointF offset{30, 60};
+        const QPointF anchor{0.575, 0.30};
+        for (int i = 0; i < 500; ++i) {
+            a->zoomAt(anchor, offset, 2.0, {400, 1200});
+            QCOMPARE(b->center(), QPointF(0.5375, 0.275));
+            b->zoomAt(anchor, offset, 1.0, {800, 2400});
+        }
+        QCOMPARE(a->center(), QPointF(0.5, 0.25));
+        pair.setImageSizes({1600, 4800}, {2400, 2400}, pane);
+        QVERIFY(!pair.linked());
+        b->moveTo({0.8, 0.4}, 4);
+        QCOMPARE(a->zoom(), 1.0);
+        pair.setLinked(true);
+        QCOMPARE(a->center(), b->center());
+        pair.setImageSizes({1600, 4800}, {}, pane);
+        QVERIFY(!pair.ready() && !pair.linked());
+        pair.setLinked(true);
+        QVERIFY(!pair.linked());
+    }
+
+    void filteredReadOnlyProjection()
+    {
+        ImageReviewPair pair;
+        const Label first("text", "a", {0.1, 0.2}), second("other", "b", {0.7, 0.9});
+        Label removed("removed", "b", {0.7, 0.9});
+        removed.setDeleted(true);
+        pair.setLabels({first, removed, second}, {"a", "b"});
+        pair.setImageSizes({300, 400}, {600, 800}, {300, 500});
+        pair.result()->moveTo({0.2, 0.3}, 3);
+        QCOMPARE(pair.count(), 0);
+        pair.setShowLabels(true);
+        QCOMPARE(pair.count(), 2);
+        pair.setFilter({"b"});
+        QCOMPARE(pair.count(), 1);
+        pair.select(second.id().toString());
+        QCOMPARE(pair.sourceIndex(), 2);
+        QCOMPARE(pair.selectedText(), second.text());
+        QCOMPARE(pair.original()->center(), QPointF(0.2, 0.3));
+        pair.locate(0);
+        QCOMPARE(pair.result()->center(), second.position());
+        QCOMPARE(pair.result()->zoom(), 3.0);
+        pair.setShowLabels(false);
+        QCOMPARE(pair.row(), -1);
+        QVERIFY(pair.selectedKey().isEmpty());
+        pair.setShowLabels(true);
+        QCOMPARE(pair.count(), 1);
+        pair.setLabels({}, {});
+        QCOMPARE(pair.count(), 0);
+        QVERIFY(!pair.showLabels());
+    }
+
+    void desktopCanvasAndSourceReplacement()
+    {
+        QTemporaryDir directory;
+        QVERIFY(directory.isValid());
+        labelqt::core::ImageEntry page;
+        page.path = directory.filePath("original.png");
+        page.labels.append(Label("translation", "a", {0.4, 0.3}));
+        const auto result = directory.filePath("result.png");
+        QImage grid(600, 900, QImage::Format_RGB32);
+        grid.fill(Qt::white);
+        QPainter painter(&grid);
+        painter.drawRect(20, 20, 560, 860);
+        painter.drawLine(0, 450, 600, 450);
+        painter.end();
+        QVERIFY(grid.save(page.path));
+        QVERIFY(grid.scaled(1200, 1800).save(result));
+        ImageReviewWindow window({});
+        labelqt::core::Project project;
+        project.images().append(page);
+        project.setGroups({"a", "b"});
+        window.setProject(project, 0);
+        window.show();
+        window.openImages(false, {page.path});
+        window.openImages(false, {result});
+        auto* a = window.findChild<ImageCanvas*>("reviewOriginal");
+        auto* b = window.findChild<ImageCanvas*>("reviewResult");
+        auto* toggle = window.findChild<QCheckBox*>("reviewShowLabels");
+        auto* next = window.findChild<QPushButton*>("reviewNextLabel");
+        auto* filter = window.findChild<GroupFilterComboBox*>();
+        QVERIFY(a && b && toggle && next && filter);
+        QVERIFY(a->isReadOnly() && b->isReadOnly());
+        const auto pixmap = [](ImageCanvas* canvas) {
+            for (auto* item : canvas->scene()->items())
+                if (auto* image = qgraphicsitem_cast<QGraphicsPixmapItem*>(item))
+                    return image->pixmap();
+            return QPixmap{};
+        };
+        QTRY_COMPARE(pixmap(a).width(), 600);
+        QTRY_COMPARE(pixmap(b).width(), 1200);
+        auto* correct = window.findChild<QPushButton*>("reviewCorrect");
+        QVERIFY(correct && correct->isEnabled());
+        bool opened = false;
+        QTimer::singleShot(0, &window, [&] {
+            auto* dialog = qobject_cast<QDialog*>(QApplication::activeModalWidget());
+            if (!dialog)
+                return;
+            if (auto* picker = dialog->findChild<QComboBox*>()) {
+                opened = true;
+                picker->setCurrentIndex(0);
+                picker->setCurrentIndex(1);
+            }
+            dialog->reject();
+        });
+        correct->click();
+        QVERIFY(opened);
+        const auto key = pixmap(a).cacheKey();
+        const auto size = a->scene()->items().size();
+        const auto center = a->normalizedViewCenter();
+        toggle->click();
+        QTRY_VERIFY(a->scene()->items().size() > size);
+        QCOMPARE(b->scene()->items().size(), size);
+        QCOMPARE(a->normalizedViewCenter(), center);
+        QCOMPARE(pixmap(a).cacheKey(), key);
+        filter->setSelectedGroups({"b"});
+        QCOMPARE(a->scene()->items().size(), size);
+        QVERIFY(!next->isEnabled());
+        filter->setSelectedGroups({"a"});
+        QVERIFY(next->isEnabled());
+        next->click();
+        QVERIFY(QLineF(a->normalizedViewCenter(), QPointF(0.4, 0.3)).length() < 0.005);
+        QVERIFY(QLineF(b->normalizedViewCenter(), QPointF(0.4, 0.3)).length() < 0.005);
+        const auto dir = qEnvironmentVariable("LABELQT_SCREENSHOT_DIR");
+        if (!dir.isEmpty()) {
+            QVERIFY(QDir().mkpath(dir));
+            QVERIFY(window.grab().save(QDir(dir).filePath("review-desktop.png")));
+        }
+        const auto middle = a->viewport()->rect().center();
+        QSignalSpy edited(a, &ImageCanvas::labelTextEditRequested);
+        QSignalSpy removed(a, &ImageCanvas::labelDeleteRequested);
+        QTest::mouseDClick(a->viewport(), Qt::LeftButton, Qt::NoModifier, middle);
+        QTest::mouseClick(a->viewport(), Qt::RightButton, Qt::NoModifier, middle);
+        QVERIFY(edited.isEmpty() && removed.isEmpty());
+        toggle->click();
+        QCOMPARE(a->scene()->items().size(), size);
+        QCOMPARE(pixmap(a).cacheKey(), key);
+        const auto zoom = b->transform().m11();
+        const auto anchor = middle + QPoint(40, -30);
+        const auto before = a->mapToScene(anchor);
+        QWheelEvent wheel(anchor, a->viewport()->mapToGlobal(anchor), {}, {0, 120}, Qt::NoButton, Qt::NoModifier,
+                          Qt::NoScrollPhase, false);
+        QApplication::sendEvent(a->viewport(), &wheel);
+        QVERIFY(b->transform().m11() > zoom);
+        QVERIFY(QLineF(a->mapToScene(anchor), before).length() < 3);
+        const auto oldCenter = a->normalizedViewCenter();
+        QTest::mousePress(a->viewport(), Qt::LeftButton, Qt::NoModifier, middle);
+        QTest::mouseMove(a->viewport(), middle + QPoint(-50, 25));
+        QTest::mouseRelease(a->viewport(), Qt::LeftButton, Qt::NoModifier, middle + QPoint(-50, 25));
+        QVERIFY(QLineF(oldCenter, a->normalizedViewCenter()).length() > 0.02);
+        QVERIFY(QLineF(a->normalizedViewCenter(), b->normalizedViewCenter()).length() < 0.005);
+        window.openImages(false, {directory.filePath("missing.png")});
+        QTRY_VERIFY(pixmap(b).isNull());
+        window.openImages(true, {result});
+        QTRY_COMPARE(pixmap(a).width(), 1200);
+        QVERIFY(!toggle->isVisible());
+        QCOMPARE(a->scene()->items().size(), size);
+    }
+};
+
+QTEST_MAIN(ImageReviewTests)
+#include "ImageReviewTests.moc"

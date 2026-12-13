@@ -58,6 +58,8 @@ public:
     // TXT inspection fails; diagnostic describes that failure and reviewActive is then false.
     // Invalid manifests/unsafe paths are skipped; an inaccessible root yields an empty list. No writes.
     QVector<WorkspaceInfo> listWorkspaces() const;
+    // Read a validated snapshot without adopting the workspace as the active document.
+    static std::expected<core::Project, QString> reviewProject(const WorkspaceInfo& workspace);
     // The one-argument form copies referenced adjacent local images when present. Android callers
     // staging only a TXT without sibling authorization must use the false overload.
     std::expected<WorkspaceInfo, QString> importFile(QString localPath) const;

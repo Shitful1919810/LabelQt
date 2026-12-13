@@ -4735,4 +4735,259 @@ Missing images: %2</source>
         <translation>原译稿</translation>
     </message>
 </context>
+<context>
+    <name>ImageReviewWindow</name>
+    <message>
+        <source>Archive...</source>
+        <translation>压缩包...</translation>
+    </message>
+    <message>
+        <source>Archives (%1)</source>
+        <translation>压缩包 (%1)</translation>
+    </message>
+    <message>
+        <source>Choose label TXT</source>
+        <translation>选择标签 TXT</translation>
+    </message>
+    <message>
+        <source>Folder...</source>
+        <translation>目录...</translation>
+    </message>
+    <message>
+        <source>Cancel scan</source>
+        <translation>取消扫描</translation>
+    </message>
+    <message>
+        <source>Pair pages...</source>
+        <translation>调整配页...</translation>
+    </message>
+    <message>
+        <source>Pairing</source>
+        <translation>配页</translation>
+    </message>
+    <message>
+        <source>Undo pairing</source>
+        <translation>撤销配页</translation>
+    </message>
+    <message>
+        <source>Redo pairing</source>
+        <translation>重做配页</translation>
+    </message>
+    <message>
+        <source>Open record...</source>
+        <translation>打开图校记录...</translation>
+    </message>
+    <message>
+        <source>Save a copy...</source>
+        <translation>另存记录副本...</translation>
+    </message>
+    <message>
+        <source>Review record (*.labelqt-qc.json)</source>
+        <translation>图校记录 (*.labelqt-qc.json)</translation>
+    </message>
+    <message>
+        <source>Choose original</source>
+        <translation>选择对应的原图</translation>
+    </message>
+    <message>
+        <source>Choose result</source>
+        <translation>选择对应的成图</translation>
+    </message>
+    <message>
+        <source>Unpair</source>
+        <translation>解除配对</translation>
+    </message>
+    <message>
+        <source>Continue in order until the next manual pair</source>
+        <translation>从此处按顺序配页，遇到下一组手动配页时停止</translation>
+    </message>
+    <message>
+        <source>Image review</source>
+        <translation>图校</translation>
+    </message>
+    <message>
+        <source>A: Original...</source>
+        <translation>A：原图…</translation>
+    </message>
+    <message>
+        <source>B: Result...</source>
+        <translation>B：成图…</translation>
+    </message>
+    <message>
+        <source>Current project page</source>
+        <translation>当前工程页</translation>
+    </message>
+    <message>
+        <source>Images (%1)</source>
+        <translation>图片 (%1)</translation>
+    </message>
+    <message>
+        <source>Link views</source>
+        <translation>联动</translation>
+    </message>
+    <message>
+        <source>Different aspect ratios</source>
+        <translation>宽高比不同</translation>
+    </message>
+    <message>
+        <source>Fit width</source>
+        <translation>适宽</translation>
+    </message>
+    <message>
+        <source>Show labels</source>
+        <translation>显示标签</translation>
+    </message>
+    <message>
+        <source>Previous label</source>
+        <translation>上一条</translation>
+    </message>
+    <message>
+        <source>Next label</source>
+        <translation>下一条</translation>
+    </message>
+</context>
+<context>
+    <name>ImageReviewPage</name>
+    <message>
+        <source>Sync pan and zoom</source>
+        <translation>同步缩放与位置</translation>
+    </message>
+    <message>
+        <source>Previous pair</source>
+        <translation>上一组</translation>
+    </message>
+    <message>
+        <source>Next pair</source>
+        <translation>下一组</translation>
+    </message>
+    <message>
+        <source>Back</source>
+        <translation>返回</translation>
+    </message>
+    <message>
+        <source>Hold for original</source>
+        <translation>按住看原图</translation>
+    </message>
+    <message>
+        <source>Show result</source>
+        <translation>看成图</translation>
+    </message>
+    <message>
+        <source>Show original</source>
+        <translation>看原图</translation>
+    </message>
+</context>
+<context>
+    <name>ReviewSource</name>
+    <message>
+        <source>Choose a readable source with 1 to 10000 images.</source>
+        <translation>请选择包含 1 至 10000 张图片的可读图源。</translation>
+    </message>
+</context>
+<context>
+    <name>ReviewRecord</name>
+    <message>
+        <source>Invalid review record or different image sources. The current pairing was kept.</source>
+        <translation>记录无效或图源不匹配，已保留当前配页。</translation>
+    </message>
+    <message>
+        <source>Cannot save the review record. Check space or reload the latest record.</source>
+        <translation>无法保存图校记录，请检查剩余空间或重新载入最新记录。</translation>
+    </message>
+</context>
+<context>
+    <name>labelqt::services::ImageReviewSession</name>
+    <message>
+        <source>Cannot read the image source.</source>
+        <translation>无法读取图源。</translation>
+    </message>
+    <message>
+        <source>Manual</source>
+        <translation>手动</translation>
+    </message>
+    <message>
+        <source>Missing original: %1</source>
+        <translation>缺原图：%1</translation>
+    </message>
+    <message>
+        <source>Missing result: %1</source>
+        <translation>缺成图：%1</translation>
+    </message>
+    <message>
+        <source>Pair pages</source>
+        <translation>调整配页</translation>
+    </message>
+    <message>
+        <source>Same name</source>
+        <translation>同名</translation>
+    </message>
+    <message>
+        <source>Same stem</source>
+        <translation>同主名</translation>
+    </message>
+    <message>
+        <source>%1 paired, %2 unpaired, %3 unreadable</source>
+        <translation>已配对 %1 组，未配对 %2 页，不可读 %3 张</translation>
+    </message>
+</context>
+<context>
+    <name>ReviewArchive</name>
+    <message>
+        <source>Choose an archive containing supported images.</source>
+        <translation>请选择含有支持格式图片的压缩包。</translation>
+    </message>
+</context>
+<context>
+    <name>labelqt::mobile::MobileImageReview</name>
+    <message>
+        <source>Close the current review before removing this image pack.</source>
+        <translation>请先关闭当前图校再移除此图包。</translation>
+    </message>
+</context>
+<context>
+    <name>ReviewSources</name>
+    <message>
+        <source>A  Original</source>
+        <translation>A  原图</translation>
+    </message>
+    <message>
+        <source>B  Result</source>
+        <translation>B  成图</translation>
+    </message>
+    <message>
+        <source>Image sources</source>
+        <translation>图源</translation>
+    </message>
+    <message>
+        <source>Image packs</source>
+        <translation>图包</translation>
+    </message>
+    <message>
+        <source>Import archive</source>
+        <translation>导入压缩包</translation>
+    </message>
+    <message>
+        <source>Remove image pack...</source>
+        <translation>移除图包...</translation>
+    </message>
+    <message>
+        <source>Remove the local image pack %1? Pairing records and projects will be kept.</source>
+        <translation>移除本地图包“%1”？配页记录与工程都会保留。</translation>
+    </message>
+</context>
+<context>
+    <name>IncomingFileDialog</name>
+    <message>
+        <source>Import as</source>
+        <translation>选择导入用途</translation>
+    </message>
+    <message>
+        <source>Translation project</source>
+        <translation>翻译工程</translation>
+    </message>
+    <message>
+        <source>Image pack for review</source>
+        <translation>图校用图包</translation>
+    </message>
+</context>
 </TS>

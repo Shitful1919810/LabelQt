@@ -53,6 +53,10 @@ QLatin1StringView fileDialogScopeKey(FileDialogScope scope)
         return QLatin1StringView{"compareProject"};
     case FileDialogScope::ExportProofreadingReport:
         return QLatin1StringView{"exportProofreadingReport"};
+    case FileDialogScope::ReviewOriginal:
+        return QLatin1StringView{"reviewOriginal"};
+    case FileDialogScope::ReviewResult:
+        return QLatin1StringView{"reviewResult"};
     }
     return QLatin1StringView{"default"};
 }

@@ -127,6 +127,19 @@ MODULE_TOPICS = (
         ),
     ),
     ModuleTopic(
+        name="image-review",
+        keywords=("imagereview", "图校", "image-proofreading"),
+        files=("src/core/imagereview/*", "src/services/imagereview/*", "src/ui/imagereview/*", "src/mobile/MobileImageReview.*",
+               "src/mobile/qml/ImageReviewPage.qml", "src/mobile/qml/ProjectCanvas.qml",
+               "src/mobile/qml/ReviewSources.qml", "src/mobile/qml/ReviewPairing.qml",
+               "src/mobile/qml/IncomingFileDialog.qml", "src/services/transfer/ReviewPackStore.*",
+               "src/services/transfer/ReviewArchive.*", "src/services/transfer/TransferArchive.cpp",
+               "src/ui/canvas/ImageCanvas.*", "src/services/io/ImagePageCache.*",
+               "tests/ImageReview*Tests.cpp", "tests/MobileShellTests.cpp", "tests/ProjectTransferTests.cpp"),
+        notes=("图校独立于文本比较；ImageReviewSession 共享配页与撤销，ImageReviewPair 协调视口与只读标签。",),
+        docs=("docs/image-proofreading-plan.md", "docs/architecture.md", "docs/android-development.md"),
+    ),
+    ModuleTopic(
         name="proofread-diff",
         keywords=("proofread", "review", "diff", "compare", "report"),
         files=(

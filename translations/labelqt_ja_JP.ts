@@ -4735,4 +4735,259 @@ Missing images: %2</source>
         <translation>元の翻訳</translation>
     </message>
 </context>
+<context>
+    <name>ImageReviewWindow</name>
+    <message>
+        <source>Archive...</source>
+        <translation>アーカイブ...</translation>
+    </message>
+    <message>
+        <source>Archives (%1)</source>
+        <translation>アーカイブ (%1)</translation>
+    </message>
+    <message>
+        <source>Choose label TXT</source>
+        <translation>ラベルの TXT を選択</translation>
+    </message>
+    <message>
+        <source>Folder...</source>
+        <translation>フォルダー...</translation>
+    </message>
+    <message>
+        <source>Cancel scan</source>
+        <translation>スキャン中止</translation>
+    </message>
+    <message>
+        <source>Pair pages...</source>
+        <translation>ページの対応を調整...</translation>
+    </message>
+    <message>
+        <source>Pairing</source>
+        <translation>ページ対応</translation>
+    </message>
+    <message>
+        <source>Undo pairing</source>
+        <translation>対応を元に戻す</translation>
+    </message>
+    <message>
+        <source>Redo pairing</source>
+        <translation>対応をやり直す</translation>
+    </message>
+    <message>
+        <source>Open record...</source>
+        <translation>画像校正記録を開く...</translation>
+    </message>
+    <message>
+        <source>Save a copy...</source>
+        <translation>記録のコピーを保存...</translation>
+    </message>
+    <message>
+        <source>Review record (*.labelqt-qc.json)</source>
+        <translation>画像校正記録 (*.labelqt-qc.json)</translation>
+    </message>
+    <message>
+        <source>Choose original</source>
+        <translation>対応する原画像を選択</translation>
+    </message>
+    <message>
+        <source>Choose result</source>
+        <translation>対応する完成画像を選択</translation>
+    </message>
+    <message>
+        <source>Unpair</source>
+        <translation>対応を解除</translation>
+    </message>
+    <message>
+        <source>Continue in order until the next manual pair</source>
+        <translation>ここから順に対応付け、次の手動設定の手前で停止</translation>
+    </message>
+    <message>
+        <source>Image review</source>
+        <translation>画像校正</translation>
+    </message>
+    <message>
+        <source>A: Original...</source>
+        <translation>A：原稿…</translation>
+    </message>
+    <message>
+        <source>B: Result...</source>
+        <translation>B：完成稿…</translation>
+    </message>
+    <message>
+        <source>Current project page</source>
+        <translation>現在のページ</translation>
+    </message>
+    <message>
+        <source>Images (%1)</source>
+        <translation>画像 (%1)</translation>
+    </message>
+    <message>
+        <source>Link views</source>
+        <translation>表示を同期</translation>
+    </message>
+    <message>
+        <source>Different aspect ratios</source>
+        <translation>縦横比が異なります</translation>
+    </message>
+    <message>
+        <source>Fit width</source>
+        <translation>幅に合わせる</translation>
+    </message>
+    <message>
+        <source>Show labels</source>
+        <translation>ラベルを表示</translation>
+    </message>
+    <message>
+        <source>Previous label</source>
+        <translation>前のラベル</translation>
+    </message>
+    <message>
+        <source>Next label</source>
+        <translation>次のラベル</translation>
+    </message>
+</context>
+<context>
+    <name>ImageReviewPage</name>
+    <message>
+        <source>Sync pan and zoom</source>
+        <translation>位置と倍率を同期</translation>
+    </message>
+    <message>
+        <source>Previous pair</source>
+        <translation>前の組</translation>
+    </message>
+    <message>
+        <source>Next pair</source>
+        <translation>次の組</translation>
+    </message>
+    <message>
+        <source>Back</source>
+        <translation>戻る</translation>
+    </message>
+    <message>
+        <source>Hold for original</source>
+        <translation>長押しで原稿</translation>
+    </message>
+    <message>
+        <source>Show result</source>
+        <translation>完成稿を表示</translation>
+    </message>
+    <message>
+        <source>Show original</source>
+        <translation>原稿を表示</translation>
+    </message>
+</context>
+<context>
+    <name>ReviewSource</name>
+    <message>
+        <source>Choose a readable source with 1 to 10000 images.</source>
+        <translation>読み取り可能な画像ソースを選択してください（1～10000 枚）。</translation>
+    </message>
+</context>
+<context>
+    <name>ReviewRecord</name>
+    <message>
+        <source>Invalid review record or different image sources. The current pairing was kept.</source>
+        <translation>記録が無効か、画像が異なります。現在の対応を保持しました。</translation>
+    </message>
+    <message>
+        <source>Cannot save the review record. Check space or reload the latest record.</source>
+        <translation>画像校正記録を保存できません。空き容量を確認するか、最新の記録を再読み込みしてください。</translation>
+    </message>
+</context>
+<context>
+    <name>labelqt::services::ImageReviewSession</name>
+    <message>
+        <source>Cannot read the image source.</source>
+        <translation>画像ソースを読み取れません。</translation>
+    </message>
+    <message>
+        <source>Manual</source>
+        <translation>手動</translation>
+    </message>
+    <message>
+        <source>Missing original: %1</source>
+        <translation>原画像なし：%1</translation>
+    </message>
+    <message>
+        <source>Missing result: %1</source>
+        <translation>完成画像なし：%1</translation>
+    </message>
+    <message>
+        <source>Pair pages</source>
+        <translation>ページ対応を調整</translation>
+    </message>
+    <message>
+        <source>Same name</source>
+        <translation>ファイル名一致</translation>
+    </message>
+    <message>
+        <source>Same stem</source>
+        <translation>拡張子以外が一致</translation>
+    </message>
+    <message>
+        <source>%1 paired, %2 unpaired, %3 unreadable</source>
+        <translation>対応済み %1 組、未対応 %2 ページ、読み取り不可 %3 枚</translation>
+    </message>
+</context>
+<context>
+    <name>ReviewArchive</name>
+    <message>
+        <source>Choose an archive containing supported images.</source>
+        <translation>対応する画像を含むアーカイブを選択してください。</translation>
+    </message>
+</context>
+<context>
+    <name>labelqt::mobile::MobileImageReview</name>
+    <message>
+        <source>Close the current review before removing this image pack.</source>
+        <translation>現在の画像校正を閉じてから画像パックを削除してください。</translation>
+    </message>
+</context>
+<context>
+    <name>ReviewSources</name>
+    <message>
+        <source>A  Original</source>
+        <translation>A  原画像</translation>
+    </message>
+    <message>
+        <source>B  Result</source>
+        <translation>B  完成画像</translation>
+    </message>
+    <message>
+        <source>Image sources</source>
+        <translation>画像ソース</translation>
+    </message>
+    <message>
+        <source>Image packs</source>
+        <translation>画像パック</translation>
+    </message>
+    <message>
+        <source>Import archive</source>
+        <translation>アーカイブを取り込む</translation>
+    </message>
+    <message>
+        <source>Remove image pack...</source>
+        <translation>画像パックを削除...</translation>
+    </message>
+    <message>
+        <source>Remove the local image pack %1? Pairing records and projects will be kept.</source>
+        <translation>ローカルの画像パック「%1」を削除しますか？対応記録とプロジェクトは保持されます。</translation>
+    </message>
+</context>
+<context>
+    <name>IncomingFileDialog</name>
+    <message>
+        <source>Import as</source>
+        <translation>取り込み方法</translation>
+    </message>
+    <message>
+        <source>Translation project</source>
+        <translation>翻訳プロジェクト</translation>
+    </message>
+    <message>
+        <source>Image pack for review</source>
+        <translation>画像校正用パック</translation>
+    </message>
+</context>
 </TS>

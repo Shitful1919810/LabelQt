@@ -1,6 +1,7 @@
 #include "services/transfer/TransferSupport.h"
 
 #include "core/LabelPlusDocument.h"
+#include "services/project/ProjectCreationService.h"
 
 #include <QCryptographicHash>
 #include <QDateTime>
@@ -17,7 +18,7 @@ QString ioError(const QString& path)
 namespace {
 constexpr qint64 chunkSize = 65536;
 
-QByteArray digestFile(const QString& path, qint64 limit)
+QByteArray digestFile(const QString& path, qint64 limit, CancelFlag cancel)
 {
     noLinks(path);
     QFile file(path);
@@ -25,6 +26,7 @@ QByteArray digestFile(const QString& path, qint64 limit)
     QCryptographicHash hash(QCryptographicHash::Sha256);
     qint64 count = 0;
     while (!file.atEnd()) {
+        checkCanceled(cancel);
         const auto bytes = file.read(chunkSize);
         require(file.error() == QFileDevice::NoError && !bytes.isEmpty(), ioError(path));
         require(bytes.size() <= limit - count, ProjectTransferService::tr("Transfer size limit exceeded."));
@@ -119,7 +121,7 @@ void writeFile(const QString& path, const QByteArray& bytes)
             ioError(path));
 }
 
-QByteArray copyFile(const QString& from, const QString& to, qint64 limit, qint64& remaining)
+QByteArray copyFile(const QString& from, const QString& to, qint64 limit, qint64& remaining, CancelFlag cancel)
 {
     noLinks(from);
     const QFileInfo before(from);
@@ -132,6 +134,7 @@ QByteArray copyFile(const QString& from, const QString& to, qint64 limit, qint64
     QCryptographicHash hash(QCryptographicHash::Sha256);
     qint64 count = 0;
     while (!input.atEnd()) {
+        checkCanceled(cancel);
         const auto bytes = input.read(chunkSize);
         require(input.error() == QFileDevice::NoError && !bytes.isEmpty(), ioError(from));
         require(bytes.size() <= limit - count && bytes.size() <= remaining,
@@ -145,7 +148,7 @@ QByteArray copyFile(const QString& from, const QString& to, qint64 limit, qint64
     const QFileInfo after(from);
     const auto digest = hash.result();
     require(count == before.size() && after.size() == before.size() && after.lastModified() == before.lastModified() &&
-                digestFile(from, limit) == digest,
+                digestFile(from, limit, cancel) == digest,
             ProjectTransferService::tr("A transfer source changed while being copied. Try again."));
     return digest;
 }
@@ -155,6 +158,24 @@ core::Project readProject(const QString& path, const TransferLimits& limits)
     const auto bytes = readBounded(path, limits.textBytes);
     // Retain the bounded byte snapshot; encoding/format rules belong to the shared reader.
     return core::LabelPlusDocument::readFromBytes(bytes, path).project;
+}
+
+ArchiveContents archiveContents(const QStringList& files)
+{
+    QStringList projects, images;
+    const auto filters = ProjectCreationService::supportedImageNameFilters();
+    for (const auto& file : files) {
+        // Finder resource forks are transport metadata, not images or LabelPlus documents.
+        // This runs after extraction, so these entries still undergo all archive safety checks.
+        const auto components = file.split('/');
+        if (components.contains("__MACOSX") || components.last().startsWith("._"))
+            continue;
+        if (QFileInfo(file).suffix().compare("txt", Qt::CaseInsensitive) == 0)
+            projects.append(file);
+        else if (QDir::match(filters, QFileInfo(file).fileName()))
+            images.append(file);
+    }
+    return {projects, images};
 }
 
 void Names::add(const QString& path, bool directory)

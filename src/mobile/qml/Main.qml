@@ -58,6 +58,7 @@ ApplicationWindow {
     }
 
     header: ToolBar {
+        enabled: !imageReview.visible
         RowLayout {
             anchors.fill: parent
             spacing: 0
@@ -124,6 +125,18 @@ ApplicationWindow {
                     }
                     MenuItem { text: qsTr("Groups"); visible: mobileDocument.opened; height: visible ? implicitHeight : 0; enabled: mobileDocument.opened; onTriggered: groupsDialog.open() }
                     MenuItem {
+                        objectName: "imageReviewAction"
+                        text: qsTranslate("ImageReviewWindow", "Image review")
+                        visible: mobileDocument.opened
+                        enabled: visible && mobileDocument.pageIndex >= 0 && !workspaceController.busy
+                        height: visible ? implicitHeight : 0
+                        onTriggered: {
+                            if (!window.finishEditing()) return
+                            Qt.inputMethod.hide()
+                            if (mobileImageReview.begin()) imageReview.open()
+                        }
+                    }
+                    MenuItem {
                         objectName: "shareLastExportAction"
                         text: qsTr("Share last export")
                         visible: workspaceController.lastExport.length > 0
@@ -154,6 +167,7 @@ ApplicationWindow {
 
     ColumnLayout {
         anchors.fill: parent
+        enabled: !imageReview.visible
         spacing: 0
         ProgressBar { Layout.fillWidth: true; visible: workspaceController.busy; indeterminate: true }
         RowLayout {
@@ -216,6 +230,7 @@ ApplicationWindow {
                 workspaceModel: workspaceController.workspaces
                 busy: workspaceController.busy
                 onImportRequested: window.importProject()
+                onReviewRequested: if (mobileImageReview.begin()) imageReview.open()
                 onOpenRequested: key => { if (window.finishEditing()) workspaceController.openWorkspace(key) }
                 onRenameRequested: (key, title) => window.renameProject(key, title)
                 onDeleteRequested: (key, title) => window.deleteProject(key, title)
@@ -365,6 +380,7 @@ ApplicationWindow {
 
     Drawer {
         id: projects
+        interactive: !imageReview.visible
         objectName: "projectsDrawer"
         width: Math.max(0, Math.min(window.width - 48, 420))
         height: window.height
@@ -405,7 +421,7 @@ ApplicationWindow {
             Label { text: qsTr("Edits are saved to a local copy. Export a ZIP to send your changes."); Layout.fillWidth: true; wrapMode: Text.Wrap; font.pixelSize: 12 }
         }
     }
-    FileDialog { id: localFile; nameFilters: [qsTr("Project files (*.zip *.7z *.rar *.tar *.tar.gz *.tgz *.txt)")]; onAccepted: workspaceController.importLocal(selectedFile) }
+    FileDialog { id: localFile; nameFilters: [qsTr("Project files (*.zip *.7z *.rar *.tar *.tar.gz *.tgz *.txt)")]; onAccepted: workspaceController.offerLocal(selectedFile) }
     SubmitDialog {
         id: shareDialog
         objectName: "shareZipDialog"
@@ -558,6 +574,14 @@ ApplicationWindow {
             }
             Label { text: mobileDocument.error; textFormat: Text.PlainText; visible: text.length > 0; wrapMode: Text.Wrap; Layout.fillWidth: true }
         }
+    }
+    IncomingFileDialog { controller: workspaceController }
+    ImageReviewPage {
+        id: imageReview
+        review: mobileImageReview
+        controller: workspaceController
+        onImportRequested: window.importProject()
+        workspaces: workspaceController.workspaces
     }
     AboutDialog { id: aboutDialog }
 }

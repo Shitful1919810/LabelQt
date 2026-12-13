@@ -83,6 +83,7 @@ Python 不属于 Android 计划范围。上述其他能力仍在完整首版范�
 
 ## 工具链
 
+移动前端及其主机测试要求 Qt ≥ 6.9（Qt Quick `SafeArea`）；不改变桌面 Widgets 版本要求。
 本次采用：Qt 6.10.2（`android_arm64_v8a`、Qt Image Formats 插件及同版本 `gcc_64` 主机工具）、NDK 27.2.12479018（r27c）、
 Android SDK Platform 36 / Build Tools 36.0.0、JDK 17、CMake >= 3.24、Ninja。
 Gradle 8.14.3、Android Gradle Plugin 8.10.1、AndroidX Core 1.16.0 来自该 Qt 的官方 Android 模板。
@@ -128,7 +129,7 @@ ZIP 条目、工程图片引用和工作区内部的链接仍被拒绝。若旧�
 
 ## 开发验证
 
-安装主机 Qt >= 6.8 的 Quick / QuickControls2 / Svg / LinguistTools / Test 和 libarchive 开发包：
+安装主机 Qt >= 6.9 的 Quick / QuickControls2 / Svg / LinguistTools / Test 和 libarchive 开发包：
 
 ```bash
 cmake --preset mobile-host-debug
@@ -163,6 +164,17 @@ QQ 各版本、厂商 ROM、软键盘和后台回收行为。
 公开发行前仍须完成下方发布门槛。
 
 ## 试用顺序
+
+### 图校 G0 / G1
+
+先从首页导入两份纯图包，确认没有新增工程，再从工程菜单选择图源。测试 QQ 冷启动、连续打开、取消后重投、
+额外封面和中间缺页、顺序配页、撤销、重开恢复、删除图包后原工程完好。检查图包导入与分享、维护不能并发。
+再导入带单份、两份译稿和 README 的图包，确认只读标记对应正确图片，切换译稿不改动缩放、配页或活动工程。
+
+用带标签的工程和不同分辨率的同构成图测试；再换裁边图、缺图和长图。手机检查按住松手、固定切换、
+双指缩放只松一指、后台恢复和返回编辑器；平板检查双栏旋转、分屏和独立定位。长图首屏、反复切换与退出后
+分别记录进程内存、纹理占用、延迟和清晰度。`MobileShellTests` 可导出 `review-320/800/1080.png` 布局样例；
+主机动作用例与 APK 打包成功均不能替代以上真机验收。
 
 ### PDF 与工具栏回归（2026-11-12）
 
