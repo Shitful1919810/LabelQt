@@ -111,13 +111,13 @@ private slots:
         action->trigger();
         auto* review = window.findChild<ImageReviewWindow*>();
         QVERIFY(review);
-        auto* projectPage = review->findChild<QPushButton*>("reviewProjectPage");
+        auto* projectPage = review->findChild<QAction*>("reviewProjectPage");
         auto* toggle = review->findChild<QCheckBox*>("reviewShowLabels");
         QVERIFY(projectPage && toggle);
         QVERIFY(!projectPage->isVisible() && !toggle->isVisible());
         QVERIFY(window.openProjectFile(path));
         QTRY_VERIFY(projectPage->isVisible());
-        projectPage->click();
+        projectPage->trigger();
         QTRY_VERIFY(toggle->isVisible() && toggle->isEnabled());
         auto* table = window.findChild<LabelTableView*>();
         auto* model = window.findChild<LabelTableModel*>();
@@ -127,7 +127,7 @@ private slots:
         const auto before = model->index(0, LabelTableModel::TextColumn).data().toString();
         const auto undoAvailable = undo->isEnabled();
         toggle->click();
-        auto* next = review->findChild<QPushButton*>("reviewNextLabel");
+        auto* next = review->findChild<QToolButton*>("reviewNextLabel");
         QVERIFY(next && next->isEnabled());
         next->click();
         action->trigger();

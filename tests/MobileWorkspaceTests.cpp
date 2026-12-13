@@ -409,7 +409,7 @@ private slots:
         QCOMPARE(review.packs().size(), 1);
         auto key = review.packs().first().toMap().value("key").toString();
         QVERIFY(review.begin());
-        QVERIFY(review.session()->rows().isEmpty());
+        QCOMPARE(review.session()->pageCount(), 0);
         review.choosePack(key, true);
         review.choosePack(key, false);
         QTRY_VERIFY(!review.session()->loading());

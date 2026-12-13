@@ -131,6 +131,7 @@ MODULE_TOPICS = (
         keywords=("imagereview", "图校", "image-proofreading"),
         files=("src/core/imagereview/*", "src/services/imagereview/*", "src/ui/imagereview/*", "src/mobile/MobileImageReview.*",
                "src/mobile/qml/ImageReviewPage.qml", "src/mobile/qml/ProjectCanvas.qml",
+               "src/mobile/qml/ReviewPageList.qml", "src/mobile/qml/ReviewActionBar.qml", "resources/lucide/*",
                "src/mobile/qml/ReviewSources.qml", "src/mobile/qml/ReviewPairing.qml",
                "src/mobile/qml/IncomingFileDialog.qml", "src/services/transfer/ReviewPackStore.*",
                "src/services/transfer/ReviewArchive.*", "src/services/transfer/TransferArchive.cpp",

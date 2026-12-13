@@ -4736,7 +4736,34 @@ Missing images: %2</source>
     </message>
 </context>
 <context>
+    <name>ReviewPageSidebar</name>
+    <message>
+        <source>All pages</source>
+        <translation>すべてのページ</translation>
+    </message>
+</context>
+<context>
     <name>ImageReviewWindow</name>
+    <message>
+        <source>Pages</source>
+        <translation>ページ一覧</translation>
+    </message>
+    <message>
+        <source>Side by side</source>
+        <translation>並べて表示</translation>
+    </message>
+    <message>
+        <source>Zoom in</source>
+        <translation>拡大</translation>
+    </message>
+    <message>
+        <source>Zoom out</source>
+        <translation>縮小</translation>
+    </message>
+    <message>
+        <source>Image files...</source>
+        <translation>画像ファイル...</translation>
+    </message>
     <message>
         <source>Archive...</source>
         <translation>アーカイブ...</translation>

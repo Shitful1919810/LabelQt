@@ -1,5 +1,6 @@
 #pragma once
 #include "ImageReviewPair.h"
+#include "ReviewPageList.h"
 #include "ReviewRecord.h"
 #include "core/UndoStack.h"
 #include <QUrl>
@@ -10,7 +11,8 @@ namespace labelqt::services {
 
 class ImageReviewSession final : public QObject {
     Q_OBJECT
-    Q_PROPERTY(QStringList rows READ rows NOTIFY mappingChanged)
+    Q_PROPERTY(QAbstractItemModel* pages READ pages CONSTANT)
+    Q_PROPERTY(int pageCount READ pageCount NOTIFY mappingChanged)
     Q_PROPERTY(QStringList candidates READ candidates NOTIFY currentChanged)
     Q_PROPERTY(int index READ index NOTIFY currentChanged)
     Q_PROPERTY(int candidate READ candidate NOTIFY currentChanged)
@@ -42,9 +44,13 @@ public:
     {
         return &m_pair;
     }
-    QStringList rows() const
+    QAbstractItemModel* pages()
     {
-        return m_names;
+        return &m_pages;
+    }
+    int pageCount() const
+    {
+        return m_pages.rowCount();
     }
     int index() const
     {
@@ -144,7 +150,7 @@ private:
     ReviewSource::Cancel m_loadingA, m_loadingB;
     ImageReviewPair m_pair;
     core::ReviewMapping m_rows;
-    QStringList m_names;
+    ReviewPageList m_pages;
     QString m_error, m_summary, m_storage, m_draft;
     std::optional<ReviewRecord> m_record;
     core::UndoStack m_history;

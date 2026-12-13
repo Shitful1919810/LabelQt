@@ -5,7 +5,7 @@ ToolButton {
     id: control
     required property string iconName
     display: AbstractButton.IconOnly
-    icon.source: Qt.resolvedUrl("icons/" + iconName + ".svg")
+    icon.source: "qrc:/icons/" + iconName + ".svg"
     icon.width: 22
     icon.height: 22
     implicitWidth: 48

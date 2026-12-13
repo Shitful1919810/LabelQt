@@ -4736,7 +4736,34 @@ Missing images: %2</source>
     </message>
 </context>
 <context>
+    <name>ReviewPageSidebar</name>
+    <message>
+        <source>All pages</source>
+        <translation>全部页面</translation>
+    </message>
+</context>
+<context>
     <name>ImageReviewWindow</name>
+    <message>
+        <source>Pages</source>
+        <translation>页单</translation>
+    </message>
+    <message>
+        <source>Side by side</source>
+        <translation>并排</translation>
+    </message>
+    <message>
+        <source>Zoom in</source>
+        <translation>放大</translation>
+    </message>
+    <message>
+        <source>Zoom out</source>
+        <translation>缩小</translation>
+    </message>
+    <message>
+        <source>Image files...</source>
+        <translation>图片文件...</translation>
+    </message>
     <message>
         <source>Archive...</source>
         <translation>压缩包...</translation>

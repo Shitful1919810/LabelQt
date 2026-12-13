@@ -4749,7 +4749,34 @@ Missing images: %2</translation>
     </message>
 </context>
 <context>
+    <name>ReviewPageSidebar</name>
+    <message>
+        <source>All pages</source>
+        <translation>All pages</translation>
+    </message>
+</context>
+<context>
     <name>ImageReviewWindow</name>
+    <message>
+        <source>Pages</source>
+        <translation>Pages</translation>
+    </message>
+    <message>
+        <source>Side by side</source>
+        <translation>Side by side</translation>
+    </message>
+    <message>
+        <source>Zoom in</source>
+        <translation>Zoom in</translation>
+    </message>
+    <message>
+        <source>Zoom out</source>
+        <translation>Zoom out</translation>
+    </message>
+    <message>
+        <source>Image files...</source>
+        <translation>Image files...</translation>
+    </message>
     <message>
         <source>Archive...</source>
         <translation>Archive...</translation>

@@ -25,6 +25,7 @@ set(LABELQT_SERVICE_SOURCES
     services/imagereview/ReviewRecord.cpp
     services/imagereview/ImageReviewSession.cpp
     services/imagereview/ImageReviewSession.h
+    services/imagereview/ReviewPageList.cpp
     services/imagereview/ImageReviewPair.cpp
     services/imagereview/ImageReviewPair.h
     services/io/ImagePageCache.cpp
@@ -125,6 +126,19 @@ if(NOT ANDROID AND LibArchive_FOUND)
     labelqt_add_archive(LibArchive::LibArchive)
 endif()
 
+function(labelqt_add_icons target)
+    set(directory "${PROJECT_SOURCE_DIR}/resources/lucide")
+    file(GLOB icons CONFIGURE_DEPENDS "${directory}/*.svg")
+    qt_add_resources(${target} "labelqt_icons"
+        PREFIX "/icons" BASE "${directory}"
+        OUTPUT_TARGETS icon_targets
+        FILES ${icons} "${directory}/LICENSE"
+    )
+    foreach(icon_target IN LISTS icon_targets)
+        set_target_properties(${icon_target} PROPERTIES POSITION_INDEPENDENT_CODE ON)
+    endforeach()
+endfunction()
+
 if(LABELQT_BUILD_MOBILE)
     add_subdirectory(mobile)
 endif()
@@ -160,6 +174,9 @@ set(LABELQT_UI_SOURCES
     ui/canvas/ImageCanvas.cpp
     ui/canvas/ImagePageViewController.cpp
     ui/imagereview/ReviewCanvas.cpp
+    ui/imagereview/ReviewPageSidebar.cpp
+    ui/imagereview/ReviewPairingDialog.cpp
+    ui/imagereview/ReviewTools.cpp
     ui/imagereview/ReviewPreviewLoader.cpp
     ui/imagereview/ImageReviewWindow.cpp
     ui/labeltable/LabelEditDelegates.cpp
@@ -217,6 +234,7 @@ if(LABELQT_DESKTOP_ARCHIVES AND TARGET LabelQtArchive)
 endif()
 set_target_properties(LabelQtDesktop PROPERTIES POSITION_INDEPENDENT_CODE ON)
 labelqt_enable_warnings(LabelQtDesktop)
+labelqt_add_icons(LabelQtDesktop)
 
 qt_add_resources(LabelQtDesktop "automation_sdk"
     PREFIX "/automation"
@@ -364,6 +382,12 @@ install(FILES
     "${CMAKE_CURRENT_SOURCE_DIR}/../resources/themes/breeze/MaterialUi.LICENSE"
     DESTINATION "${LABELQT_INSTALL_LICENSEDIR}"
     RENAME MaterialUi-LICENSE.txt
+)
+
+install(FILES
+    "${PROJECT_SOURCE_DIR}/resources/lucide/LICENSE"
+    DESTINATION "${LABELQT_INSTALL_LICENSEDIR}"
+    RENAME Lucide-LICENSE.txt
 )
 
 install(FILES

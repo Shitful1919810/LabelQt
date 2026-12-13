@@ -71,6 +71,29 @@ class MobileShellTests : public QObject {
         QVERIFY(pair->linked());
         QVERIFY(!a->isVisible() && b->isVisible());
         const auto centre = [](QQuickItem* item) { return item->mapToScene(item->boundingRect().center()).toPoint(); };
+        auto* caption = popup->findChild<QQuickItem*>("reviewResultCaption");
+        auto* counter = popup->findChild<QQuickItem*>("reviewResultPage");
+        auto* pages = popup->findChild<QObject*>("reviewPages");
+        QVERIFY(caption && counter && pages);
+        QTRY_VERIFY(b->height() > 320);
+        if (!screenshots.isEmpty())
+            QVERIFY(window->grabWindow().save(QDir(screenshots).filePath("review-phone.png")));
+        QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier, centre(caption));
+        QTRY_VERIFY(a->isVisible() && !b->isVisible());
+        auto* pin = popup->findChild<QQuickItem*>("reviewSwitch");
+        QVERIFY(pin && pin->isVisible());
+        QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier, centre(pin));
+        QTRY_VERIFY(!a->isVisible() && b->isVisible());
+        pair->result()->moveTo({0.7, 0.4}, 2.0);
+        QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier, centre(counter));
+        QTRY_VERIFY(pages->property("opened").toBool());
+        auto* currentRow = findItem(window->contentItem(), "reviewRow0");
+        QVERIFY(currentRow && currentRow->isVisible());
+        if (!screenshots.isEmpty())
+            QVERIFY(window->grabWindow().save(QDir(screenshots).filePath("review-list.png")));
+        QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier, centre(currentRow));
+        QTRY_VERIFY(!pages->property("visible").toBool());
+        QCOMPARE(pair->result()->zoom(), 2.0);
         auto* sources = popup->findChild<QObject*>("reviewSources");
         auto* originalTitle = popup->findChild<QQuickItem*>("reviewOriginalTitle");
         QVERIFY(sources && originalTitle);
@@ -149,6 +172,15 @@ class MobileShellTests : public QObject {
             QTRY_VERIFY(a->isVisible() && b->isVisible() == (size.width() >= 840));
             QTRY_VERIFY(a->height() >= 160);
             QCOMPARE(pair->original()->center(), QPointF(0.3, 0.25));
+            if (size.width() >= 840) {
+                auto* split = popup->findChild<QQuickItem*>("reviewSplit");
+                QVERIFY(split && split->isVisible());
+                QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier, centre(split));
+                QTRY_VERIFY(a->isVisible() && !b->isVisible());
+                QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier, centre(split));
+                QTRY_VERIFY(a->isVisible() && b->isVisible());
+                QCOMPARE(pair->original()->zoom(), 2.0);
+            }
             if (!screenshots.isEmpty()) {
                 QTest::qWait(100);
                 QVERIFY(
@@ -169,7 +201,7 @@ class MobileShellTests : public QObject {
         QVERIFY(QMetaObject::invokeMethod(pairing, "submitRequested"));
         QTRY_VERIFY(!pairing->property("visible").toBool());
         QVERIFY(!imageReview.session()->hasResult());
-        QCOMPARE(imageReview.session()->rows().size(), 2);
+        QCOMPARE(imageReview.session()->pageCount(), 2);
         imageReview.session()->undo();
         QTRY_VERIFY(pair->ready());
         auto* selector = popup->findChild<QQuickItem*>("reviewLabelSource");
@@ -194,7 +226,29 @@ class MobileShellTests : public QObject {
         QCOMPARE(pair->labels().first().text(), "Revision");
         QCOMPARE(selector->property("currentText").toString(), "revision.txt");
         QVERIFY(a->isVisible() && !b->isVisible());
+        QTRY_VERIFY(next->mapToScene({next->width(), 0}).x() <= window->width());
+        if (!screenshots.isEmpty()) {
+            QTest::qWait(100);
+            QVERIFY(window->grabWindow().save(QDir(screenshots).filePath("review-layers.png")));
+        }
         QCOMPARE(document.controller().project().images().first().labels.first().text(), "Updated\ntext");
+        auto more = labelqt::services::ReviewSource::project(document.controller().project(), 0,
+                                                            std::make_shared<std::atomic_bool>(false));
+        QVERIFY(more);
+        auto extra = more->pages.first();
+        extra.name = "chapter-02.png";
+        more->pages.append(extra);
+        imageReview.session()->setSource(false, std::move(*more));
+        QTRY_VERIFY(pair->ready());
+        auto* advance = popup->findChild<QQuickItem*>("reviewNextPage");
+        QTRY_VERIFY(advance && advance->isVisible() && advance->isEnabled());
+        if (!screenshots.isEmpty()) {
+            QTest::qWait(100);
+            QVERIFY(window->grabWindow().save(QDir(screenshots).filePath("review-book.png")));
+        }
+        QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier, centre(advance));
+        QTRY_COMPARE(imageReview.session()->index(), 1);
+        QVERIFY(!imageReview.session()->hasOriginal());
         imageReview.chooseWorkspace(key);
         QVERIFY(QMetaObject::invokeMethod(popup, "close"));
         QTRY_VERIFY(!popup->property("visible").toBool());

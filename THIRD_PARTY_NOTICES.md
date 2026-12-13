@@ -104,17 +104,18 @@ Release packages should include third-party license texts under a `licenses/` di
 
 - `licenses/BreezeStyleSheets-LICENSE.md`
 - `licenses/MaterialUi-LICENSE.txt`
+- `licenses/Lucide-LICENSE.txt`
 - `licenses/diff-match-patch-LICENSE.txt`
 
 Windows shared and static packages additionally collect the exact vcpkg triplet's native dependency notices under
 `licenses/native/` and include `QT_SOURCE_OFFER.txt` pointing to the corresponding Qt source archive controlled by the
 LabelQt project for that release. Static packages additionally include `STATIC_LINKING_NOTICE.txt` and `RELINKING.md`.
 
-## Mobile Icons
+## Interface Icons
 
-The mobile frontend bundles selected unmodified SVG icons from [Lucide 0.468.0](https://github.com/lucide-icons/lucide/tree/0.468.0/icons).
+Both frontends bundle selected SVG icons from [Lucide 0.468.0](https://github.com/lucide-icons/lucide/tree/0.468.0/icons).
 They use the ISC license with upstream attribution to Feather (MIT) portions and Lucide contributors.
-The original license is retained in `src/mobile/qml/icons/LICENSE` and embedded alongside the APK resources.
+The original license is retained in `resources/lucide/LICENSE` and embedded alongside the icons.
 These assets replace font-dependent Unicode symbols; no icon font or remote asset loading is required.
 
 ## Official Automation Scripts

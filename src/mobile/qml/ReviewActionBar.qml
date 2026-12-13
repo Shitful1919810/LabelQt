@@ -1,0 +1,166 @@
+pragma ComponentBehavior: Bound
+import QtQuick
+import QtQuick.Layouts
+import QtQuick.Controls
+
+RowLayout {
+    id: bar
+    required property var session
+    required property var pair
+    required property bool wide
+    required property bool pinned
+    required property bool originalReady
+    signal pin(bool original)
+    signal hold(bool pressed)
+    signal filterRequested()
+    signal sourcesRequested()
+    readonly property bool canSwitch: !wide && session.hasOriginal && session.hasResult
+    readonly property bool hasLabels: session.hasOriginal && pair.groups.length > 0
+    readonly property bool choosing: session.hasOriginal && session.labelSources.length > 1
+    readonly property bool reading: hasLabels && pair.showLabels && (wide || pinned || !canSwitch)
+    readonly property bool compact: (reading && width < 540) || (choosing && !hasLabels && width < 350)
+    spacing: 0
+
+    component Command: ToolButton {
+        id: command
+        required property string iconName
+        property bool accent: false
+        Layout.fillWidth: true
+        Layout.preferredWidth: 96
+        Layout.minimumWidth: 48
+        Layout.minimumHeight: 48
+        Layout.fillHeight: true
+        display: bar.compact ? AbstractButton.IconOnly : AbstractButton.TextUnderIcon
+        icon.source: "qrc:/icons/" + iconName + ".svg"
+        icon.width: 21
+        icon.height: 21
+        icon.color: (checked || accent) && enabled ? palette.highlight : palette.buttonText
+        Accessible.name: text
+        ToolTip.text: text
+        ToolTip.visible: hovered && display === AbstractButton.IconOnly
+        font.pixelSize: 13
+        padding: 4
+        spacing: 3
+        background: Rectangle {
+            radius: 5
+            anchors.fill: parent
+            anchors.margins: command.height > 54 ? 4 : 0
+            color: command.down || command.checked ? command.palette.highlight : "transparent"
+            opacity: command.down ? 0.22 : command.checked ? 0.13 : command.enabled ? 1 : 0.4
+            border.width: command.accent ? 1 : 0
+            border.color: command.palette.highlight
+        }
+    }
+
+    Command {
+        objectName: "reviewHold"
+        visible: bar.canSwitch && !bar.pinned
+        Layout.preferredWidth: 122
+        iconName: "eye"
+        text: qsTranslate("ImageReviewPage", "Hold for original")
+        onPressedChanged: bar.hold(pressed)
+        onCanceled: bar.hold(false)
+    }
+    Command {
+        objectName: "reviewSwitch"
+        visible: bar.canSwitch && bar.pinned
+        iconName: "images"
+        text: qsTranslate("ImageReviewPage", "Show result")
+        onClicked: bar.pin(false)
+    }
+    Command {
+        visible: !bar.canSwitch && !bar.hasLabels && !bar.choosing && !bar.session.hasBoth
+        iconName: "folder-open"
+        text: qsTranslate("ReviewSources", "Image sources")
+        onClicked: bar.sourcesRequested()
+    }
+    Command {
+        objectName: "reviewShowLabels"
+        visible: bar.hasLabels
+        iconName: "tags"
+        text: qsTranslate("ImageReviewWindow", "Show labels")
+        enabled: bar.originalReady
+        checked: bar.pair.showLabels
+        onClicked: {
+            bar.pair.showLabels = !bar.pair.showLabels;
+            if (bar.pair.showLabels && !bar.wide)
+                bar.pin(true);
+        }
+    }
+    ComboBox {
+        id: selector
+        objectName: "reviewLabelSource"
+        Layout.fillWidth: true
+        Layout.minimumWidth: 48
+        Layout.preferredWidth: bar.hasLabels ? 48 : 128
+        Layout.maximumWidth: bar.hasLabels ? (bar.compact ? 54 : 124) : 200
+        Layout.maximumHeight: 48
+        leftPadding: 2
+        rightPadding: 2
+        indicator: Item {}
+        background: Rectangle {
+            radius: 5
+            color: bar.palette.alternateBase
+            border.color: bar.palette.mid
+        }
+        model: bar.session.labelSources
+        visible: bar.choosing && (!bar.hasLabels || bar.wide || bar.pinned || !bar.canSwitch)
+        currentIndex: bar.session.labelSource
+        flat: true
+        Accessible.name: qsTranslate("ImageReviewWindow", "Choose label TXT")
+        displayText: currentIndex < 0 ? Accessible.name : currentText
+        popup.width: Math.min(400, bar.width)
+        popup.x: -selector.mapToItem(bar, 0, 0).x + (bar.width - popup.width) / 2
+        contentItem: Label {
+            textFormat: Text.PlainText
+            text: selector.width > 115 ? selector.displayText : "TXT"
+            font.bold: true
+            font.pixelSize: 13
+            elide: Text.ElideRight
+            verticalAlignment: Text.AlignVCenter
+            horizontalAlignment: Text.AlignHCenter
+        }
+        onActivated: index => {
+            bar.session.selectLabelSource(index);
+            bar.pin(!bar.wide);
+        }
+    }
+    IconButton {
+        objectName: "reviewGroups"
+        visible: bar.reading
+        iconName: "filter"
+        text: qsTranslate("Main","Groups")
+        onClicked: bar.filterRequested()
+    }
+    IconButton {
+        visible: bar.reading
+        iconName: "chevron-left"
+        text: qsTranslate("ImageReviewWindow", "Previous label")
+        enabled: bar.pair.row > 0
+        onClicked: bar.pair.locate(bar.pair.row - 1)
+    }
+    Label {
+        visible: bar.reading && bar.width >= 48 * (Number(bar.choosing) + Number(bar.canSwitch) + 4) + implicitWidth
+        Layout.minimumWidth: 0
+        horizontalAlignment: Text.AlignHCenter
+        text: (bar.pair.row + 1) + "/" + bar.pair.count
+        elide: Text.ElideRight
+    }
+    IconButton {
+        objectName: "reviewNextLabel"
+        visible: bar.reading
+        iconName: "chevron-right"
+        text: qsTranslate("ImageReviewWindow", "Next label")
+        enabled: bar.pair.row + 1 < bar.pair.count
+        onClicked: bar.pair.locate(bar.pair.row + 1)
+    }
+    Command {
+        objectName: "reviewNextPage"
+        visible: !bar.reading && bar.session.pageCount > 1
+        iconName: "arrow-right"
+        text: qsTranslate("ImageReviewPage","Next pair")
+        accent: true
+        enabled: bar.session.index + 1 < bar.session.pageCount
+        onClicked: bar.session.navigate(bar.session.index + 1)
+    }
+}

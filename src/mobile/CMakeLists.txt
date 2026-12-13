@@ -81,6 +81,8 @@ set_source_files_properties(qml/ProjectCanvas.qml PROPERTIES QT_RESOURCE_ALIAS P
 set_source_files_properties(qml/IncomingFileDialog.qml PROPERTIES QT_RESOURCE_ALIAS IncomingFileDialog.qml)
 set_source_files_properties(qml/ReviewSources.qml PROPERTIES QT_RESOURCE_ALIAS ReviewSources.qml)
 set_source_files_properties(qml/ReviewPairing.qml PROPERTIES QT_RESOURCE_ALIAS ReviewPairing.qml)
+set_source_files_properties(qml/ReviewPageList.qml PROPERTIES QT_RESOURCE_ALIAS ReviewPageList.qml)
+set_source_files_properties(qml/ReviewActionBar.qml PROPERTIES QT_RESOURCE_ALIAS ReviewActionBar.qml)
 set_source_files_properties(qml/ImageReviewPage.qml PROPERTIES QT_RESOURCE_ALIAS ImageReviewPage.qml)
 set_source_files_properties(qml/IconButton.qml PROPERTIES QT_RESOURCE_ALIAS IconButton.qml)
 set_source_files_properties(qml/SubmitDialog.qml PROPERTIES QT_RESOURCE_ALIAS SubmitDialog.qml)
@@ -90,23 +92,15 @@ set_source_files_properties(qml/InspectionPanel.qml PROPERTIES QT_RESOURCE_ALIAS
 set_source_files_properties(qml/ReviewNotesPanel.qml PROPERTIES QT_RESOURCE_ALIAS ReviewNotesPanel.qml)
 set_source_files_properties(qml/ReviewNoteDialog.qml PROPERTIES QT_RESOURCE_ALIAS ReviewNoteDialog.qml)
 set_source_files_properties(qml/WorkspaceBrowser.qml PROPERTIES QT_RESOURCE_ALIAS WorkspaceBrowser.qml)
-set(LABELQT_MOBILE_ICONS menu undo-2 redo-2 ellipsis chevron-left chevron-right maximize x keyboard trash-2 locate-fixed)
-set(LABELQT_MOBILE_ICON_FILES)
-foreach(icon IN LISTS LABELQT_MOBILE_ICONS)
-    set(path "qml/icons/${icon}.svg")
-    set_source_files_properties(${path} PROPERTIES QT_RESOURCE_ALIAS "icons/${icon}.svg")
-    list(APPEND LABELQT_MOBILE_ICON_FILES "${path}")
-endforeach()
-set_source_files_properties(qml/icons/LICENSE PROPERTIES QT_RESOURCE_ALIAS "icons/LICENSE")
+labelqt_add_icons(LabelQtMobilePresentation)
 qt_add_qml_module(LabelQtMobile
     URI LabelQt.Mobile VERSION 1.0
     QML_FILES qml/Main.qml qml/ProjectCanvas.qml qml/IconButton.qml qml/SubmitDialog.qml qml/WorkspaceBrowser.qml
-        qml/ImageReviewPage.qml
+        qml/ImageReviewPage.qml qml/ReviewPageList.qml qml/ReviewActionBar.qml
         qml/IncomingFileDialog.qml
         qml/ReviewSources.qml
         qml/ReviewPairing.qml
         qml/ScrollDialog.qml qml/AboutDialog.qml qml/InspectionPanel.qml qml/ReviewNotesPanel.qml qml/ReviewNoteDialog.qml
-    RESOURCES ${LABELQT_MOBILE_ICON_FILES} qml/icons/LICENSE
 )
 if(Qt6LinguistTools_FOUND)
     qt_add_translations(LabelQtMobile SOURCES ${LABELQT_TRANSLATION_SOURCES}

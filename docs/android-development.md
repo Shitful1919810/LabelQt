@@ -40,7 +40,10 @@
 构建保持 `LabelQtShared`、`LabelQtDesktop` 与移动目标的边界。
 图校用 `ImageReviewPair` 协调视口与可见标签，复用 `ProjectCanvas.qml` 手势与独立的 `MobileLabelModel`。
 同步的是归一化中心与相对栏宽倍率，不做像素配准。单图模式以当前可见视口重新开启同步，取消同步后适宽仅重置当前侧；
-双栏与桌面保持一致，以 A 为同步基准。全屏图校层在 `Overlay.overlay` 上，四边显式读取父项的 `SafeArea.margins`，
+双栏与桌面保持一致，以 A 为同步基准。手机单图，平板宽屏可切换单双栏。`ReviewActionBar.qml` 只发出固定、按住、筛选等操作，
+由 `ImageReviewPage.qml` 管理临时对照与布局。底栏不得纵向扩展挤掉画布。`ReviewPageList.qml` 使用共享 `ReviewPageList` 模型，
+只在选择不同页时导航；配对与审阅通过是不同状态。两端图标和授权文件统一位于 `resources/lucide/`，由 CMake 嵌入 `:/icons/`。
+全屏图校层在 `Overlay.overlay` 上，四边显式读取父项的 `SafeArea.margins`，
 断点与画布布局使用扣除系统栏、挖孔后的空间。居中滚动弹窗同样须避让安全区，不能写死状态栏高度。
 原图与成图只切显隐，临时对照失焦或取消即结束。模态层不能单靠遮挡隔离被动手势：
 图校显示时停用后台编辑器和侧滑抽屉，隐藏或禁用的画布不接收点击、拖动、捏合或滚轮。

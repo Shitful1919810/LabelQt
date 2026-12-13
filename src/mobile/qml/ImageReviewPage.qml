@@ -11,8 +11,10 @@ Popup {
     signal importRequested()
     readonly property var session: review.session
     readonly property var pair: review.pair
-    readonly property bool wide: availableWidth >= 840 && availableHeight >= 480
+    readonly property bool tablet: availableWidth >= 840 && availableHeight >= 480
+    readonly property bool wide: tablet && !singlePane
     readonly property bool landscape: availableWidth >= 640 && availableHeight < 480
+    property bool singlePane: false
     readonly property bool hasResult: session.hasResult
     property bool pinned: false
     property bool peek: false
@@ -32,13 +34,15 @@ Popup {
     closePolicy: Popup.CloseOnEscape
     onOpened: {
         contentItem.forceActiveFocus();
-        if (!session.loading && session.rows.length === 0) sources.open();
+        if (!session.loading && session.pageCount === 0) sources.open();
         updateSizes();
     }
     onClosed: {
         sources.close();
         pairing.close();
+        pages.close();
         filter.close();
+        singlePane = false;
         pinned = peek = false;
         review.clear();
     }
@@ -81,6 +85,11 @@ Popup {
         objectName: "reviewPairing"
         session: root.session
     }
+    ReviewPageList {
+        id: pages
+        objectName: "reviewPages"
+        session: root.session
+    }
     contentItem: ColumnLayout {
         spacing: 0
         Keys.onBackPressed: event => {
@@ -88,41 +97,50 @@ Popup {
             event.accepted = true;
         }
         GridLayout {
-            columns: root.landscape ? 2 : 1
+            columns: root.landscape || root.tablet ? 2 : 1
             rowSpacing: 0
+            columnSpacing: 0
             Layout.fillWidth: true
             RowLayout {
-                id: tools
-                spacing: 0
                 Layout.fillWidth: true
+                Layout.preferredWidth: 300
+                spacing: 0
                 IconButton {
-                    id: back
                     objectName: "reviewBack"
                     iconName: "chevron-left"
                     text: qsTr("Back")
                     onClicked: root.close()
                 }
                 Label {
-                    id: heading
                     text: qsTranslate("ImageReviewWindow", "Image review")
-                    visible: !root.landscape && tools.width >= back.implicitWidth + implicitWidth + sync.implicitWidth + fit.implicitWidth
                     font.bold: true
+                    font.pixelSize: 18
+                    elide: Text.ElideRight
                     Layout.fillWidth: true
-                }
-                CheckBox {
-                    id: sync
-                    objectName: "reviewSync"
-                    Layout.fillWidth: !heading.visible
                     Layout.minimumWidth: 0
+                }
+                IconButton {
+                    objectName: "reviewSplit"
+                    visible: root.tablet
+                    iconName: "columns-2"
+                    text: qsTranslate("ImageReviewWindow", "Side by side")
+                    checked: root.wide
+                    icon.color: checked ? palette.highlight : palette.buttonText
+                    onClicked: root.singlePane = !root.singlePane
+                }
+                IconButton {
+                    objectName: "reviewSync"
+                    iconName: checked ? "link-2" : "unlink-2"
                     text: qsTr("Sync pan and zoom")
                     checked: root.pair.linked
                     enabled: root.pair.ready
-                    onClicked: root.pair.setLinkedFrom(checked, root.activeView)
+                    icon.color: checked ? palette.highlight : palette.buttonText
+                    ToolTip.visible: hovered || pressed
+                    onClicked: root.pair.setLinkedFrom(!checked, root.activeView)
                 }
                 IconButton {
-                    id: fit
                     objectName: "reviewFit"
-                    iconName: "maximize"
+                    iconName: "chevrons-left-right"
                     text: qsTranslate("ImageReviewWindow", "Fit width")
                     onClicked: {
                         const size = Qt.size(original.width, original.height);
@@ -135,48 +153,58 @@ Popup {
             }
             RowLayout {
                 Layout.fillWidth: true
-                Layout.preferredWidth: root.landscape ? root.availableWidth * 0.6 : -1
-                Layout.leftMargin: 8
-                Layout.rightMargin: 8
+                Layout.preferredWidth: 320
                 spacing: 0
                 IconButton {
                     objectName: "reviewSourcesButton"
                     text: qsTranslate("ReviewSources", "Image sources")
-                    iconName: "menu"
+                    iconName: "folder-open"
                     onClicked: sources.open()
                 }
+                Item { Layout.fillWidth: true }
                 IconButton {
                     iconName: "chevron-left"
                     text: qsTr("Previous pair")
                     enabled: root.session.index > 0
                     onClicked: root.session.navigate(root.session.index - 1)
                 }
-                ComboBox {
-                    id: page
+                ToolButton {
                     objectName: "reviewResultPage"
                     Layout.fillWidth: true
-                    Layout.preferredWidth: 1
+                    Layout.maximumWidth: 156
                     Layout.minimumWidth: 0
-                    model: root.session.rows
-                    currentIndex: root.session.index
-                    displayText: count ? (currentIndex + 1) + "/" + count : "-"
-                    popup.width: root.availableWidth - 16
-                    popup.x: -page.mapToItem(root.contentItem,0,0).x + 8
-                    onActivated: root.session.navigate(currentIndex)
+                    Layout.preferredWidth: 110
+                    Layout.minimumHeight: 48
+                    text: (root.session.index + 1) + " / " + root.session.pageCount
+                    font.bold: true
+                    icon.source: "qrc:/icons/list.svg"
+                    display: root.availableWidth < 308 || root.session.pageCount >= 1000 ? AbstractButton.TextOnly : AbstractButton.TextBesideIcon
+                    icon.width: 17
+                    icon.height: 17
+                    enabled: root.session.pageCount > 0
+                    onClicked: pages.open()
                 }
                 IconButton {
                     iconName: "chevron-right"
                     text: qsTr("Next pair")
-                    enabled: root.session.index + 1 < page.count
+                    enabled: root.session.index + 1 < root.session.pageCount
                     onClicked: root.session.navigate(root.session.index + 1)
                 }
+                Item { Layout.fillWidth: true }
                 IconButton {
+                    objectName: "reviewPairButton"
                     iconName: root.session.loading ? "x" : "ellipsis"
                     text: root.session.loading ? qsTranslate("ImageReviewWindow","Cancel scan") : qsTranslate("ImageReviewWindow","Pairing")
                     enabled: root.session.loading || root.session.hasBoth
                     onClicked: root.session.loading ? root.session.cancel() : pairing.open()
                 }
             }
+        }
+        Rectangle {
+            Layout.fillWidth: true
+            color: root.palette.mid
+            opacity: 0.55
+            implicitHeight: 1
         }
         ProgressBar {
             Layout.fillWidth: true
@@ -195,34 +223,63 @@ Popup {
         }
         Item {
             id: panes
-            enabled: !filter.visible && !sources.visible && !pairing.visible && !page.popup.visible
+            enabled: !filter.visible && !sources.visible && !pairing.visible && !pages.visible
             Layout.fillWidth: true
             Layout.fillHeight: true
+            Layout.preferredHeight: 1
             Layout.minimumHeight: 0
             readonly property real paneWidth: root.wide ? (width - 1) / 2 : width
-            component Caption: RowLayout {
+            component Caption: ToolButton {
                 id: caption
                 required property bool original
                 readonly property string fileName: original ? root.session.originalName : root.session.resultName
+                readonly property bool canSwitch: !root.wide && root.session.hasOriginal && root.hasResult
                 width: parent.width
-                spacing: 8
-                Label {
-                    Layout.leftMargin: 12
-                    text: caption.original ? qsTranslate("ReviewSources", "A  Original") : qsTranslate("ReviewSources", "B  Result")
-                    font.bold: true
+                height: canSwitch ? 48 : 36
+                objectName: original ? "reviewOriginalCaption" : "reviewResultCaption"
+                enabled: canSwitch
+                opacity: 1
+                leftPadding: 10
+                rightPadding: 12
+                text: original ? qsTr("Show result") : qsTr("Show original")
+                onClicked: root.pinned = !root.pinned
+                background: Rectangle {
+                    color: caption.down ? root.palette.mid : root.palette.alternateBase
                 }
-                Label {
-                    Layout.fillWidth: true
-                    Layout.minimumWidth: 0
-                    text: caption.fileName || "-"
-                    textFormat: Text.PlainText
-                    elide: Text.ElideMiddle
-                    horizontalAlignment: Text.AlignHCenter
-                }
-                Label {
-                    Layout.rightMargin: 12
-                    visible: caption.fileName.length > 0
-                    text: Math.round(100 * (caption.original ? root.pair.original.zoom : root.pair.result.zoom)) + "%"
+                contentItem: RowLayout {
+                    spacing: 9
+                    Label {
+                        text: caption.original ? qsTranslate("ReviewSources", "A  Original") : qsTranslate("ReviewSources", "B  Result")
+                        font.bold: true
+                        color: root.palette.windowText
+                    }
+                    Label {
+                        Layout.fillWidth: true
+                        Layout.minimumWidth: 0
+                        text: caption.fileName || "-"
+                        textFormat: Text.PlainText
+                        color: root.palette.windowText
+                        elide: Text.ElideMiddle
+                    }
+                    Label {
+                        visible: caption.fileName.length > 0
+                        color: root.palette.windowText
+                        opacity: 0.75
+                        text: Math.round(100 * (caption.original ? root.pair.original.zoom : root.pair.result.zoom)) + "%"
+                    }
+                    ToolButton {
+                        visible: caption.canSwitch
+                        Accessible.name: caption.text
+                        Layout.maximumHeight: caption.height
+                        padding: 0
+                        text: caption.original ? "B" : "A"
+                        icon.source: "qrc:/icons/arrow-left-right.svg"
+                        icon.width: 16
+                        icon.height: 16
+                        icon.color: root.palette.highlight
+                        font.bold: true
+                        onClicked: caption.click()
+                    }
                 }
             }
             Item {
@@ -294,90 +351,33 @@ Popup {
                 }
             }
         }
-        ComboBox {
-            objectName: "reviewLabelSource"
+        Rectangle {
             Layout.fillWidth: true
-            Layout.preferredWidth: 1
-            Layout.leftMargin: 8
-            Layout.rightMargin: 8
-            model: root.session.labelSources
-            visible: count > 1
-            currentIndex: root.session.labelSource
-            displayText: currentIndex < 0 ? qsTranslate("ImageReviewWindow", "Choose label TXT") : currentText
-            onActivated: index => {
-                root.session.selectLabelSource(index);
-                root.pinned = !root.wide && root.session.hasOriginal;
-            }
+            visible: actions.visible
+            color: root.palette.mid
+            opacity: 0.55
+            implicitHeight: 1
         }
-        GridLayout {
+        ReviewActionBar {
+            id: actions
+            objectName: "reviewActionBar"
+            session: root.session
+            pair: root.pair
+            wide: root.wide
+            pinned: root.pinned
+            visible: canSwitch || hasLabels || choosing || root.session.pageCount > 1 || !root.session.hasBoth
+            originalReady: original.decodedSize.width > 0
             Layout.fillWidth: true
-            columns: root.landscape ? 2 : 1
-            rowSpacing: 0
-            RowLayout {
-                visible: !root.wide && root.hasResult && root.session.hasOriginal
-                Layout.fillWidth: true
-                Button {
-                    objectName: "reviewSwitch"
-                    text: root.pinned ? qsTr("Show result") : qsTr("Show original")
-                    Layout.fillWidth: true
-                    onClicked: root.pinned = !root.pinned
-                }
-                Button {
-                    objectName: "reviewHold"
-                    text: qsTr("Hold for original")
-                    enabled: !root.pinned
-                    Layout.fillWidth: true
-                    onPressedChanged: root.peek = pressed
-                }
-            }
-            RowLayout {
-                spacing: 0
-                Layout.fillWidth: true
-                visible: root.session.hasOriginal && root.pair.groups.length > 0
-                CheckBox {
-                    objectName: "reviewShowLabels"
-                    text: qsTranslate("ImageReviewWindow", "Show labels")
-                    checked: root.pair.showLabels
-                    enabled: root.pair.groups.length > 0 && original.decodedSize.width > 0
-                    onClicked: {
-                        root.pair.showLabels = checked;
-                        if (checked && !root.wide)
-                            root.pinned = true;
-                    }
-                }
-                Button {
-                    objectName: "reviewGroups"
-                    visible: root.pair.showLabels
-                    text: qsTranslate("Main", "Groups")
-                    flat: true
-                    onClicked: filter.open()
-                }
-                Item {
-                    Layout.fillWidth: true
-                }
-                IconButton {
-                    visible: root.pair.showLabels
-                    iconName: "chevron-left"
-                    text: qsTranslate("ImageReviewWindow", "Previous label")
-                    enabled: root.pair.row > 0
-                    onClicked: root.pair.locate(root.pair.row - 1)
-                }
-                Label {
-                    visible: root.pair.showLabels
-                    text: (root.pair.row + 1) + "/" + root.pair.count
-                }
-                IconButton {
-                    objectName: "reviewNextLabel"
-                    visible: root.pair.showLabels
-                    iconName: "chevron-right"
-                    text: qsTranslate("ImageReviewWindow", "Next label")
-                    enabled: root.pair.row + 1 < root.pair.count
-                    onClicked: {
-                        root.pinned = !root.wide;
-                        root.pair.locate(root.pair.row + 1);
-                    }
-                }
-            }
+            Layout.maximumWidth: 660
+            Layout.alignment: Qt.AlignHCenter
+            Layout.leftMargin: 6
+            Layout.rightMargin: 6
+            Layout.fillHeight: false
+            Layout.preferredHeight: root.landscape ? 48 : 64
+            onPin: original => root.pinned = original
+            onHold: pressed => root.peek = pressed
+            onSourcesRequested: sources.open()
+            onFilterRequested: filter.open()
         }
     }
     ScrollDialog {

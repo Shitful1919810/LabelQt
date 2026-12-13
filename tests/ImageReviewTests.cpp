@@ -1,6 +1,7 @@
 #include "ui/imagereview/ImageReviewWindow.h"
 #include "ui/imagereview/ReviewCanvas.h"
 #include "ui/widgets/GroupFilterComboBox.h"
+#include "ui/widgets/ThemeManager.h"
 #ifdef LABELQT_DESKTOP_ARCHIVES
 #include "services/transfer/ReviewArchive.h"
 #include "services/transfer/TransferSupport.h"
@@ -9,12 +10,17 @@
 #include <QCheckBox>
 #include <QComboBox>
 #include <QGraphicsPixmapItem>
+#include <QImageReader>
+#include <QListView>
+#include <QMenu>
 #include <QPainter>
 #include <QPushButton>
+#include <QScopeGuard>
 #include <QSignalSpy>
 #include <QTemporaryDir>
 #include <QTest>
 #include <QTimer>
+#include <QToolButton>
 #include <QWheelEvent>
 
 using labelqt::core::Label;
@@ -23,6 +29,45 @@ using labelqt::services::ImageReviewPair;
 class ImageReviewTests final : public QObject {
     Q_OBJECT
 private slots:
+    void sidebarAndTheme()
+    {
+        QTemporaryDir directory;
+        const auto oldStyle = qApp->styleSheet();
+        const auto restore = qScopeGuard([&] { qApp->setStyleSheet(oldStyle); });
+        QVERIFY(labelqt::ui::applyApplicationTheme("breezeDark"));
+        ImageReviewWindow window({});
+        window.resize(980, 660);
+        window.show();
+        QStringList names;
+        QImage page(400, 600, QImage::Format_RGB32);
+        page.fill(Qt::white);
+        for (int i = 0; i < 10; ++i) {
+            names.append(directory.filePath(QStringLiteral("%1.png").arg(i + 1, 3, 10, QLatin1Char('0'))));
+            QVERIFY(page.save(names.last()));
+        }
+        window.openImages(true, names);
+        names.removeAt(3);
+        window.openImages(false, names);
+        auto* list = window.findChild<QListView*>("reviewPages");
+        auto* next = window.findChild<QToolButton*>("reviewNextPage");
+        auto* correct = window.findChild<QPushButton*>("reviewCorrect");
+        QVERIFY(list && next && correct);
+        QTRY_VERIFY(correct->isEnabled());
+        QCOMPARE(list->model()->rowCount(), 10);
+        list->setCurrentIndex(list->model()->index(2, 0));
+        next->click();
+        QCOMPARE(list->currentIndex().row(), 3);
+        QVERIFY(!list->currentIndex().data(labelqt::services::ReviewPageList::Paired).toBool());
+        next->click();
+        QCOMPARE(list->currentIndex().row(), 4);
+        const auto dir = qEnvironmentVariable("LABELQT_SCREENSHOT_DIR");
+        if (!dir.isEmpty()) {
+            QVERIFY(QDir().mkpath(dir));
+            QTest::qWait(150);
+            QVERIFY(window.grab().save(QDir(dir).filePath("review-dark.png")));
+        }
+    }
+
 #ifdef LABELQT_DESKTOP_ARCHIVES
     void archiveSourcesAndLabelSelection()
     {
@@ -63,8 +108,8 @@ private slots:
         window.openArchive(false, archive);
         auto* selector = window.findChild<QComboBox*>("reviewLabelSource");
         auto* labels = window.findChild<QCheckBox*>("reviewShowLabels");
-        auto* next = window.findChild<QPushButton*>("reviewNextLabel");
-        auto* pages = window.findChild<QComboBox*>("reviewPages");
+        auto* next = window.findChild<QToolButton*>("reviewNextLabel");
+        auto* pages = window.findChild<QListView*>("reviewPages");
         QVERIFY(selector && labels && next && pages);
         QTRY_VERIFY(selector->isVisible());
         QCOMPARE(selector->count(), 2);
@@ -73,7 +118,7 @@ private slots:
         selector->activated(1);
         QTRY_VERIFY(labels->isChecked() && next->isEnabled());
         QCOMPARE(selector->currentText(), "revision.txt");
-        QTRY_COMPARE(pages->count(), 1);
+        QTRY_COMPARE(pages->model()->rowCount(), 1);
         auto* correct = window.findChild<QPushButton*>("reviewCorrect");
         QVERIFY(correct);
         window.openArchive(true, directory.filePath("original.txt"));
@@ -171,7 +216,7 @@ private slots:
         auto* a = window.findChild<ImageCanvas*>("reviewOriginal");
         auto* b = window.findChild<ImageCanvas*>("reviewResult");
         auto* toggle = window.findChild<QCheckBox*>("reviewShowLabels");
-        auto* next = window.findChild<QPushButton*>("reviewNextLabel");
+        auto* next = window.findChild<QToolButton*>("reviewNextLabel");
         auto* filter = window.findChild<GroupFilterComboBox*>();
         QVERIFY(a && b && toggle && next && filter);
         QVERIFY(a->isReadOnly() && b->isReadOnly());
@@ -199,7 +244,30 @@ private slots:
         });
         correct->click();
         QVERIFY(opened);
+        auto* list = window.findChild<QListView*>("reviewPages");
+        auto* collapse = window.findChild<QToolButton*>("reviewTogglePages");
+        auto* split = window.findChild<QToolButton*>("reviewSplit");
+        auto* hold = window.findChild<QToolButton*>("reviewHold");
+        auto* open = window.findChild<QToolButton*>("reviewChooseOriginal");
+        QVERIFY(list && collapse && split && hold && open && open->menu());
+        if (QImageReader::supportedImageFormats().contains("svg"))
+            QVERIFY(!split->icon().isNull());
+        QCOMPARE(list->currentIndex().row(), 0);
         const auto key = pixmap(a).cacheKey();
+        const int half = b->width();
+        collapse->click();
+        QTRY_VERIFY(!list->isVisible() && b->width() > half);
+        split->click();
+        QTRY_VERIFY(!a->isVisible() && b->isVisible() && hold->isVisible());
+        QTest::mousePress(hold, Qt::LeftButton);
+        QTRY_VERIFY(a->isVisible() && !b->isVisible());
+        QTest::mouseRelease(hold, Qt::LeftButton);
+        QTRY_VERIFY(!a->isVisible() && b->isVisible());
+        split->click();
+        collapse->click();
+        QTRY_VERIFY(list->isVisible() && a->isVisible() && b->isVisible() && !hold->isVisible());
+        QTRY_COMPARE(b->width(), half);
+        QCOMPARE(pixmap(a).cacheKey(), key);
         const auto size = a->scene()->items().size();
         const auto center = a->normalizedViewCenter();
         toggle->click();

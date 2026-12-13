@@ -346,7 +346,7 @@ LabelQt 会把自身需要随工程流转的内部元数据写入 LabelPlus comm
 
 ## 图校
 
-[图校](image-proofreading-plan.md)的 G1 工作区只读对照两套图源，与文本校对轮次和工程比较独立。
+[图校](image-proofreading-plan.md)的 G1.5 工作区只读对照两套图源，与文本校对轮次和工程比较独立。
 共享 `ImageReviewPair` 持有两侧 `ReviewViewport`、A 页标签值快照和独立筛选。中心为转正后图像的归一化坐标，
 缩放为相对适宽的倍率。联动传连续坐标，不读回另一栏的整数滚动条；不同宽高比不应默认视为已对齐。
 编号和筛选使用 `LabelVisibility`，不将可见行号当作标签身份。图校不持有活动页面、编辑器选择或工程撤销栈。
@@ -355,6 +355,7 @@ LabelQt 会把自身需要随工程流转的内部元数据写入 LabelPlus comm
 - `ReviewInventory` 按实际图片自然排序，跳过 `_history` 和 Finder 资源；通过 `LabelPlusDocument::readFromBytes` 解析候选 TXT。只按 TXT 相对路径在已扫描清单中唯一查找，不按文件主名猜、不打开 TXT 提供的图片路径。每个有效译稿是独立标签层，切换时不换图、不改变配页记录。只有 A 持有标签。
 - `ReviewArchive` 复用 `TransferArchive` 路径和展开预算。桌面仅保留临时图片，`ReviewPage` 与异步预览共持临时目录；Android 额外保存提供标签的 TXT。图校不把归档导入主工程，也不会写回归档。
 - `ImageReviewSession` 管理取消标记、页序、当前行与独立 `UndoStack`；配页持久化失败不前进。`ReviewRecord` 只在本机已绑定清单中解析 ID，校验完整覆盖、重复项和版本。保存使用记录锁、原始字节摘要与原子写入，另存不覆盖。
+- 会话的 `ReviewPageList` 为两端提供同一份只读页名、配页说明、配对和可读状态。只在配页清单变化时重建，翻页只改选中行。桌面 `ReviewPageSidebar` 和移动 `ReviewPageList.qml` 不从翻译文本推断状态，配页不产生审阅结论。
 - 桌面 `MainWindow` 只负责单实例入口和显式取工程快照。`ImageReviewWindow` 每侧至多一个后台解码和一个待替换路径，
   使用 `ImagePageCache::previewLoader` 在后台校验与解码。`ReviewCanvas` 复用只读 `ImageCanvas` 的手势和标记，
   用共享视口投影替代编辑器的延迟视口恢复。打开新图先清旧图和命中区，后到的旧请求不能覆盖新选择。

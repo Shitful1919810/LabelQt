@@ -139,19 +139,21 @@ QString ImageReviewSession::describe(const core::ReviewRow& row) const
 void ImageReviewSession::apply(ReviewMapping next, int index)
 {
     m_rows = std::move(next);
-    m_names.clear();
+    QList<ReviewPageList::Entry> entries;
+    entries.reserve(m_rows.size());
     int matched = 0, bad = 0;
     for (const auto& row : std::as_const(m_rows)) {
-        m_names.append(describe(row));
-        if (row.a >= 0 && row.b >= 0)
-            ++matched;
-        if (row.a >= 0 && m_a.pages.at(row.a).size.isEmpty())
-            ++bad;
-        if (row.b >= 0 && m_b.pages.at(row.b).size.isEmpty())
-            ++bad;
+        const auto* a = row.a >= 0 ? &m_a.pages.at(row.a) : nullptr;
+        const auto* b = row.b >= 0 ? &m_b.pages.at(row.b) : nullptr;
+        const bool paired = a && b;
+        const int unreadable = int(a && a->size.isEmpty()) + int(b && b->size.isEmpty());
+        entries.append({(a ? a : b)->name, describe(row), paired, unreadable > 0});
+        matched += paired;
+        bad += unreadable;
     }
     m_summary = tr("%1 paired, %2 unpaired, %3 unreadable").arg(matched).arg(m_rows.size() - matched).arg(bad);
     m_index = m_rows.isEmpty() ? -1 : std::clamp(index, 0, static_cast<int>(m_rows.size()) - 1);
+    m_pages.replace(std::move(entries));
     emit mappingChanged();
     navigate(m_index);
     emit stateChanged();

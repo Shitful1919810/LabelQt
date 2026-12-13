@@ -1,6 +1,7 @@
 #include "core/LabelPlusDocument.h"
 #include "services/imagereview/ImageReviewSession.h"
 #include "services/transfer/TransferSupport.h"
+#include <QAbstractItemModelTester>
 #include <QImage>
 #include <QSemaphore>
 #include <QSignalSpy>
@@ -20,6 +21,29 @@ class ImageReviewSessionTests final : public QObject {
         return result;
     }
 private slots:
+    void pageListReflectsMappingNotSelection()
+    {
+        services::ImageReviewSession session({});
+        auto* pages = session.pages();
+        QAbstractItemModelTester tester(pages, QAbstractItemModelTester::FailureReportingMode::QtTest);
+        auto original = source({"book/01.png", "book/02.png"});
+        original.pages[1].size = {};
+        session.setSource(true, original);
+        session.setSource(false, source({"book/01.jpg", "book/extra.png"}));
+        QCOMPARE(pages->rowCount(), 3);
+        QCOMPARE(pages->index(0, 0).data(), "book/01.png");
+        QVERIFY(pages->index(0, 0).data(services::ReviewPageList::Paired).toBool());
+        QVERIFY(pages->index(0, 0).data(Qt::ToolTipRole).toString().contains("book/01.jpg"));
+        QVERIFY(pages->index(1, 0).data(services::ReviewPageList::Unreadable).toBool());
+        QVERIFY(!pages->index(2, 0).data(services::ReviewPageList::Paired).toBool());
+        QCOMPARE(pages->index(2, 0).data(), "book/extra.png");
+        QSignalSpy reset(pages, &QAbstractItemModel::modelReset);
+        session.navigate(2);
+        QCOMPARE(reset.count(), 0);
+        session.clear();
+        QCOMPARE(pages->rowCount(), 0);
+    }
+
     void discoverLabelLayersWithoutChangingPageOrder()
     {
         QTemporaryDir directory;
@@ -139,7 +163,7 @@ private slots:
         s.assign(1, 1);
         QVERIFY2(s.error().isEmpty(), qPrintable(s.error()));
         QCOMPARE(s.resultName(), "2.png");
-        QCOMPARE(s.rows().size(), 3);
+        QCOMPARE(s.pageCount(), 3);
         s.undo();
         QCOMPARE(s.resultName(), "1.png");
         s.redo();
