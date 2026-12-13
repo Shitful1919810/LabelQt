@@ -3,7 +3,10 @@
 
 #include "core/RuntimePaths.h"
 #include "ui/automation/AutomationParameterDialog.h"
+#include "ui/automation/AutomationReviewPanel.h"
 #include "ui/automation/AutomationRunDialog.h"
+#include <QMainWindow>
+#include <QScopedValueRollback>
 
 #include <QAction>
 #include <QDesktopServices>
@@ -22,14 +25,30 @@
 
 struct AutomationController::Run {
     labelqt::services::AutomationScript script;
-    QUuid taskId;
+    labelqt::services::ProjectTaskSnapshot snapshot;
     QPointer<labelqt::services::AutomationRunner> runner;
     QPointer<AutomationRunDialog> dialog;
     bool started{false};
     bool canceled{false};
 };
 
-AutomationController::AutomationController(QWidget* window, QObject* parent) : QObject(parent), m_window(window) {}
+AutomationController::AutomationController(QWidget* window, QObject* parent) : QObject(parent), m_window(window)
+{
+    m_review = new AutomationReviewPanel(window);
+    m_review->hide();
+    connect(m_review, &AutomationReviewPanel::applyRequested, this, &AutomationController::applyReview);
+    connect(m_review, &AutomationReviewPanel::discardRequested, this, &AutomationController::discardReview);
+    connect(m_review, &AutomationReviewPanel::locateRequested, this, [this](int row) {
+        if (m_callbacks.commitActiveTextInput)
+            m_callbacks.commitActiveTextInput();
+        invalidateOldReview();
+        if (!m_review || !m_callbacks.project || !m_callbacks.revealLabel)
+            return;
+        const auto location = m_review->review().locate(m_callbacks.project(), row);
+        if (location)
+            m_callbacks.revealLabel(location->first, location->second);
+    });
+}
 
 void AutomationController::setMenu(QMenu* menu)
 {
@@ -96,7 +115,7 @@ void AutomationController::cancelRunningScript()
         return;
     run->canceled = true;
     if (m_taskService)
-        (void)m_taskService->cancel(run->taskId);
+        (void)m_taskService->cancel(run->snapshot.taskId);
     if (run->runner) {
         run->runner->cancel();
     }
@@ -113,6 +132,15 @@ void AutomationController::rebuildMenu()
     }
 
     m_menu->clear();
+    auto* results = m_menu->addAction(tr("Show automation results"));
+    results->setObjectName("automationReviewAction");
+    results->setEnabled(m_review && !m_review->review().rows.isEmpty());
+    connect(results, &QAction::triggered, this, [this] {
+        if (m_review) {
+            m_review->show();
+            m_review->raise();
+        }
+    });
     m_cancelAction = m_menu->addAction(tr("Cancel Running Script"));
     m_cancelAction->setObjectName(QStringLiteral("automationCancelAction"));
     m_cancelAction->setEnabled(isRunning());
@@ -178,11 +206,13 @@ void AutomationController::rebuildMenu()
 
 AutomationController::~AutomationController()
 {
+    discardReview();
+    delete m_review.data();
     if (m_run) {
         if (m_run->runner)
             QObject::disconnect(m_run->runner, nullptr, this, nullptr);
         if (m_taskService)
-            (void)m_taskService->cancel(m_run->taskId);
+            (void)m_taskService->cancel(m_run->snapshot.taskId);
     }
 }
 
@@ -198,7 +228,9 @@ void AutomationController::updateMenuEnabledState()
                 continue;
             }
 
-            if (action == m_cancelAction || action->objectName() == QStringLiteral("automationCancelAction")) {
+            if (action->objectName() == "automationReviewAction")
+                action->setEnabled(m_review && !m_review->review().rows.isEmpty());
+            else if (action == m_cancelAction || action->objectName() == QStringLiteral("automationCancelAction")) {
                 action->setEnabled(isRunning());
             }
             else if (action->objectName() == QStringLiteral("automationEmptyAction")) {
@@ -221,6 +253,18 @@ void AutomationController::updateMenuEnabledState()
 
 void AutomationController::runScript(labelqt::services::AutomationScript script)
 {
+    if (m_applying)
+        return;
+    invalidateOldReview();
+    if (m_review && !m_review->review().rows.isEmpty()) {
+        if (m_review->review().candidateCount) {
+            m_review->show();
+            m_review->raise();
+            emit statusMessageRequested(tr("Apply or discard the pending changes first."), 5000);
+            return;
+        }
+        discardReview();
+    }
     if (!QFileInfo::exists(script.entryPath)) {
         showMissingScriptMessage(script.id);
         QTimer::singleShot(0, this, &AutomationController::refreshScripts);
@@ -250,11 +294,12 @@ void AutomationController::runScript(labelqt::services::AutomationScript script)
     }
     if (run->canceled)
         return;
-    const QStringList groups = m_callbacks.groups == nullptr ? QStringList{} : m_callbacks.groups();
+    const int imageIndex = m_callbacks.currentImageIndex ? m_callbacks.currentImageIndex() : -1;
+    const auto selectedLabels = m_callbacks.selectedLabels ? m_callbacks.selectedLabels() : QVector<int>{};
     const QVector<labelqt::core::LabelGroupStyle> groupStyles =
         m_callbacks.groupStyles == nullptr ? QVector<labelqt::core::LabelGroupStyle>{} : m_callbacks.groupStyles();
-    const std::optional<AutomationParameterDialog::Values> values =
-        AutomationParameterDialog::getValues(m_window.data(), script, groups, groupStyles);
+    const std::optional<AutomationParameterDialog::Values> values = AutomationParameterDialog::getValues(
+        m_window.data(), script, m_callbacks.project(), imageIndex, selectedLabels, groupStyles);
     if (!values.has_value() || run->canceled) {
         return;
     }
@@ -277,10 +322,13 @@ void AutomationController::runScript(labelqt::services::AutomationScript script)
         return;
     if (m_callbacks.commitActiveTextInput)
         m_callbacks.commitActiveTextInput();
-    const int imageIndex = m_callbacks.currentImageIndex == nullptr ? -1 : m_callbacks.currentImageIndex();
-    const auto selectedLabels = m_callbacks.selectedLabels ? m_callbacks.selectedLabels() : QVector<int>{};
-    const auto request =
-        labelqt::services::AutomationProtocol::plan(script.task, m_callbacks.project(), imageIndex, selectedLabels);
+    auto request = values->request;
+    if (!script.isCommand()) {
+        const auto legacy = labelqt::services::AutomationScopePlanner::plan(script.task, m_callbacks.project(),
+                                                                            imageIndex, selectedLabels);
+        if (legacy)
+            request = *legacy;
+    }
     if (!request) {
         QMessageBox::warning(m_window.data(), tr("Automation failed"),
                              tr("Select the pages or labels required by this script."));
@@ -305,7 +353,7 @@ void AutomationController::runScript(labelqt::services::AutomationScript script)
                              {"height", rect.height()}};
         }
     }
-    run->taskId = task->taskId;
+    run->snapshot = *task;
     emit statusMessageRequested(tr("Running automation script: %1").arg(script.name), 0);
     if (run->canceled)
         return;
@@ -377,84 +425,87 @@ void AutomationController::finishScript(const std::shared_ptr<Run>& run,
         return;
     run->runner->deleteLater();
     run->runner.clear();
-    QTimer::singleShot(
-        0, this, [this, run, result = labelqt::services::AutomationRunResult(result)]() mutable {
-            if (m_run != run)
-                return;
-            const auto dialogPointer = run->dialog;
-            const auto& script = run->script;
-            if (run->canceled) {
+    QTimer::singleShot(0, this, [this, run, result = labelqt::services::AutomationRunResult(result)]() mutable {
+        if (m_run != run)
+            return;
+        const auto dialogPointer = run->dialog;
+        const auto& script = run->script;
+        if (run->canceled) {
+            result.success = false;
+            result.error = tr("Automation script was canceled.");
+        }
+        if (result.success && m_taskService && m_review) {
+            auto review = labelqt::services::AutomationReview::prepare(*m_taskService, m_callbacks.project(),
+                                                                       run->snapshot, result.output);
+            if (!review) {
                 result.success = false;
-                result.error = tr("Automation script was canceled.");
+                result.error = taskError(review.error());
             }
-            if (result.success) {
-                const auto committed =
-                    m_taskService && !run->canceled && result.output.taskId == run->taskId
-                        ? m_taskService->submit(run->taskId, result.output.changes,
-                                                tr("Running automation script: %1").arg(script.name))
-                        : std::expected<labelqt::services::ProjectTaskCommitReceipt, labelqt::services::TaskError>(
-                              std::unexpected(labelqt::services::TaskError::InvalidChange));
-                if (!committed) {
-                    result.success = false;
-                    using labelqt::services::TaskError;
-                    if (committed.error() == TaskError::Conflict || committed.error() == TaskError::StaleSession)
-                        result.error = tr("The project changed while the script was running. No changes were applied.");
-                    else if (committed.error() == TaskError::UnknownTask)
-                        result.error = tr("Automation script was canceled.");
-                    else
-                        result.error =
-                            tr("The script returned invalid or unauthorized changes. No changes were applied.");
-                }
+            else if (!review->rows.isEmpty()) {
+                if (review->candidateCount)
+                    run->snapshot.taskId = {}; // Transfer the one-shot task to the review panel.
+                // Attach only after the first result: restoring a previous window
+                // layout must not open an empty, session-local review.
+                if (auto* main = qobject_cast<QMainWindow*>(m_window.data());
+                    main && main->dockWidgetArea(m_review) == Qt::NoDockWidgetArea &&
+                    !main->restoreDockWidget(m_review))
+                    main->addDockWidget(Qt::BottomDockWidgetArea, m_review);
+                m_review->present(script.name, std::move(*review));
             }
-            if (m_taskService)
-                (void)m_taskService->cancel(run->taskId);
-            if (!dialogPointer.isNull()) {
-                dialogPointer->setFinished(result.success);
-            }
+        }
+        else if (result.success) {
+            result.success = false;
+            result.error = tr("The automation script failed.");
+        }
+        if (!dialogPointer.isNull()) {
+            dialogPointer->setFinished(result.success);
+        }
 
-            if (!result.success) {
-                finishRun(run);
-                const QString errorMessage = result.error == QStringLiteral("Automation script was canceled.")
-                                                 ? tr("Automation script was canceled.")
-                                                 : result.error;
-                const QString displayError =
-                    errorMessage.isEmpty() ? tr("The automation script failed.") : errorMessage;
-                if (!dialogPointer.isNull()) {
-                    dialogPointer->appendStandardError(displayError + QLatin1Char('\n'));
-                }
-                else {
-                    QMessageBox::critical(m_window.data(), tr("Automation failed"), displayError);
-                }
-                emit statusMessageRequested(tr("Automation script failed: %1").arg(script.name), 5000);
-                if (!dialogPointer.isNull() && !dialogPointer->isVisible()) {
-                    dialogPointer->deleteLater();
-                }
-                return;
-            }
-
+        if (!result.success) {
             finishRun(run);
-
-            if (!result.output.quiet) {
-                const QString title = result.output.title.isEmpty() ? script.name : result.output.title;
-                const QString text = result.output.text.isEmpty() ? result.output.summary : result.output.text;
-                QMessageBox::information(!dialogPointer.isNull() && dialogPointer->isVisible()
-                                             ? static_cast<QWidget*>(dialogPointer.data())
-                                             : m_window.data(),
-                                         title, text);
+            const QString errorMessage = result.error == QStringLiteral("Automation script was canceled.")
+                                             ? tr("Automation script was canceled.")
+                                             : result.error;
+            const QString displayError = errorMessage.isEmpty() ? tr("The automation script failed.") : errorMessage;
+            if (!dialogPointer.isNull()) {
+                dialogPointer->appendStandardError(displayError + QLatin1Char('\n'));
             }
-            emit statusMessageRequested(tr("Automation script finished: %1").arg(script.name), 5000);
+            else {
+                QMessageBox::critical(m_window.data(), tr("Automation failed"), displayError);
+            }
+            emit statusMessageRequested(tr("Automation script failed: %1").arg(script.name), 5000);
             if (!dialogPointer.isNull() && !dialogPointer->isVisible()) {
                 dialogPointer->deleteLater();
             }
-        });
+            return;
+        }
+
+        finishRun(run);
+
+        if (dialogPointer && (script.isCommand() || (m_review && !m_review->review().rows.isEmpty())))
+            dialogPointer->close();
+        if (!script.isCommand() && !result.output.quiet &&
+            (!result.output.text.isEmpty() || !result.output.summary.isEmpty())) {
+            const QString title = result.output.title.isEmpty() ? script.name : result.output.title;
+            const QString text = result.output.text.isEmpty() ? result.output.summary : result.output.text;
+            QMessageBox::information(!dialogPointer.isNull() && dialogPointer->isVisible()
+                                         ? static_cast<QWidget*>(dialogPointer.data())
+                                         : m_window.data(),
+                                     title, text);
+        }
+        emit statusMessageRequested(tr("Automation script finished: %1").arg(script.name), 5000);
+        if (!dialogPointer.isNull() && !dialogPointer->isVisible()) {
+            dialogPointer->deleteLater();
+        }
+    });
 }
 
 void AutomationController::finishRun(const std::shared_ptr<Run>& run)
 {
     if (m_run != run)
         return;
-    if (m_taskService)
-        (void)m_taskService->cancel(run->taskId);
+    if (m_taskService && !run->snapshot.taskId.isNull())
+        (void)m_taskService->cancel(run->snapshot.taskId);
     if (!run->started) {
         if (run->runner)
             run->runner->deleteLater();
@@ -464,4 +515,71 @@ void AutomationController::finishRun(const std::shared_ptr<Run>& run)
     m_run.reset();
     emit runningChanged(false);
     updateMenuEnabledState();
+}
+
+void AutomationController::addSelectionCommands(QMenu& menu)
+{
+    QMenu* commands = nullptr;
+    for (const auto& script : m_scripts) {
+        if (!script.targets.contains(labelqt::services::AutomationScope::SelectedLabels))
+            continue;
+        if (!commands)
+            commands = menu.addMenu(tr("Automation"));
+        auto* action = commands->addAction(script.name);
+        connect(action, &QAction::triggered, this,
+                [this, id = script.id] { QTimer::singleShot(0, this, [this, id] { runScriptById(id); }); });
+    }
+}
+
+QString AutomationController::taskError(labelqt::services::TaskError error) const
+{
+    using labelqt::services::TaskError;
+    if (error == TaskError::Conflict || error == TaskError::StaleSession || error == TaskError::UnknownTask)
+        return tr("The project changed or the task expired. Run the command again.");
+    return tr("The script returned invalid or unauthorized changes. No changes were applied.");
+}
+
+void AutomationController::invalidateOldReview()
+{
+    if (m_review && !m_review->review().rows.isEmpty() &&
+        (!m_taskService || !m_taskService->sameSession(m_review->review().sessionId)))
+        discardReview();
+}
+
+void AutomationController::discardReview()
+{
+    if (!m_review)
+        return;
+    if (m_taskService && !m_review->review().taskId.isNull())
+        (void)m_taskService->cancel(m_review->review().taskId);
+    m_review->clear();
+    updateMenuEnabledState();
+}
+
+void AutomationController::applyReview()
+{
+    if (isRunning() || !m_review || !m_taskService || m_applying)
+        return;
+    QScopedValueRollback guard(m_applying, true);
+    const auto id = m_review->review().taskId;
+    if (m_callbacks.commitActiveTextInput)
+        m_callbacks.commitActiveTextInput();
+    if (!m_review || !m_taskService || id.isNull() || m_review->review().taskId != id)
+        return;
+    auto changes = m_review->checked();
+    if (changes.isEmpty())
+        return;
+    if (!m_taskService->diskMatches()) {
+        emit statusMessageRequested(tr("Resolve the external project change before applying results."), 8000);
+        return;
+    }
+    const auto applied = m_taskService->submit(id, std::move(changes), m_review->windowTitle());
+    if (!m_review || m_review->review().taskId != id)
+        return;
+    if (!applied) {
+        m_review->failed(taskError(applied.error()));
+        return;
+    }
+    discardReview();
+    emit statusMessageRequested(tr("Applied changes to %1 labels.").arg(applied->labels.changedLabels.size()), 5000);
 }

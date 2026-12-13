@@ -412,14 +412,15 @@ UI 上显示的序号是可见标签序号，也就是跳过已删除标签后�
 
 1. `AutomationController` 发现脚本并构建菜单。
 2. 用户点击脚本动作。
-3. 如果脚本清单声明了 `parameters`，弹出 `AutomationParameterDialog`。
-4. 密钥参数写入系统密钥环，运行脚本前再读出并注入环境变量。
-5. `AutomationProtocol` 按清单范围规划，`ProjectTaskService` 捕获快照，再由 runner 编码输入并启动 Python。
+3. v3 命令和带参数的 v2 脚本弹出 `AutomationParameterDialog`。v3 的 `AutomationScopeWidget` 选择范围和分组。
+4. v2 密钥参数写入系统密钥环，运行脚本前再读出并注入环境变量。
+5. `AutomationScopePlanner` 按清单范围规划，`ProjectTaskService` 捕获快照，再由 runner 编码输入并启动 Python。
 6. `AutomationRunDialog` 可选显示 stdout/stderr，并允许取消。
 7. 脚本写出 `output.json`。
-8. `AutomationProtocol` 严格解析 v2 输出并直接生成 `LabelChange`。
+8. `AutomationProtocol` 按版本严格解析输出，生成 `LabelChange` 和可选的 v3 诊断。
 9. runner 核对返回的任务和会话 ID，不接受旧协议或其他任务的结果。
-10. `ProjectTaskService` 校验会话、依赖与权限，由 `LabelEditController::commitChanges()` 整批提交并注册撤销。
+10. `AutomationReview` 预检并生成结果行，运行结束后可在 `AutomationReviewPanel` 定位、勾选或丢弃。
+11. 应用时复核磁盘工程，`ProjectTaskService` 复查会话、依赖与权限，由 `LabelEditController::commitChanges()` 整批提交并注册撤销。
 
 运行前宿主创建任务凭证；只接受稳定 ID，不以页名/下标寻址，也不保留整份 Project 供结果转换。
 完整的身份、版本和提交合约见 [自动化基础契约](automation-foundation.md)。
@@ -428,12 +429,13 @@ UI 上显示的序号是可见标签序号，也就是跳过已删除标签后�
 
 ### Python 侧
 
-官方脚本在 `scripts/official`：
+新命令使用 [v3 SDK](../sdk/README.md)，入口函数通过 `ctx.edit` 提议修改、`ctx.report` 生成诊断，正常返回时由 runner 交付。
+兼容的 v2 脚本在 `scripts/official`：
 
 - `sdk/labelqt_task.py`：原生 v2 值快照、字段提案和一次性输出 SDK。
 - `test`：只读统计、所选文本处理与当前页新增示例。旧 OCR/翻译和配置脚本已移除。
 
-Python 脚本不应该直接写 `.txt` 工程文件。要修改工程时返回按 ID 定位的 `changes`，SDK 通过 `Task.update/create/finish` 构造。
+Python 脚本不应该直接写 `.txt` 工程文件。v2 使用 `Task.update/create/finish` 构造按 ID 定位的 `changes`。
 
 ## 偏好设置窗口
 

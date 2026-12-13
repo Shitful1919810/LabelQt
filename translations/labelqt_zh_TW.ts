@@ -4,6 +4,26 @@
 <context>
     <name>AutomationController</name>
     <message>
+        <source>Applied changes to %1 labels.</source>
+        <translation>已修改 %1 個標籤。</translation>
+    </message>
+    <message>
+        <source>Apply or discard the pending changes first.</source>
+        <translation>請先套用或捨棄待審核的修改。</translation>
+    </message>
+    <message>
+        <source>Resolve the external project change before applying results.</source>
+        <translation>請先處理專案的外部修改，再套用結果。</translation>
+    </message>
+    <message>
+        <source>Show automation results</source>
+        <translation>顯示自動化結果</translation>
+    </message>
+    <message>
+        <source>The project changed or the task expired. Run the command again.</source>
+        <translation>專案已變更或工作已過期。請重新執行指令。</translation>
+    </message>
+    <message>
         <source>Select the pages or labels required by this script.</source>
         <translation>請先選擇此指令碼需要處理的頁面或標籤。</translation>
     </message>
@@ -144,6 +164,10 @@
 <context>
     <name>AutomationParameterDialog</name>
     <message>
+        <source>Run</source>
+        <translation>執行</translation>
+    </message>
+    <message>
         <location filename="../src/ui/automation/AutomationParameterDialog.cpp" line="173"/>
         <source>Automation Parameters</source>
         <translation>自動化參數</translation>
@@ -167,6 +191,164 @@
         <location filename="../src/ui/automation/AutomationParameterDialog.cpp" line="115"/>
         <source>Leave empty to keep the stored secret</source>
         <translation>留空以保留已儲存的密鑰</translation>
+    </message>
+</context>
+<context>
+    <name>AutomationReviewPanel</name>
+    <message>
+        <source>Add</source>
+        <translation>新增</translation>
+    </message>
+    <message>
+        <source>Apply checked (%1)</source>
+        <translation>套用勾選項目 (%1)</translation>
+    </message>
+    <message>
+        <source>Automation results</source>
+        <translation>自動化結果</translation>
+    </message>
+    <message>
+        <source>Changes: %1    Diagnostics: %2</source>
+        <translation>修改：%1    診斷：%2</translation>
+    </message>
+    <message>
+        <source>Clear selection</source>
+        <translation>清除勾選</translation>
+    </message>
+    <message>
+        <source>Delete</source>
+        <translation>刪除</translation>
+    </message>
+    <message>
+        <source>Details</source>
+        <translation>詳細資訊</translation>
+    </message>
+    <message>
+        <source>Discard</source>
+        <translation>捨棄</translation>
+    </message>
+    <message>
+        <source>Dismiss</source>
+        <translation>關閉</translation>
+    </message>
+    <message>
+        <source>Empty text</source>
+        <translation>空白文字</translation>
+    </message>
+    <message>
+        <source>Error</source>
+        <translation>錯誤</translation>
+    </message>
+    <message>
+        <source>Info</source>
+        <translation>提示</translation>
+    </message>
+    <message>
+        <source>Label</source>
+        <translation>標籤</translation>
+    </message>
+    <message>
+        <source>Long text preview truncated.</source>
+        <translation>文字過長，預覽已截斷。</translation>
+    </message>
+    <message>
+        <source>Modify</source>
+        <translation>修改</translation>
+    </message>
+    <message>
+        <source>Page</source>
+        <translation>頁面</translation>
+    </message>
+    <message>
+        <source>Result</source>
+        <translation>結果</translation>
+    </message>
+    <message>
+        <source>Select all</source>
+        <translation>全選</translation>
+    </message>
+    <message>
+        <source>Warning</source>
+        <translation>警告</translation>
+    </message>
+</context>
+<context>
+    <name>AutomationScopeWidget</name>
+    <message>
+        <source>Add labels</source>
+        <translation>新增標籤</translation>
+    </message>
+    <message>
+        <source>Current page</source>
+        <translation>目前頁面</translation>
+    </message>
+    <message>
+        <source>Delete labels</source>
+        <translation>刪除標籤</translation>
+    </message>
+    <message>
+        <source>Entire project</source>
+        <translation>整個專案</translation>
+    </message>
+    <message>
+        <source>Group</source>
+        <translation>群組</translation>
+    </message>
+    <message>
+        <source>Group list</source>
+        <translation>群組清單</translation>
+    </message>
+    <message>
+        <source>Groups</source>
+        <translation>篩選群組</translation>
+    </message>
+    <message>
+        <source>IDs only</source>
+        <translation>僅識別碼</translation>
+    </message>
+    <message>
+        <source>No matching targets</source>
+        <translation>沒有符合條件的項目</translation>
+    </message>
+    <message>
+        <source>Page range</source>
+        <translation>頁面範圍</translation>
+    </message>
+    <message>
+        <source>Pages: %1    Labels: %2</source>
+        <translation>頁數：%1    標籤數：%2</translation>
+    </message>
+    <message>
+        <source>Position</source>
+        <translation>座標</translation>
+    </message>
+    <message>
+        <source>Proposes: %1</source>
+        <translation>可提議修改：%1</translation>
+    </message>
+    <message>
+        <source>Read only</source>
+        <translation>唯讀</translation>
+    </message>
+    <message>
+        <source>Reads: %1</source>
+        <translation>讀取：%1</translation>
+    </message>
+    <message>
+        <source>Selected labels</source>
+        <translation>選取的標籤</translation>
+    </message>
+    <message>
+        <source>Target</source>
+        <translation>處理範圍</translation>
+    </message>
+    <message>
+        <source>Text</source>
+        <translation>文字</translation>
+    </message>
+    <message>
+        <source>to</source>
+        <translation>至</translation>
     </message>
 </context>
 <context>

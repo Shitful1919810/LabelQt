@@ -162,15 +162,22 @@ MODULE_TOPICS = (
             "src/services/automation/AutomationService.*",
             "src/services/automation/AutomationManifestParser.*",
             "src/services/automation/AutomationProtocol.*",
+            "src/services/automation/AutomationCommand.*",
+            "src/services/automation/AutomationScopePlanner.*",
+            "src/services/automation/AutomationReview.*",
             "src/services/automation/ProjectTaskService.*",
             "src/services/label/LabelEditControllerBatch.cpp",
             "src/services/project/ProjectRevisionTracker.*",
             "src/core/ProjectIdentityService.*",
             "src/services/automation/AutomationPythonResolver.*",
             "src/ui/automation/AutomationController.*",
+            "src/ui/automation/AutomationScopeWidget.*",
+            "src/ui/automation/AutomationReviewPanel.*",
+            "sdk/labelqt/*.py",
             "scripts/official/sdk/labelqt_task.py",
             "tests/AutomationTaskTests.cpp",
             "tests/AutomationProtocolTests.cpp",
+            "tests/AutomationCommandTests.cpp",
             "scripts/test_automation_sdk.py",
         ),
         notes=(
@@ -178,7 +185,7 @@ MODULE_TOPICS = (
             "外部写入走 ProjectTaskService 的范围/版本校验，再交 LabelEditController 统一提交与撤销。",
             "脚本 secret 必须走 QtKeychain，不写入 JSON、日志或 preference。",
         ),
-        docs=("docs/automation-foundation.md", "docs/automation-scripting.md", "docs/automation-v3-plan.md"),
+        docs=("docs/automation-foundation.md", "sdk/README.md", "docs/automation-scripting.md", "docs/automation-v3-plan.md"),
     ),
     ModuleTopic(
         name="project-workflow",
@@ -433,12 +440,22 @@ def validate_manifest(manifest_path: Path, repo: Path) -> list[str]:
     if error:
         return [f"{path}: {error}"]
     assert manifest is not None
+    if manifest.get("apiVersion") == 3:
+        sys.path.insert(0, str(repo_root() / "sdk"))
+        try:
+            from labelqt.cli import validate
+            validate(package)
+        except (OSError, KeyError, TypeError, ValueError, SyntaxError, AttributeError, RecursionError) as error:
+            return [f"{path}: {error}"]
+        finally:
+            sys.path.pop(0)
+        return []
 
     issues: list[str] = []
     if not valid_key(manifest.get("name")):
         issues.append(f"{path}: missing non-empty name")
     if manifest.get("apiVersion") != 2:
-        issues.append(f"{path}: apiVersion should be 2")
+        issues.append(f"{path}: apiVersion should be 2 or 3")
     scripts = manifest.get("scripts", [manifest])
     if not isinstance(scripts, list) or not scripts or not all(isinstance(s, dict) for s in scripts):
         return [f"{path}: expected a non-empty list of scripts"]
@@ -477,7 +494,7 @@ def validate_manifest(manifest_path: Path, repo: Path) -> list[str]:
 
 def automation_validate_command(args: argparse.Namespace) -> int:
     repo = repo_root()
-    roots = args.roots or [repo / "scripts" / "official"]
+    roots = args.roots or [repo / "scripts" / "official", repo / "sdk" / "examples"]
     issues: list[str] = []
     manifest_count = 0
 

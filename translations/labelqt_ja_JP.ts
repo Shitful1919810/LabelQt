@@ -4,6 +4,26 @@
 <context>
     <name>AutomationController</name>
     <message>
+        <source>Applied changes to %1 labels.</source>
+        <translation>%1 件のラベルを変更しました。</translation>
+    </message>
+    <message>
+        <source>Apply or discard the pending changes first.</source>
+        <translation>保留中の変更を適用するか破棄してください。</translation>
+    </message>
+    <message>
+        <source>Resolve the external project change before applying results.</source>
+        <translation>結果を適用する前に、プロジェクトの外部変更を確認してください。</translation>
+    </message>
+    <message>
+        <source>Show automation results</source>
+        <translation>自動化の結果を表示</translation>
+    </message>
+    <message>
+        <source>The project changed or the task expired. Run the command again.</source>
+        <translation>プロジェクトが変更されたか、タスクが期限切れです。コマンドを再実行してください。</translation>
+    </message>
+    <message>
         <source>Select the pages or labels required by this script.</source>
         <translation>このスクリプトが処理するページまたはラベルを選択してください。</translation>
     </message>
@@ -144,6 +164,10 @@
 <context>
     <name>AutomationParameterDialog</name>
     <message>
+        <source>Run</source>
+        <translation>実行</translation>
+    </message>
+    <message>
         <location filename="../src/ui/automation/AutomationParameterDialog.cpp" line="173"/>
         <source>Automation Parameters</source>
         <translation>自動化パラメーター</translation>
@@ -167,6 +191,164 @@
         <location filename="../src/ui/automation/AutomationParameterDialog.cpp" line="115"/>
         <source>Leave empty to keep the stored secret</source>
         <translation>空欄のままにすると保存済みのシークレットを保持します</translation>
+    </message>
+</context>
+<context>
+    <name>AutomationReviewPanel</name>
+    <message>
+        <source>Add</source>
+        <translation>追加</translation>
+    </message>
+    <message>
+        <source>Apply checked (%1)</source>
+        <translation>選択した変更を適用 (%1)</translation>
+    </message>
+    <message>
+        <source>Automation results</source>
+        <translation>自動化の結果</translation>
+    </message>
+    <message>
+        <source>Changes: %1    Diagnostics: %2</source>
+        <translation>変更：%1    診断：%2</translation>
+    </message>
+    <message>
+        <source>Clear selection</source>
+        <translation>すべての選択を解除</translation>
+    </message>
+    <message>
+        <source>Delete</source>
+        <translation>削除</translation>
+    </message>
+    <message>
+        <source>Details</source>
+        <translation>詳細</translation>
+    </message>
+    <message>
+        <source>Discard</source>
+        <translation>破棄</translation>
+    </message>
+    <message>
+        <source>Dismiss</source>
+        <translation>閉じる</translation>
+    </message>
+    <message>
+        <source>Empty text</source>
+        <translation>空のテキスト</translation>
+    </message>
+    <message>
+        <source>Error</source>
+        <translation>エラー</translation>
+    </message>
+    <message>
+        <source>Info</source>
+        <translation>情報</translation>
+    </message>
+    <message>
+        <source>Label</source>
+        <translation>ラベル</translation>
+    </message>
+    <message>
+        <source>Long text preview truncated.</source>
+        <translation>長いテキストは一部のみ表示しています。</translation>
+    </message>
+    <message>
+        <source>Modify</source>
+        <translation>変更</translation>
+    </message>
+    <message>
+        <source>Page</source>
+        <translation>ページ</translation>
+    </message>
+    <message>
+        <source>Result</source>
+        <translation>結果</translation>
+    </message>
+    <message>
+        <source>Select all</source>
+        <translation>すべて選択</translation>
+    </message>
+    <message>
+        <source>Warning</source>
+        <translation>警告</translation>
+    </message>
+</context>
+<context>
+    <name>AutomationScopeWidget</name>
+    <message>
+        <source>Add labels</source>
+        <translation>ラベルの追加</translation>
+    </message>
+    <message>
+        <source>Current page</source>
+        <translation>現在のページ</translation>
+    </message>
+    <message>
+        <source>Delete labels</source>
+        <translation>ラベルの削除</translation>
+    </message>
+    <message>
+        <source>Entire project</source>
+        <translation>プロジェクト全体</translation>
+    </message>
+    <message>
+        <source>Group</source>
+        <translation>グループ</translation>
+    </message>
+    <message>
+        <source>Group list</source>
+        <translation>グループ一覧</translation>
+    </message>
+    <message>
+        <source>Groups</source>
+        <translation>グループで絞り込み</translation>
+    </message>
+    <message>
+        <source>IDs only</source>
+        <translation>ID のみ</translation>
+    </message>
+    <message>
+        <source>No matching targets</source>
+        <translation>対象がありません</translation>
+    </message>
+    <message>
+        <source>Page range</source>
+        <translation>ページ範囲</translation>
+    </message>
+    <message>
+        <source>Pages: %1    Labels: %2</source>
+        <translation>ページ数：%1    ラベル数：%2</translation>
+    </message>
+    <message>
+        <source>Position</source>
+        <translation>座標</translation>
+    </message>
+    <message>
+        <source>Proposes: %1</source>
+        <translation>変更の提案：%1</translation>
+    </message>
+    <message>
+        <source>Read only</source>
+        <translation>読み取り専用</translation>
+    </message>
+    <message>
+        <source>Reads: %1</source>
+        <translation>読み取り：%1</translation>
+    </message>
+    <message>
+        <source>Selected labels</source>
+        <translation>選択したラベル</translation>
+    </message>
+    <message>
+        <source>Target</source>
+        <translation>対象</translation>
+    </message>
+    <message>
+        <source>Text</source>
+        <translation>テキスト</translation>
+    </message>
+    <message>
+        <source>to</source>
+        <translation>から</translation>
     </message>
 </context>
 <context>

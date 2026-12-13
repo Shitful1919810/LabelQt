@@ -25,6 +25,8 @@ struct AutomationParameter {
     QString defaultValue;
     QStringList options;
     QString secretKey;
+    int minimum{0};
+    int maximum{100};
 };
 
 struct AutomationSecret {
@@ -55,6 +57,13 @@ struct AutomationScript {
     QString entryPath;
     QByteArray packageFingerprint;
     AutomationTaskSpec task;
+    QString function;
+    QString version;
+    QVector<AutomationScope> targets;
+    bool isCommand() const
+    {
+        return !function.isEmpty();
+    }
     QVector<AutomationParameter> parameters;
     QVector<AutomationSecret> secrets;
     QMap<QString, QString> environment;

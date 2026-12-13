@@ -146,6 +146,7 @@ private:
     void editCurrentLabelText();
     void openCanvasLabelTextEditorForCurrentLabel();
     void selectLabelAndCenter(int imageIndex, int labelIndex);
+    void revealLabel(int imageIndex, int labelIndex);
     QSet<QString> visibleGroupSet() const;
     bool isGroupVisibleByFilter(const QString& group) const;
     bool isLabelVisibleByGroupFilter(const labelqt::core::Label& label) const;

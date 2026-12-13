@@ -120,6 +120,10 @@ These assets replace font-dependent Unicode symbols; no icon font or remote asse
 
 The repository includes official Python automation scripts under `scripts/official`. These scripts are launched as external Python processes and are not embedded into the C++ application binary.
 
+The desktop binary embeds the MIT-licensed v3 SDK module and runner from `sdk/labelqt`
+(see `sdk/LICENSE.txt`) as Qt resources, not an interpreter. They use the external Python
+3.10+ standard library. The CLI, wheel and example commands are separate developer assets.
+
 Current script groups:
 
 - `scripts/official/test`: native v2 development examples; excluded from release packages.

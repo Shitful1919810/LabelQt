@@ -94,7 +94,7 @@ QString TextDiffHtmlRenderer::renderInlineDiff(const QString& beforeText, const 
 
     const QVector<TextDiffChunk> chunks = TextDiffService::diff(beforeText, afterText);
 
-    QString html = QStringLiteral("<p style=\"line-height:1.45\">");
+    QString html = QStringLiteral("<p style=\"line-height:1.45;white-space:pre-wrap\">");
     for (const TextDiffChunk& chunk : chunks) {
         if (chunk.text.isEmpty()) {
             continue;

@@ -155,7 +155,7 @@ MainWindow::MainWindow(QWidget* parent)
         [this]() { return project().isEmpty(); },
         [this]() { commitActiveTextInput(); },
         [this]() -> const labelqt::core::Project& { return project(); },
-        [this]() { return project().groups(); },
+        [this](int image, int label) { revealLabel(image, label); },
         [this]() { return m_preferences.groupStyles(); },
         [this]() { return m_currentImageIndex; },
         [this]() -> std::optional<QRectF> {
@@ -292,6 +292,8 @@ MainWindow::MainWindow(QWidget* parent)
     m_labelSelectionController = std::make_unique<LabelSelectionController>();
     m_automationController->setTaskService(
         new labelqt::services::ProjectTaskService(m_projectController, *m_labelEditController, m_automationController));
+    connect(&m_projectController, &labelqt::services::ProjectController::storageChanged, m_automationController,
+            &AutomationController::invalidateOldReview);
 
     setWindowTitle(QStringLiteral("LabelQt"));
     resize(1200, 800);
@@ -642,13 +644,7 @@ void MainWindow::createCentralWidget()
         {[this]() -> const labelqt::core::Project& { return project(); }, [this] { return m_currentImageIndex; },
          [this] { return isProjectEditingBlocked(); }, [this] { commitActiveTextInput(); },
          [this](const labelqt::services::ProjectTextMatch& match) {
-             const auto& group = project().images().at(match.imageIndex).labels.at(match.labelIndex).group();
-             auto groups = m_groupFilterComboBox->selectedGroups();
-             if (!groups.contains(group)) {
-                 groups.append(group);
-                 m_groupFilterComboBox->setSelectedGroups(groups);
-             }
-             selectLabelAndCenter(match.imageIndex, match.labelIndex);
+             revealLabel(match.imageIndex, match.labelIndex);
              QTextEdit::ExtraSelection highlight;
              highlight.cursor = m_textEdit->textCursor();
              highlight.cursor.setPosition(static_cast<int>(match.start));
@@ -1703,6 +1699,7 @@ void MainWindow::showLabelContextMenu(const QPoint& position)
     QMenu menu(this);
     QAction* deleteAction = menu.addAction(tr("Delete selected labels"));
     connect(deleteAction, &QAction::triggered, this, &MainWindow::deleteSelectedLabels);
+    m_automationController->addSelectionCommands(menu);
     menu.addSeparator();
 
     for (const QString& group : project().groups()) {
@@ -2396,6 +2393,17 @@ void MainWindow::openCanvasLabelTextEditorForCurrentLabel()
     }
 
     openCanvasLabelTextEditor(m_currentLabelIndex);
+}
+
+void MainWindow::revealLabel(int imageIndex, int labelIndex)
+{
+    const auto group = project().images().at(imageIndex).labels.at(labelIndex).group();
+    auto groups = m_groupFilterComboBox->selectedGroups();
+    if (!groups.contains(group)) {
+        groups.append(group);
+        m_groupFilterComboBox->setSelectedGroups(groups);
+    }
+    selectLabelAndCenter(imageIndex, labelIndex);
 }
 
 void MainWindow::selectLabelAndCenter(int imageIndex, int labelIndex)

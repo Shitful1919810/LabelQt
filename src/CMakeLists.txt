@@ -19,6 +19,7 @@ set(LABELQT_CORE_SOURCES
 
 set(LABELQT_SERVICE_SOURCES
     services/automation/AutomationProtocol.cpp
+    services/automation/AutomationScopePlanner.cpp
     services/automation/ProjectTaskService.cpp
     services/io/ImagePageCache.cpp
     services/io/FileRenameTransaction.cpp
@@ -112,7 +113,9 @@ if(NOT LABELQT_BUILD_DESKTOP)
 endif()
 
 set(LABELQT_DESKTOP_SERVICE_SOURCES
+    services/automation/AutomationCommand.cpp
     services/automation/AutomationManifestParser.cpp
+    services/automation/AutomationReview.cpp
     services/automation/AutomationPythonResolver.cpp
     services/automation/AutomationService.cpp
     services/automation/SecretStore.cpp
@@ -121,6 +124,8 @@ set(LABELQT_DESKTOP_SERVICE_SOURCES
 set(LABELQT_UI_SOURCES
     ui/automation/AutomationController.cpp
     ui/automation/AutomationParameterDialog.cpp
+    ui/automation/AutomationReviewPanel.cpp
+    ui/automation/AutomationScopeWidget.cpp
     ui/automation/AutomationRunDialog.cpp
     ui/automation/AutomationShortcutController.cpp
     ui/automation/AutomationShortcutEditorWidget.cpp
@@ -181,6 +186,18 @@ target_link_libraries(LabelQtDesktop
 )
 set_target_properties(LabelQtDesktop PROPERTIES POSITION_INDEPENDENT_CODE ON)
 labelqt_enable_warnings(LabelQtDesktop)
+
+qt_add_resources(LabelQtDesktop "automation_sdk"
+    PREFIX "/automation"
+    OUTPUT_TARGETS LABELQT_AUTOMATION_RESOURCE_TARGETS
+    BASE "${CMAKE_CURRENT_SOURCE_DIR}/../sdk"
+    FILES
+        "${CMAKE_CURRENT_SOURCE_DIR}/../sdk/labelqt/__init__.py"
+        "${CMAKE_CURRENT_SOURCE_DIR}/../sdk/labelqt/runner.py"
+)
+foreach(resource_target IN LISTS LABELQT_AUTOMATION_RESOURCE_TARGETS)
+    set_target_properties(${resource_target} PROPERTIES POSITION_INDEPENDENT_CODE ON)
+endforeach()
 
 qt_add_resources(LABELQT_RESOURCE_SOURCES
     "${CMAKE_CURRENT_SOURCE_DIR}/../resources/themes/breeze/breeze.qrc"

@@ -4,6 +4,26 @@
 <context>
     <name>AutomationController</name>
     <message>
+        <source>Applied changes to %1 labels.</source>
+        <translation>Applied changes to %1 labels.</translation>
+    </message>
+    <message>
+        <source>Apply or discard the pending changes first.</source>
+        <translation>Apply or discard the pending changes first.</translation>
+    </message>
+    <message>
+        <source>Resolve the external project change before applying results.</source>
+        <translation>Resolve the external project change before applying results.</translation>
+    </message>
+    <message>
+        <source>Show automation results</source>
+        <translation>Show automation results</translation>
+    </message>
+    <message>
+        <source>The project changed or the task expired. Run the command again.</source>
+        <translation>The project changed or the task expired. Run the command again.</translation>
+    </message>
+    <message>
         <source>Select the pages or labels required by this script.</source>
         <translation>Select the pages or labels required by this script.</translation>
     </message>
@@ -144,6 +164,10 @@
 <context>
     <name>AutomationParameterDialog</name>
     <message>
+        <source>Run</source>
+        <translation>Run</translation>
+    </message>
+    <message>
         <location filename="../src/ui/automation/AutomationParameterDialog.cpp" line="47"/>
         <source>Browse...</source>
         <translation>Browse...</translation>
@@ -167,6 +191,164 @@
         <location filename="../src/ui/automation/AutomationParameterDialog.cpp" line="173"/>
         <source>Automation Parameters</source>
         <translation>Automation Parameters</translation>
+    </message>
+</context>
+<context>
+    <name>AutomationReviewPanel</name>
+    <message>
+        <source>Add</source>
+        <translation>Add</translation>
+    </message>
+    <message>
+        <source>Apply checked (%1)</source>
+        <translation>Apply checked (%1)</translation>
+    </message>
+    <message>
+        <source>Automation results</source>
+        <translation>Automation results</translation>
+    </message>
+    <message>
+        <source>Changes: %1    Diagnostics: %2</source>
+        <translation>Changes: %1    Diagnostics: %2</translation>
+    </message>
+    <message>
+        <source>Clear selection</source>
+        <translation>Clear selection</translation>
+    </message>
+    <message>
+        <source>Delete</source>
+        <translation>Delete</translation>
+    </message>
+    <message>
+        <source>Details</source>
+        <translation>Details</translation>
+    </message>
+    <message>
+        <source>Discard</source>
+        <translation>Discard</translation>
+    </message>
+    <message>
+        <source>Dismiss</source>
+        <translation>Dismiss</translation>
+    </message>
+    <message>
+        <source>Empty text</source>
+        <translation>Empty text</translation>
+    </message>
+    <message>
+        <source>Error</source>
+        <translation>Error</translation>
+    </message>
+    <message>
+        <source>Info</source>
+        <translation>Info</translation>
+    </message>
+    <message>
+        <source>Label</source>
+        <translation>Label</translation>
+    </message>
+    <message>
+        <source>Long text preview truncated.</source>
+        <translation>Long text preview truncated.</translation>
+    </message>
+    <message>
+        <source>Modify</source>
+        <translation>Modify</translation>
+    </message>
+    <message>
+        <source>Page</source>
+        <translation>Page</translation>
+    </message>
+    <message>
+        <source>Result</source>
+        <translation>Result</translation>
+    </message>
+    <message>
+        <source>Select all</source>
+        <translation>Select all</translation>
+    </message>
+    <message>
+        <source>Warning</source>
+        <translation>Warning</translation>
+    </message>
+</context>
+<context>
+    <name>AutomationScopeWidget</name>
+    <message>
+        <source>Add labels</source>
+        <translation>Add labels</translation>
+    </message>
+    <message>
+        <source>Current page</source>
+        <translation>Current page</translation>
+    </message>
+    <message>
+        <source>Delete labels</source>
+        <translation>Delete labels</translation>
+    </message>
+    <message>
+        <source>Entire project</source>
+        <translation>Entire project</translation>
+    </message>
+    <message>
+        <source>Group</source>
+        <translation>Group</translation>
+    </message>
+    <message>
+        <source>Group list</source>
+        <translation>Group list</translation>
+    </message>
+    <message>
+        <source>Groups</source>
+        <translation>Groups</translation>
+    </message>
+    <message>
+        <source>IDs only</source>
+        <translation>IDs only</translation>
+    </message>
+    <message>
+        <source>No matching targets</source>
+        <translation>No matching targets</translation>
+    </message>
+    <message>
+        <source>Page range</source>
+        <translation>Page range</translation>
+    </message>
+    <message>
+        <source>Pages: %1    Labels: %2</source>
+        <translation>Pages: %1    Labels: %2</translation>
+    </message>
+    <message>
+        <source>Position</source>
+        <translation>Position</translation>
+    </message>
+    <message>
+        <source>Proposes: %1</source>
+        <translation>Proposes: %1</translation>
+    </message>
+    <message>
+        <source>Read only</source>
+        <translation>Read only</translation>
+    </message>
+    <message>
+        <source>Reads: %1</source>
+        <translation>Reads: %1</translation>
+    </message>
+    <message>
+        <source>Selected labels</source>
+        <translation>Selected labels</translation>
+    </message>
+    <message>
+        <source>Target</source>
+        <translation>Target</translation>
+    </message>
+    <message>
+        <source>Text</source>
+        <translation>Text</translation>
+    </message>
+    <message>
+        <source>to</source>
+        <translation>to</translation>
     </message>
 </context>
 <context>

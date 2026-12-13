@@ -1,6 +1,7 @@
 #include "services/automation/ProjectTaskService.h"
 
 #include "core/ProjectIdentityService.h"
+#include "services/automation/AutomationScopePlanner.h"
 #include "services/label/LabelEditController.h"
 #include "services/project/ProjectController.h"
 #include <QThread>
@@ -53,6 +54,9 @@ std::expected<ProjectTaskSnapshot, TaskError> ProjectTaskService::capture(const 
     if (!request.pages.contains(request.writePages) || (request.allowCreate && request.writePages.isEmpty()))
         return std::unexpected(TaskError::InvalidScope);
 
+    if (request.targetGroups && request.targetGroups->isEmpty())
+        return std::unexpected(TaskError::InvalidScope);
+
     const auto& revisions = m_project->revisions();
     Task task{revisions.session(), request, {}, {}, std::chrono::steady_clock::now(), {}};
     const auto depend = [&](QUuid id, ProjectField field) {
@@ -64,25 +68,32 @@ std::expected<ProjectTaskSnapshot, TaskError> ProjectTaskService::capture(const 
     snapshot.projectId = project.id();
     snapshot.revision = revisions.revision();
     // A blind write must still conflict with a concurrent edit, without disclosing the old value.
-    const auto dependencies = request.readFields | request.writeFields;
+    auto dependencies = request.readFields | request.writeFields;
+    // Deletion affects the entire label even if the command cannot read its fields.
+    if (request.writeFields.contains(ProjectField::Deleted))
+        dependencies.unite({ProjectField::Text, ProjectField::Position, ProjectField::Group});
+    if (request.targetGroups)
+        depend(project.id(), ProjectField::Groups);
     QSet<QUuid> foundPages;
     QSet<QUuid> foundLabels;
     for (const auto& page : project.images()) {
         if (!request.pages.contains(page.id) && request.labels.isEmpty())
             continue;
         bool included = request.pages.contains(page.id);
-        if (included) {
+        if (included)
             foundPages.insert(page.id);
-            depend(page.id, ProjectField::PageLabels);
-        }
         for (const auto& label : page.labels) {
             if (!request.pages.contains(page.id) && !request.labels.contains(label.id()))
                 continue;
             included = true;
             foundLabels.insert(label.id());
-            task.labels.insert(label.id(), page.id);
             depend(label.id(), ProjectField::Exists);
             depend(label.id(), ProjectField::Deleted);
+            if (request.targetGroups)
+                depend(label.id(), ProjectField::Group);
+            if (!AutomationScopePlanner::matches(project, label, request))
+                continue;
+            task.labels.insert(label.id(), page.id);
             TaskLabelSnapshot value{page.id, label.id(), {}, {}, {}, label.isDeleted()};
             for (const auto field : dependencies)
                 if (labelField(field))
@@ -96,6 +107,8 @@ std::expected<ProjectTaskSnapshot, TaskError> ProjectTaskService::capture(const 
             snapshot.labels.append(std::move(value));
         }
         if (included) {
+            if (request.pages.contains(page.id) || request.targetGroups)
+                depend(page.id, ProjectField::PageLabels);
             snapshot.pages.append(page.id);
             depend(page.id, ProjectField::Exists);
             if (request.readFields.contains(ProjectField::ImageSource)) {
@@ -111,6 +124,8 @@ std::expected<ProjectTaskSnapshot, TaskError> ProjectTaskService::capture(const 
     if (foundPages != request.pages || !foundLabels.contains(request.labels) ||
         !foundLabels.contains(request.writeLabels))
         return std::unexpected(TaskError::InvalidScope);
+    if (request.targetGroups && snapshot.labels.isEmpty() && !request.allowCreate)
+        return std::unexpected(TaskError::InvalidScope);
     if (request.readPageOrder)
         depend(project.id(), ProjectField::PageOrder);
     const bool includeGroups = request.readGroups || request.allowCreate ||
@@ -120,8 +135,12 @@ std::expected<ProjectTaskSnapshot, TaskError> ProjectTaskService::capture(const 
         depend(project.id(), ProjectField::Groups);
         for (const auto& group : project.groups()) {
             const auto id = project.groupId(group);
-            if (includeGroups)
+            if (includeGroups) {
                 snapshot.groups.insert(id, group);
+                snapshot.groupOrder.append(id);
+                if (request.targetGroups && request.targetGroups->contains(id))
+                    snapshot.targetGroups.append(id);
+            }
             depend(id, ProjectField::Exists);
             if (request.readFields.contains(ProjectField::GroupMembers))
                 depend(id, ProjectField::GroupMembers);
@@ -133,7 +152,7 @@ std::expected<ProjectTaskSnapshot, TaskError> ProjectTaskService::capture(const 
     }
     if (!request.readPageOrder)
         std::sort(snapshot.pages.begin(), snapshot.pages.end());
-    if (request.pages.isEmpty())
+    if (request.pages.isEmpty() && !request.targetGroups)
         std::ranges::sort(snapshot.labels, {}, &TaskLabelSnapshot::id);
     else if (!request.readPageOrder)
         std::ranges::stable_sort(snapshot.labels, {}, &TaskLabelSnapshot::pageId);
@@ -150,17 +169,38 @@ std::expected<void, TaskError> ProjectTaskService::cancel(QUuid taskId)
     return {};
 }
 
-std::expected<ProjectTaskCommitReceipt, TaskError>
-ProjectTaskService::submit(QUuid taskId, QVector<LabelChange> changes, const QString& commandText)
+bool ProjectTaskService::sameSession(QUuid session) const
+{
+    return m_project && m_project->isOwnerThread() && session == m_project->revisions().session();
+}
+
+bool ProjectTaskService::diskMatches() const
+{
+    if (!m_project || !m_project->isOwnerThread())
+        return false;
+    const auto& path = std::as_const(*m_project).project().filePath();
+    if (path.isEmpty())
+        return true;
+    const auto disk = FileRevision::read(path);
+    return disk && disk->sameContent(m_project->savedRevision());
+}
+
+std::expected<void, TaskError> ProjectTaskService::preview(QUuid taskId, const QVector<LabelChange>& changes) const
 {
     if (QThread::currentThread() != thread() || (m_project && !m_project->isOwnerThread()))
         return std::unexpected(TaskError::WrongThread);
-    auto it = m_tasks.find(taskId);
-    if (it == m_tasks.end())
+    const auto it = m_tasks.constFind(taskId);
+    if (it == m_tasks.cend())
         return std::unexpected(TaskError::UnknownTask);
-    const Task task = it.value();
-    // Consume before callbacks: a duplicate, canceled or reentrant delivery cannot apply a result twice.
-    m_tasks.erase(it);
+    if (auto result = validate(it.value(), changes); !result)
+        return result;
+    if (!m_editor->validateChanges(changes))
+        return std::unexpected(TaskError::InvalidChange);
+    return {};
+}
+
+std::expected<void, TaskError> ProjectTaskService::validate(const Task& task, const QVector<LabelChange>& changes) const
+{
     const auto project = m_project;
     if (!project || !m_editor)
         return std::unexpected(TaskError::StaleSession);
@@ -182,7 +222,8 @@ ProjectTaskService::submit(QUuid taskId, QVector<LabelChange> changes, const QSt
     qsizetype textSize = 0;
     for (const auto& change : changes) {
         if (change.labelId.isNull()) {
-            if (!task.request.allowCreate || !task.request.writePages.contains(change.pageId))
+            if (!task.request.allowCreate || !task.request.writePages.contains(change.pageId) ||
+                (task.request.targetGroups && !task.request.targetGroups->contains(change.groupId.value_or(QUuid{}))))
                 return std::unexpected(TaskError::NotAllowed);
         }
         else {
@@ -201,6 +242,23 @@ ProjectTaskService::submit(QUuid taskId, QVector<LabelChange> changes, const QSt
         if (textSize > 4 * 1024 * 1024)
             return std::unexpected(TaskError::LimitExceeded);
     }
+    return {};
+}
+
+std::expected<ProjectTaskCommitReceipt, TaskError>
+ProjectTaskService::submit(QUuid taskId, QVector<LabelChange> changes, const QString& commandText)
+{
+    if (QThread::currentThread() != thread() || (m_project && !m_project->isOwnerThread()))
+        return std::unexpected(TaskError::WrongThread);
+    auto it = m_tasks.find(taskId);
+    if (it == m_tasks.end())
+        return std::unexpected(TaskError::UnknownTask);
+    const Task task = it.value();
+    // Consume before callbacks: a duplicate, canceled or reentrant delivery cannot apply a result twice.
+    m_tasks.erase(it);
+    const auto project = m_project;
+    if (const auto result = validate(task, changes); !result)
+        return std::unexpected(result.error());
     const auto committed = m_editor->commitChanges(std::move(changes), commandText);
     if (!committed)
         return std::unexpected(TaskError::InvalidChange);

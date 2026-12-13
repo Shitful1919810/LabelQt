@@ -1,0 +1,19 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "labelqt-sdk"
+version = "3.0.0"
+description = "Typed commands and offline tools for LabelQt automation"
+requires-python = ">=3.10"
+license = "MIT"
+
+[project.scripts]
+labelqt-ext = "labelqt.cli:main"
+
+[tool.setuptools]
+packages = ["labelqt"]
+
+[tool.setuptools.package-data]
+labelqt = ["py.typed"]

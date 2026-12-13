@@ -1,5 +1,6 @@
 #include "services/automation/AutomationManifestParser.h"
 
+#include "services/automation/AutomationCommand.h"
 #include "services/io/BoundedJsonIo.h"
 #include "services/io/FileRevision.h"
 
@@ -158,27 +159,18 @@ bool parseBindings(const QJsonObject& manifest, AutomationScript& script)
     return aliases.isEmpty();
 }
 
-} // namespace
-
-std::expected<QVector<AutomationScript>, QString> parsePackage(const QDir& directory, bool official, int directoryIndex)
+std::expected<QVector<AutomationScript>, QString> legacyCommands(const QJsonObject& manifest, const QDir& directory,
+                                                                 bool official)
 {
-    const auto bytes = manifestBytes(directory);
-    if (!bytes)
-        return std::unexpected(bytes.error());
-    const auto manifest = BoundedJsonIo::parse(*bytes, manifestLimits, packageError());
-    if (!manifest || !validId(directory.dirName()) || !validKey(manifest->value("name").toString()))
-        return std::unexpected(packageError());
     const auto scopeError =
         QCoreApplication::translate("AutomationService", "A version 2 manifest with a valid task scope is required.");
-    if (manifest->value("apiVersion") != QJsonValue(AutomationProtocol::version))
+    if (manifest.value("apiVersion") != QJsonValue(AutomationProtocol::version))
         return std::unexpected(scopeError);
-    const bool multiple = manifest->contains("scripts");
-    const auto entries = multiple ? manifest->value("scripts").toArray() : QJsonArray{*manifest};
+    const bool multiple = manifest.contains("scripts");
+    const auto entries = multiple ? manifest.value("scripts").toArray() : QJsonArray{manifest};
     if (entries.isEmpty())
         return std::unexpected(packageError());
 
-    const auto manifestHash = QCryptographicHash::hash(*bytes, QCryptographicHash::Sha256);
-    auto remaining = maxPackageBytes;
     QVector<AutomationScript> scripts;
     for (const auto& value : entries) {
         const auto object = value.toObject();
@@ -196,21 +188,45 @@ std::expected<QVector<AutomationScript>, QString> parsePackage(const QDir& direc
             QStringLiteral("%1:%2:%3")
                 .arg(official ? "official" : "custom", directory.dirName(), multiple ? id : QStringLiteral("single"));
         script.name = object.value("name").toString(directory.dirName());
-        script.description = object.value("description").toString(manifest->value("description").toString());
-        script.directoryName = manifest->value("name").toString(directory.dirName());
-        script.directoryPath = directory.absolutePath();
-        script.entryPath = directory.filePath(entry);
+        script.description = object.value("description").toString(manifest.value("description").toString());
+        script.entryPath = entry;
         script.task = *task;
-        script.official = official;
-        script.directoryOrder = directoryIndex;
-        script.scriptOrder = static_cast<int>(scripts.size());
         if (!parseBindings(object, script))
             return std::unexpected(QCoreApplication::translate(
                 "AutomationService", "Invalid parameters, secret aliases or environment variables."));
+        scripts.append(std::move(script));
+    }
+    return scripts;
+}
+
+} // namespace
+
+std::expected<QVector<AutomationScript>, QString> parsePackage(const QDir& directory, bool official, int directoryIndex)
+{
+    const auto bytes = manifestBytes(directory);
+    if (!bytes)
+        return std::unexpected(bytes.error());
+    const auto manifest = BoundedJsonIo::parse(*bytes, manifestLimits, packageError());
+    if (!manifest || !validId(directory.dirName()) || !validKey(manifest->value("name").toString()))
+        return std::unexpected(packageError());
+    auto scripts = manifest->value("apiVersion") == QJsonValue(AutomationProtocol::commandVersion)
+                       ? AutomationCommand::parse(*manifest)
+                       : legacyCommands(*manifest, directory, official);
+    if (!scripts)
+        return scripts;
+    const auto manifestHash = QCryptographicHash::hash(*bytes, QCryptographicHash::Sha256);
+    auto remaining = maxPackageBytes;
+    int index = 0;
+    for (auto& script : *scripts) {
+        script.directoryName = manifest->value("name").toString();
+        script.directoryPath = directory.absolutePath();
+        script.entryPath = directory.absoluteFilePath(script.entryPath);
+        script.official = official;
+        script.directoryOrder = directoryIndex;
+        script.scriptOrder = index++;
         script.packageFingerprint = fingerprint(script, manifestHash, remaining);
         if (script.packageFingerprint.isEmpty())
             return std::unexpected(packageError());
-        scripts.append(std::move(script));
     }
     return scripts;
 }

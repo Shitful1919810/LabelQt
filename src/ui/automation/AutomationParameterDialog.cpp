@@ -1,4 +1,5 @@
 #include "ui/automation/AutomationParameterDialog.h"
+#include "ui/automation/AutomationScopeWidget.h"
 
 #include <QCheckBox>
 #include <QComboBox>
@@ -8,9 +9,12 @@
 #include <QFileDialog>
 #include <QFormLayout>
 #include <QHBoxLayout>
+#include <QLabel>
 #include <QLineEdit>
 #include <QPlainTextEdit>
 #include <QPushButton>
+#include <QScrollArea>
+#include <QSpinBox>
 #include <QVBoxLayout>
 #include <QVector>
 #include <QWidget>
@@ -71,6 +75,12 @@ QWidget* createEditor(QWidget* parent, const labelqt::services::AutomationParame
                       const QStringList& groups, const QVector<labelqt::core::LabelGroupStyle>& groupStyles)
 {
     const QString parameterType = parameter.type.toLower();
+    if (parameterType == "integer") {
+        auto* editor = new QSpinBox(parent);
+        editor->setRange(parameter.minimum, parameter.maximum);
+        editor->setValue(parameter.defaultValue.toInt());
+        return editor;
+    }
     if (parameterType == QStringLiteral("group")) {
         auto* comboBox = new QComboBox(parent);
         comboBox->addItems(groups);
@@ -135,6 +145,8 @@ collectValues(const QVector<QPair<labelqt::services::AutomationParameter, QWidge
         if (auto* comboBox = qobject_cast<QComboBox*>(editor)) {
             values.parameters.insert(parameter.key, comboBox->currentText());
         }
+        else if (auto* spin = qobject_cast<QSpinBox*>(editor))
+            values.parameters.insert(parameter.key, spin->value());
         else if (auto* checkBox = qobject_cast<QCheckBox*>(editor)) {
             values.parameters.insert(parameter.key, checkBox->isChecked());
         }
@@ -162,28 +174,54 @@ collectValues(const QVector<QPair<labelqt::services::AutomationParameter, QWidge
 
 std::optional<AutomationParameterDialog::Values>
 AutomationParameterDialog::getValues(QWidget* parent, const labelqt::services::AutomationScript& script,
-                                     const QStringList& groups,
+                                     const labelqt::core::Project& project, int current, QVector<int> selected,
                                      const QVector<labelqt::core::LabelGroupStyle>& groupStyles)
 {
-    if (script.parameters.isEmpty()) {
+    if (!script.isCommand() && script.parameters.isEmpty())
         return Values{};
-    }
 
     QDialog dialog(parent);
     dialog.setWindowTitle(QCoreApplication::translate("AutomationParameterDialog", "Automation Parameters"));
     auto* layout = new QVBoxLayout(&dialog);
-    auto* formLayout = new QFormLayout;
-    layout->addLayout(formLayout);
+    AutomationScopeWidget* scope = nullptr;
+    if (script.isCommand()) {
+        dialog.setWindowTitle(script.name + " (" + script.version + ")");
+        scope = new AutomationScopeWidget(script, project, current, std::move(selected), groupStyles, &dialog);
+        layout->addWidget(scope);
+        dialog.setMinimumWidth(390);
+    }
+    auto* form = new QWidget(&dialog);
+    auto* formLayout = new QFormLayout(form);
+    formLayout->setRowWrapPolicy(QFormLayout::WrapLongRows);
+    if (!script.parameters.isEmpty()) {
+        auto* scroll = new QScrollArea(&dialog);
+        scroll->setFrameShape(QFrame::NoFrame);
+        scroll->setWidgetResizable(true);
+        scroll->setWidget(form);
+        layout->addWidget(scroll);
+    }
+    else
+        form->hide();
 
     QVector<QPair<labelqt::services::AutomationParameter, QWidget*>> editors;
     editors.reserve(script.parameters.size());
     for (const labelqt::services::AutomationParameter& parameter : script.parameters) {
-        QWidget* editor = createEditor(&dialog, parameter, groups, groupStyles);
-        formLayout->addRow(parameter.label, editor);
+        QWidget* editor = createEditor(form, parameter, project.groups(), groupStyles);
+        auto* label = new QLabel(parameter.label, form);
+        label->setTextFormat(Qt::PlainText);
+        label->setWordWrap(true);
+        label->setBuddy(editor);
+        formLayout->addRow(label, editor);
         editors.append({parameter, editor});
     }
 
     auto* buttons = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel, &dialog);
+    if (scope) {
+        auto* run = buttons->button(QDialogButtonBox::Ok);
+        run->setText(QCoreApplication::translate("AutomationParameterDialog", "Run"));
+        run->setEnabled(scope->request().has_value());
+        QObject::connect(scope, &AutomationScopeWidget::validChanged, run, &QPushButton::setEnabled);
+    }
     QObject::connect(buttons, &QDialogButtonBox::accepted, &dialog, &QDialog::accept);
     QObject::connect(buttons, &QDialogButtonBox::rejected, &dialog, &QDialog::reject);
     layout->addWidget(buttons);
@@ -191,5 +229,16 @@ AutomationParameterDialog::getValues(QWidget* parent, const labelqt::services::A
     if (dialog.exec() != QDialog::Accepted) {
         return std::nullopt;
     }
-    return collectValues(editors);
+    auto values = collectValues(editors);
+    if (scope) {
+        values.request = scope->request();
+        if (!values.request)
+            return std::nullopt;
+        for (const auto& parameter : script.parameters)
+            if (parameter.type == "group")
+                values.parameters.insert(
+                    parameter.key,
+                    project.groupId(values.parameters.value(parameter.key).toString()).toString(QUuid::WithoutBraces));
+    }
+    return values;
 }

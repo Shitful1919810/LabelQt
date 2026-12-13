@@ -2,6 +2,7 @@
 
 #include "core/AtomicFileWriter.h"
 #include "core/RuntimePaths.h"
+#include "services/automation/AutomationCommand.h"
 #include "services/automation/AutomationManifestParser.h"
 #include "services/automation/AutomationPythonResolver.h"
 #include "services/automation/SecretStore.h"
@@ -193,7 +194,8 @@ void AutomationRunner::start(const AutomationScript& script, const ProjectTaskSn
     m_cancelRequested = false;
     m_running = true;
 
-    m_input = AutomationProtocol::input(snapshot, parameters, selection);
+    m_input = script.isCommand() ? AutomationCommand::input(script, snapshot, parameters)
+                                 : AutomationProtocol::input(snapshot, parameters, selection);
     startNextCandidate();
 }
 
@@ -269,7 +271,18 @@ void AutomationRunner::startProcess(RunPhase phase)
             return;
         }
         m_outputPath = m_temporaryDirectory->filePath("output.json");
-        arguments.append({m_script.entryPath, "--input", inputPath, "--output", m_outputPath});
+        if (m_script.isCommand()) {
+            const auto sdk = AutomationCommand::arguments(QDir(m_temporaryDirectory->path()), m_script);
+            if (!sdk) {
+                m_lastFailure.error = sdk.error();
+                finishWithResult(m_lastFailure);
+                return;
+            }
+            arguments.append(*sdk);
+        }
+        else
+            arguments.append(m_script.entryPath);
+        arguments.append({"--input", inputPath, "--output", m_outputPath});
         workingDirectory = m_script.directoryPath;
         for (auto it = m_script.environment.cbegin(); it != m_script.environment.cend(); ++it)
             environment.insert(it.key(), it.value());
@@ -354,7 +367,8 @@ void AutomationRunner::handleFinished(int exitCode, QProcess::ExitStatus exitSta
         finishWithResult(m_lastFailure);
         return;
     }
-    const auto parsedResult = AutomationProtocol::result(*output);
+    const auto parsedResult = AutomationProtocol::result(
+        *output, m_script.isCommand() ? AutomationProtocol::commandVersion : AutomationProtocol::version);
     if (!parsedResult.has_value()) {
         m_lastFailure.error = parsedResult.error();
         finishWithResult(m_lastFailure);

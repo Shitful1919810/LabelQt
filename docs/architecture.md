@@ -1,7 +1,7 @@
 # 架构说明
 
 LabelQt 是一个独立的 C++/Qt 6 应用，桌面使用 Widgets，Android 技术预览使用 Qt Quick。
-它的核心目标是编辑经典 LabelPlus `.txt` 工程；桌面同时支持合并、页面管理、校对与自动化 v2 批处理。
+它的核心目标是编辑经典 LabelPlus `.txt` 工程；桌面同时支持合并、页面管理、校对与自动化命令审核。
 基于新 API 的 OCR 与 AI 翻译提供者尚待实现，不内置旧版脚本。
 
 这份文档记录当前代码的职责边界。新增功能前请先确认它应该放在哪一层，避免把新的状态机、文件格式处理或业务规则继续塞回 `MainWindow`。
@@ -53,7 +53,8 @@ src/services   工程工作流、会话状态、自动化、图片缓存、密�
 src/ui         Qt Widgets 界面、模型/委托、画布、对话框和 UI 控制器
 src/mobile     Qt Quick 呈现、移动文档/工作区/校对适配器
 src/platform   Android JNI 桥；Java Activity 和 Manifest 位于 android/
-scripts        官方/用户自动化脚本，以及官方脚本 SDK
+scripts        开发工具、官方/用户自动化脚本与 v2 SDK
+sdk            v3 Python 命令 SDK、CLI 和离线示例
 translations   Qt Linguist 翻译源文件
 tests          Qt Test 测试
 ```
@@ -109,7 +110,7 @@ src/ui/widgets            可复用小控件、主题、对话框窗口标志等
 
 - `Label` / `Project`
 - `LabelPlusDocument`
-- `ProjectTaskService` 的作用域快照与 `AutomationProtocol` 的 v2 JSON 编解码
+- `ProjectTaskService` 的作用域快照与 `AutomationProtocol` 的 v2/v3 JSON 编解码
 - 相关 UI 模型和委托
 - `tests/LabelTests.cpp`
 
@@ -158,7 +159,8 @@ src/ui/widgets            可复用小控件、主题、对话框窗口标志等
 - `AutomationPythonResolver`：根据偏好设置、内置候选和系统命令解析 Python 解释器，生成“Python 不可用”的用户提示。
 - `ProjectRevisionTracker`：运行会话、单调字段版本与删除墓碑，随原生编辑和撤销发布检查点。
 - `ProjectTaskService`：作用域快照、宿主依赖与权限、取消和单次提交；工作线程不能直接访问活动工程。
-- `AutomationProtocol`：v2 任务范围规划、快照编码和严格输出解码，直接使用稳定 ID；不保留 v1 适配。
+- `AutomationScopePlanner` 规划任务范围；`AutomationProtocol` 负责快照编码和按版本严格解码。直接使用稳定 ID，不保留 v1 适配。
+- `AutomationCommand` 负责 v3 清单、输入与 SDK 启动，`AutomationReview` 负责整批预检和按稳定 ID 定位。
 - 自动化与全文替换共用 `LabelEditController::commitChanges()` 注册批量撤销，详见
   [自动化基础契约](automation-foundation.md)。
 - `SecretStore`：QtKeychain 封装。自动化脚本的 API key 等敏感信息只能通过这里进入系统密钥环。
@@ -182,6 +184,7 @@ src/ui/widgets            可复用小控件、主题、对话框窗口标志等
   延迟刷新不得重新夺回选择、覆盖新编辑器草稿；编辑器是否存在由该控制器判断，不在 MainWindow 重复探测。
 - `MainWindowShortcutController`：显式注册标签工作区后处理标签 / 翻页快捷键，只匹配按键并调用回调，不直接改工程数据；查找与其他表单保持原生键盘行为。翻页不再另设窗口级 QAction 重复截获。
 - `AutomationController`：自动化菜单构建、脚本发现、脚本运行、日志窗口、取消运行和结果派发。不要再把自动化菜单和进程生命周期散落回 `MainWindow`。
+- `AutomationScopeWidget` 选择范围并展示权限；`AutomationReviewPanel` 呈现诊断、文本差异和勾选项。两者不直接修改工程。
 - `ProofreadingController`：校对轮次与批注的交互编排、外部工程选择与异步比较、结果对话框启动和状态更新。`MainWindow` 只提供当前工程、偏好、选择跳转等回调，持久化提交委托 `ReviewRoundEditService`。
 - `ProofreadChangeTableModel` / `ProofreadChangeFilterModel`：校对变更表唯一的数据与筛选/排序入口。对话框不得另存一份“过滤后行号”或用 `QTableWidgetItem` 复制业务状态。
 
@@ -270,11 +273,11 @@ src/ui/widgets            可复用小控件、主题、对话框窗口标志等
 - 同一变更内实现撤销和重做。
 - 未保存修改状态和 UI 刷新与普通编辑保持一致。
 - 标签和分组编辑优先走 `LabelEditController`。
-- 自动化脚本通过 v2 `changes` 提交变更，由 C++ 整批校验后应用，不允许脚本直接改 `.txt` 工程文件。
+- 自动化脚本只返回提案，由 C++ 整批预检、用户勾选后再复核并应用，不允许脚本直接改 `.txt` 工程文件。
 
 ## 自动化脚本边界
 
-自动化采用外部 Python 进程及 v2 SDK，不嵌入解释器，不兼容旧输出文件 API。
+自动化采用外部 Python 进程及 [v3 命令 SDK](../sdk/README.md)，兼容 v2 批处理。桌面资源只携带 SDK 运行代码，不嵌入解释器。
 协议、字段范围和运行时并发规则以 [自动化基础契约](automation-foundation.md) 为准，避免在此重复维护 API 示例。
 桌面扩展的后续演进见 [分阶段实施方案](automation-v3-plan.md)，未交付的接口不作为当前契约。
 
@@ -442,6 +445,7 @@ GUI 项目不应只依赖人工点击。当前测试包括 `LabelQtTests`、`Pro
 - `LabelNavigator` 跨页导航和分组筛选。
 - `AutomationTaskTests` 的稳定身份、字段冲突、线程归属、取消与原子批量提交。
 - `AutomationProtocolTests` 的 v2 严格协议、范围和真实 Python SDK 到共用编辑撤销的端到端测试。
+- `AutomationCommandTests` 的 v3 清单、范围与分组、诊断、审核、版本冲突和外部改动测试。
 - `LabelTableModel`、`PageOrderListModel` 的 `QAbstractItemModelTester` 合约测试。
 - `SessionStateStore` 多选恢复。
 - 缺失图片扫描。

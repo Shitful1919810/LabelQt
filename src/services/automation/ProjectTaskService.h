@@ -32,6 +32,8 @@ struct ProjectTaskRequest {
     QSet<QUuid> writeLabels;
     QSet<ProjectField> readFields{ProjectField::Text};
     QSet<ProjectField> writeFields;
+    // Absent for legacy capture; an empty filter is never interpreted as "all".
+    std::optional<QSet<QUuid>> targetGroups;
     bool allowCreate{false};
     bool readPageOrder{false};
     bool readGroups{false};
@@ -60,6 +62,8 @@ struct ProjectTaskSnapshot {
     QVector<TaskLabelSnapshot> labels;
     QVector<QUuid> pages;
     QHash<QUuid, QString> groups;
+    QVector<QUuid> groupOrder;
+    QVector<QUuid> targetGroups;
     QHash<QUuid, TaskImageSource> imageSources;
     QStringList metadata;
 };
@@ -77,6 +81,9 @@ class ProjectTaskService final : public QObject {
 public:
     ProjectTaskService(ProjectController& project, LabelEditController& editor, QObject* parent = nullptr);
     std::expected<ProjectTaskSnapshot, TaskError> capture(const ProjectTaskRequest& request);
+    std::expected<void, TaskError> preview(QUuid taskId, const QVector<LabelChange>& changes) const;
+    bool sameSession(QUuid session) const;
+    bool diskMatches() const;
     std::expected<ProjectTaskCommitReceipt, TaskError> submit(QUuid taskId, QVector<LabelChange> changes,
                                                               const QString& commandText);
     std::expected<void, TaskError> cancel(QUuid taskId);
@@ -91,6 +98,7 @@ private:
         QHash<QString, FileRevision> assets;
     };
     void prune();
+    std::expected<void, TaskError> validate(const Task& task, const QVector<LabelChange>& changes) const;
     QPointer<ProjectController> m_project;
     QPointer<LabelEditController> m_editor;
     QHash<QUuid, Task> m_tasks;

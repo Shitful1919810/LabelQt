@@ -1,6 +1,5 @@
 #include "services/automation/AutomationProtocol.h"
 
-#include "core/Project.h"
 #include <QCoreApplication>
 #include <QJsonArray>
 #include <cmath>
@@ -94,43 +93,6 @@ std::expected<AutomationTaskSpec, QString> parseTaskSpec(const QJsonObject& obje
     return spec;
 }
 
-std::expected<ProjectTaskRequest, TaskError> plan(const AutomationTaskSpec& spec, const labelqt::core::Project& project,
-                                                  int currentPage, const QVector<int>& selectedLabels)
-{
-    ProjectTaskRequest request;
-    request.readFields = spec.readFields;
-    request.writeFields = spec.writeFields;
-    request.allowCreate = spec.allowCreate;
-    request.readPageOrder = spec.pageOrder;
-    request.readGroups = spec.groups;
-    request.readMetadata = spec.metadata;
-    if (spec.scope == AutomationScope::Project) {
-        for (const auto& page : project.images())
-            request.pages.insert(page.id);
-    }
-    else {
-        if (currentPage < 0 || currentPage >= project.images().size())
-            return std::unexpected(TaskError::InvalidScope);
-        const auto& page = project.images().at(currentPage);
-        if (spec.scope == AutomationScope::CurrentPage)
-            request.pages.insert(page.id);
-        else {
-            for (int index : selectedLabels) {
-                if (index < 0 || index >= page.labels.size() || page.labels.at(index).isDeleted())
-                    return std::unexpected(TaskError::InvalidScope);
-                request.labels.insert(page.labels.at(index).id());
-            }
-        }
-    }
-    if (request.pages.isEmpty() && request.labels.isEmpty())
-        return std::unexpected(TaskError::InvalidScope);
-    if (!request.writeFields.isEmpty() || request.allowCreate) {
-        request.writePages = request.pages;
-        request.writeLabels = request.labels;
-    }
-    return request;
-}
-
 QJsonObject input(const ProjectTaskSnapshot& snapshot, const QJsonObject& parameters, QJsonObject selection)
 {
     QJsonArray labels;
@@ -169,10 +131,17 @@ QJsonObject input(const ProjectTaskSnapshot& snapshot, const QJsonObject& parame
             {"metadata", QJsonArray::fromStringList(snapshot.metadata)}};
 }
 
-std::expected<AutomationTaskResult, QString> result(const QJsonObject& object)
+std::expected<AutomationTaskResult, QString> result(const QJsonObject& object, int expectedVersion)
 {
-    if (!keys(object, {"apiVersion", "taskId", "sessionId", "changes", "summary", "title", "text", "quiet"}) ||
-        object.value("apiVersion") != QJsonValue(version) || !object.value("changes").isArray())
+    QStringList allowed{"apiVersion", "taskId", "sessionId", "changes"};
+    if (expectedVersion == commandVersion)
+        allowed.append("diagnostics");
+    else if (expectedVersion == version)
+        allowed.append({"summary", "title", "text", "quiet"});
+    else
+        return std::unexpected(invalid());
+    if (!keys(object, allowed) || object.value("apiVersion") != QJsonValue(expectedVersion) ||
+        !object.value("changes").isArray())
         return std::unexpected(invalid());
     AutomationTaskResult result;
     result.taskId = id(object.value("taskId"));
@@ -189,8 +158,22 @@ std::expected<AutomationTaskResult, QString> result(const QJsonObject& object)
     result.text = object.value("text").toString();
     result.quiet = object.value("quiet").toBool();
     const auto changes = object.value("changes").toArray();
-    if (changes.size() > 10000)
+    if (object.contains("diagnostics") && !object.value("diagnostics").isArray())
         return std::unexpected(invalid());
+    const auto diagnostics = object.value("diagnostics").toArray();
+    if (changes.size() + diagnostics.size() > 10000)
+        return std::unexpected(invalid());
+    for (const auto& entry : diagnostics) {
+        const auto row = entry.toObject();
+        AutomationDiagnostic d{id(row.value("pageId")), id(row.value("labelId")), row.value("level").toString(),
+                               row.value("code").toString(), row.value("message").toString()};
+        if (!keys(row, {"pageId", "labelId", "level", "code", "message"}) || d.pageId.isNull() || d.labelId.isNull() ||
+            (d.level != "info" && d.level != "warning" && d.level != "error") || d.code.trimmed().isEmpty() ||
+            d.code.size() > 80 || d.message.trimmed().isEmpty() || d.message.size() > 4096 ||
+            d.message.contains(QChar::Null) || d.code.contains(QChar::Null))
+            return std::unexpected(invalid());
+        result.diagnostics.append(d);
+    }
     QSet<QUuid> targets;
     qsizetype textSize = 0;
     for (const auto& entry : changes) {
@@ -235,6 +218,9 @@ std::expected<AutomationTaskResult, QString> result(const QJsonObject& object)
             if (!value.value("deleted").isBool())
                 return std::unexpected(invalid());
             change.deleted = value.value("deleted").toBool();
+            if (expectedVersion == commandVersion &&
+                (!*change.deleted || change.labelId.isNull() || change.text || change.position || change.groupId))
+                return std::unexpected(invalid());
         }
         if ((!change.text && !change.groupId && !change.position && !change.deleted) ||
             (change.labelId.isNull() &&

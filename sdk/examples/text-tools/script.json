@@ -1,0 +1,48 @@
+{
+  "apiVersion": 3,
+  "id": "org.labelqt.texttools",
+  "version": "1.0.0",
+  "name": "文本工具",
+  "commands": [
+    {
+      "id": "normalize",
+      "title": "清理行尾空白",
+      "entry": "tools:normalize",
+      "targets": [
+        "selectedLabels",
+        "currentPage",
+        "pageRange",
+        "project"
+      ],
+      "read": [
+        "label.text"
+      ],
+      "propose": [
+        "label.text"
+      ],
+      "parameters": [
+        {
+          "key": "trimFullWidth",
+          "label": "同时清理全角空格",
+          "type": "boolean",
+          "default": true
+        }
+      ]
+    },
+    {
+      "id": "empty",
+      "title": "检查空标签",
+      "entry": "tools:empty",
+      "targets": [
+        "selectedLabels",
+        "currentPage",
+        "pageRange",
+        "project"
+      ],
+      "read": [
+        "label.text"
+      ],
+      "propose": []
+    }
+  ]
+}

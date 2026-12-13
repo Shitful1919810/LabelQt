@@ -115,8 +115,8 @@ private slots:
         AutomationTaskSpec spec;
         spec.readFields = {ProjectField::Text};
         spec.writeFields = {ProjectField::Text};
-        QVERIFY(!AutomationProtocol::plan(spec, project, 0, {}));
-        const auto request = AutomationProtocol::plan(spec, project, 0, {1});
+        QVERIFY(!AutomationScopePlanner::plan(spec, project, 0, {}));
+        const auto request = AutomationScopePlanner::plan(spec, project, 0, {1});
         QVERIFY(request);
         QVERIFY(request->pages.isEmpty());
         QCOMPARE(request->writeLabels, QSet<QUuid>{project.images()[0].labels[1].id()});
@@ -136,7 +136,7 @@ private slots:
         spec.scope = AutomationScope::CurrentPage;
         spec.writeFields = {ProjectField::Text, ProjectField::Position, ProjectField::Deleted};
         spec.allowCreate = true;
-        const auto request = AutomationProtocol::plan(spec, controller.project(), 0, {});
+        const auto request = AutomationScopePlanner::plan(spec, controller.project(), 0, {});
         QVERIFY(request);
         const auto snapshot = tasks.capture(*request);
         QVERIFY(snapshot);
@@ -189,7 +189,7 @@ private slots:
         AutomationTaskSpec spec;
         spec.readFields = {ProjectField::Text};
         spec.writeFields = {ProjectField::Text};
-        const auto request = AutomationProtocol::plan(spec, controller.project(), 0, {0});
+        const auto request = AutomationScopePlanner::plan(spec, controller.project(), 0, {0});
         QVERIFY(request);
         const auto snapshot = tasks.capture(*request);
         QVERIFY(snapshot);
@@ -221,7 +221,7 @@ private slots:
 
         for (const int index : {0, 2}) {
             const auto& example = examples.at(index);
-            const auto scope = AutomationProtocol::plan(example.task, controller.project(), 0, {});
+            const auto scope = AutomationScopePlanner::plan(example.task, controller.project(), 0, {});
             QVERIFY(scope);
             const auto task = tasks.capture(*scope);
             QVERIFY(task);

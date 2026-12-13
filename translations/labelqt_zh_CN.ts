@@ -4,6 +4,26 @@
 <context>
     <name>AutomationController</name>
     <message>
+        <source>Applied changes to %1 labels.</source>
+        <translation>已修改 %1 个标签。</translation>
+    </message>
+    <message>
+        <source>Apply or discard the pending changes first.</source>
+        <translation>请先应用或丢弃待审核的修改。</translation>
+    </message>
+    <message>
+        <source>Resolve the external project change before applying results.</source>
+        <translation>请先处理工程的外部修改，再应用结果。</translation>
+    </message>
+    <message>
+        <source>Show automation results</source>
+        <translation>显示自动化结果</translation>
+    </message>
+    <message>
+        <source>The project changed or the task expired. Run the command again.</source>
+        <translation>工程已更改或任务已过期。请重新运行命令。</translation>
+    </message>
+    <message>
         <source>Select the pages or labels required by this script.</source>
         <translation>请先选择此脚本需要处理的页面或标签。</translation>
     </message>
@@ -144,6 +164,10 @@
 <context>
     <name>AutomationParameterDialog</name>
     <message>
+        <source>Run</source>
+        <translation>运行</translation>
+    </message>
+    <message>
         <location filename="../src/ui/automation/AutomationParameterDialog.cpp" line="47"/>
         <source>Browse...</source>
         <translation>浏览...</translation>
@@ -167,6 +191,164 @@
         <location filename="../src/ui/automation/AutomationParameterDialog.cpp" line="173"/>
         <source>Automation Parameters</source>
         <translation>自动化参数</translation>
+    </message>
+</context>
+<context>
+    <name>AutomationReviewPanel</name>
+    <message>
+        <source>Add</source>
+        <translation>新增</translation>
+    </message>
+    <message>
+        <source>Apply checked (%1)</source>
+        <translation>应用勾选项 (%1)</translation>
+    </message>
+    <message>
+        <source>Automation results</source>
+        <translation>自动化结果</translation>
+    </message>
+    <message>
+        <source>Changes: %1    Diagnostics: %2</source>
+        <translation>修改：%1    诊断：%2</translation>
+    </message>
+    <message>
+        <source>Clear selection</source>
+        <translation>清空勾选</translation>
+    </message>
+    <message>
+        <source>Delete</source>
+        <translation>删除</translation>
+    </message>
+    <message>
+        <source>Details</source>
+        <translation>详情</translation>
+    </message>
+    <message>
+        <source>Discard</source>
+        <translation>丢弃</translation>
+    </message>
+    <message>
+        <source>Dismiss</source>
+        <translation>关闭</translation>
+    </message>
+    <message>
+        <source>Empty text</source>
+        <translation>空文本</translation>
+    </message>
+    <message>
+        <source>Error</source>
+        <translation>错误</translation>
+    </message>
+    <message>
+        <source>Info</source>
+        <translation>提示</translation>
+    </message>
+    <message>
+        <source>Label</source>
+        <translation>标签</translation>
+    </message>
+    <message>
+        <source>Long text preview truncated.</source>
+        <translation>文本过长，预览已截断。</translation>
+    </message>
+    <message>
+        <source>Modify</source>
+        <translation>修改</translation>
+    </message>
+    <message>
+        <source>Page</source>
+        <translation>页面</translation>
+    </message>
+    <message>
+        <source>Result</source>
+        <translation>结果</translation>
+    </message>
+    <message>
+        <source>Select all</source>
+        <translation>全选</translation>
+    </message>
+    <message>
+        <source>Warning</source>
+        <translation>警告</translation>
+    </message>
+</context>
+<context>
+    <name>AutomationScopeWidget</name>
+    <message>
+        <source>Add labels</source>
+        <translation>新增标签</translation>
+    </message>
+    <message>
+        <source>Current page</source>
+        <translation>当前页</translation>
+    </message>
+    <message>
+        <source>Delete labels</source>
+        <translation>删除标签</translation>
+    </message>
+    <message>
+        <source>Entire project</source>
+        <translation>整个工程</translation>
+    </message>
+    <message>
+        <source>Group</source>
+        <translation>分组</translation>
+    </message>
+    <message>
+        <source>Group list</source>
+        <translation>分组列表</translation>
+    </message>
+    <message>
+        <source>Groups</source>
+        <translation>筛选分组</translation>
+    </message>
+    <message>
+        <source>IDs only</source>
+        <translation>仅标识符</translation>
+    </message>
+    <message>
+        <source>No matching targets</source>
+        <translation>没有符合条件的对象</translation>
+    </message>
+    <message>
+        <source>Page range</source>
+        <translation>页面范围</translation>
+    </message>
+    <message>
+        <source>Pages: %1    Labels: %2</source>
+        <translation>页数：%1    标签数：%2</translation>
+    </message>
+    <message>
+        <source>Position</source>
+        <translation>坐标</translation>
+    </message>
+    <message>
+        <source>Proposes: %1</source>
+        <translation>可提议修改：%1</translation>
+    </message>
+    <message>
+        <source>Read only</source>
+        <translation>只读</translation>
+    </message>
+    <message>
+        <source>Reads: %1</source>
+        <translation>读取：%1</translation>
+    </message>
+    <message>
+        <source>Selected labels</source>
+        <translation>选中的标签</translation>
+    </message>
+    <message>
+        <source>Target</source>
+        <translation>处理范围</translation>
+    </message>
+    <message>
+        <source>Text</source>
+        <translation>文本</translation>
+    </message>
+    <message>
+        <source>to</source>
+        <translation>至</translation>
     </message>
 </context>
 <context>

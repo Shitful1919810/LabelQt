@@ -106,7 +106,7 @@ labelqt_enable_warnings(ProductWorkflowTests)
 add_test(NAME ProductWorkflowTests COMMAND $<TARGET_FILE:ProductWorkflowTests>)
 set_tests_properties(ProductWorkflowTests PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 
-foreach(test_name IN ITEMS PreferenceStoreTests RecordStorageTests ResourceUiTests UiInteractionTests ReviewRoundTests PersistenceReviewTests)
+foreach(test_name IN ITEMS PreferenceStoreTests RecordStorageTests ResourceUiTests UiInteractionTests ReviewRoundTests PersistenceReviewTests AutomationCommandTests)
     qt_add_executable(${test_name} ${test_name}.cpp)
     target_link_libraries(${test_name} PRIVATE LabelQtTestSupport)
     target_compile_definitions(${test_name} PRIVATE LABELQT_SOURCE_DIR="${CMAKE_SOURCE_DIR}")

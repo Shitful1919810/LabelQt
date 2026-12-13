@@ -4,11 +4,42 @@
 #include "core/ProjectIdentityService.h"
 #include <QCoreApplication>
 #include <QSet>
-#include <algorithm>
 #include <cmath>
 #include <utility>
 
 namespace labelqt::services {
+namespace {
+// A batch can cover thousands of labels. Build each touched page's index once,
+// never cache row numbers across a mutation or an undo/redo boundary.
+class BatchIndex {
+public:
+    explicit BatchIndex(const labelqt::core::Project& project) : m_pages(project.images())
+    {
+        for (int i = 0; i < m_pages.size(); ++i)
+            m_pageRows.insert(m_pages.at(i).id, i);
+    }
+
+    QPair<int, int> locate(const LabelChange& change)
+    {
+        const int page = m_pageRows.value(change.pageId, -1);
+        if (page < 0 || change.labelId.isNull())
+            return {page, -1};
+        if (!m_labelRows.contains(page)) {
+            const auto& labels = m_pages.at(page).labels;
+            auto& rows = m_labelRows[page];
+            rows.reserve(labels.size());
+            for (int i = 0; i < labels.size(); ++i)
+                rows.insert(labels.at(i).id(), i);
+        }
+        return {page, m_labelRows[page].value(change.labelId, -1)};
+    }
+
+private:
+    const QVector<labelqt::core::ImageEntry>& m_pages;
+    QHash<QUuid, int> m_pageRows;
+    QHash<int, QHash<QUuid, int>> m_labelRows;
+};
+} // namespace
 
 std::expected<bool, QString> LabelEditController::replaceTexts(const QByteArray& revision,
                                                                QVector<LabelTextReplacement> edits,
@@ -44,8 +75,8 @@ std::expected<bool, QString> LabelEditController::replaceTexts(const QByteArray&
     return !committed->changedLabels.isEmpty();
 }
 
-std::expected<LabelCommitReceipt, LabelCommitError> LabelEditController::commitChanges(QVector<LabelChange> changes,
-                                                                                       const QString& commandText)
+std::expected<QVector<LabelEditController::CommittedLabelChange>, LabelCommitError>
+LabelEditController::prepareChanges(const QVector<LabelChange>& changes) const
 {
     if (QThread::currentThread() != m_ownerThread)
         return std::unexpected(LabelCommitError::WrongThread);
@@ -54,9 +85,10 @@ std::expected<LabelCommitReceipt, LabelCommitError> LabelEditController::commitC
     QVector<CommittedLabelChange> committed;
     QSet<QUuid> seen;
     const auto& pages = std::as_const(m_project).images();
+    BatchIndex index(m_project);
     for (auto change : changes) {
-        const auto page = std::ranges::find(pages, change.pageId, &labelqt::core::ImageEntry::id);
-        if (page == pages.end())
+        const auto [page, row] = index.locate(change);
+        if (page < 0)
             return std::unexpected(LabelCommitError::InvalidIdentity);
         if (change.text && !labelqt::core::LabelPlusDocument::validateLabelText(*change.text))
             return std::unexpected(LabelCommitError::InvalidChange);
@@ -74,8 +106,10 @@ std::expected<LabelCommitReceipt, LabelCommitError> LabelEditController::commitC
             committed.append({change, {}, std::move(label)});
             continue;
         }
-        const auto label = std::ranges::find(page->labels, change.labelId, &labelqt::core::Label::id);
-        if (label == page->labels.end() || label->isDeleted() || seen.contains(change.labelId))
+        if (row < 0 || seen.contains(change.labelId))
+            return std::unexpected(LabelCommitError::InvalidChange);
+        const auto* label = &pages.at(page).labels.at(row);
+        if (label->isDeleted())
             return std::unexpected(LabelCommitError::InvalidChange);
         seen.insert(change.labelId);
         LabelChange reverse;
@@ -100,6 +134,21 @@ std::expected<LabelCommitReceipt, LabelCommitError> LabelEditController::commitC
         if (change.text || change.groupId || change.position || change.deleted)
             committed.append({std::move(change), std::move(reverse), {}});
     }
+    return committed;
+}
+
+bool LabelEditController::validateChanges(const QVector<LabelChange>& changes) const
+{
+    return prepareChanges(changes).has_value();
+}
+
+std::expected<LabelCommitReceipt, LabelCommitError> LabelEditController::commitChanges(QVector<LabelChange> changes,
+                                                                                       const QString& commandText)
+{
+    const auto prepared = prepareChanges(changes);
+    if (!prepared)
+        return std::unexpected(prepared.error());
+    const auto& committed = *prepared;
     LabelCommitReceipt receipt;
     for (const auto& item : committed) {
         receipt.changedLabels.append(item.forward.labelId);
@@ -136,21 +185,20 @@ std::expected<LabelCommitReceipt, LabelCommitError> LabelEditController::commitC
 bool LabelEditController::applyCommittedChanges(const QVector<CommittedLabelChange>& changes, bool forward)
 {
     QVector<QPair<int, int>> locations;
-    const auto& pages = std::as_const(m_project).images();
+    BatchIndex index(m_project);
+    QHash<int, QSet<QUuid>> removals;
     for (const auto& item : changes) {
-        const auto page = std::ranges::find(pages, item.forward.pageId, &labelqt::core::ImageEntry::id);
-        if (page == pages.end())
-            return false;
-        const auto label = std::ranges::find(page->labels, item.forward.labelId, &labelqt::core::Label::id);
-        const bool found = label != page->labels.end();
+        const auto location = index.locate(item.forward);
+        const bool found = location.second >= 0;
         const bool shouldExist = !item.addition || !forward;
-        if (found != shouldExist)
+        if (location.first < 0 || found != shouldExist)
             return false;
         const auto& change = forward ? item.forward : item.reverse;
         if (change.groupId && m_project.groupName(*change.groupId).isEmpty())
             return false;
-        locations.append(
-            {static_cast<int>(page - pages.begin()), found ? static_cast<int>(label - page->labels.begin()) : -1});
+        locations.append(location);
+        if (item.addition && !forward)
+            removals[location.first].insert(item.forward.labelId);
     }
     // Resolve the entire replay first. No partially applied undo if a host invariant was violated.
     for (qsizetype i = 0; i < changes.size(); ++i) {
@@ -159,8 +207,6 @@ bool LabelEditController::applyCommittedChanges(const QVector<CommittedLabelChan
         if (item.addition) {
             if (forward)
                 page.labels.append(*item.addition);
-            else
-                page.labels.removeIf([&item](const auto& label) { return label.id() == item.addition->id(); });
             continue;
         }
         const auto& change = forward ? item.forward : item.reverse;
@@ -174,6 +220,9 @@ bool LabelEditController::applyCommittedChanges(const QVector<CommittedLabelChan
         if (change.deleted)
             label.setDeleted(*change.deleted);
     }
+    // Keep the preflight row indices valid until all updates are done.
+    for (auto it = removals.cbegin(); it != removals.cend(); ++it)
+        m_project.images()[it.key()].labels.removeIf([&](const auto& label) { return it->contains(label.id()); });
     return true;
 }
 

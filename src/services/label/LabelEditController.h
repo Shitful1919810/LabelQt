@@ -84,6 +84,7 @@ public:
     void registerLabelGroupUndo(int imageIndex, int labelIndex, const QString& oldGroup, const QString& newGroup);
     std::expected<bool, QString> replaceTexts(const QByteArray& revision, QVector<LabelTextReplacement> edits,
                                               const QString& commandText);
+    bool validateChanges(const QVector<LabelChange>& changes) const;
     std::expected<LabelCommitReceipt, LabelCommitError> commitChanges(QVector<LabelChange> changes,
                                                                       const QString& commandText);
 
@@ -96,6 +97,7 @@ private:
         LabelChange reverse;
         std::optional<labelqt::core::Label> addition;
     };
+    std::expected<QVector<CommittedLabelChange>, LabelCommitError> prepareChanges(const QVector<LabelChange>& changes) const;
     bool applyCommittedChanges(const QVector<CommittedLabelChange>& changes, bool forward);
     void applyLabelGroup(int imageIndex, int labelIndex, const QString& group);
     void applyLabelPosition(int imageIndex, int labelIndex, QPointF normalizedPosition);

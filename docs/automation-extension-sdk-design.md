@@ -1,7 +1,7 @@
 # 面向第三方开发者的自动化扩展 API 与 SDK 设计
 
 日期：2026-09-06。状态：SDK/协议设计稿；[宿主侧基础契约](automation-foundation.md) 已实现，
-最小原生 v2 批处理 SDK 已实现，接口以 [开发指南](automation-scripting.md) 为准。
+当前接口以 [v3 普通命令及审核](../sdk/README.md) 和 [v2 批处理](automation-scripting.md) 为准。
 本稿的持续通信/profile/审核 SDK 示例仍为后续设计，不是现行接口。
 
 本文细化 [自动化功能演进分析](automation-evolution-proposal.md)，重点讨论“用户能够自行开发扩展”这一要求。下文的类型、清单、命令、目录和 Python 示例均为拟议 API，不是当前版本已经提供的功能；现行接口仍以 [脚本开发指南](automation-scripting.md) 为准。
@@ -461,7 +461,7 @@ schema 与规范是公开字段的单一来源，Python 类型和 C++ DTO/解析
 
 语义化版本的前提是明确公开 API，本设计将字段、生命周期与错误语义都计入该承诺，而非只看 Python 函数是否存在。[Semantic Versioning](https://semver.org/)
 
-本次分支为明确的不兼容重建，仅支持 v2；未来协议废弃应提供迁移指南和诊断，不引入按旧行号猜测目标的适配。
+当前提供 v3 普通命令和 v2 批处理；未来协议废弃应提供迁移指南和诊断，不引入按旧行号猜测目标的适配。
 
 ## 11. 安装、权限与发行边界
 

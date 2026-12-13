@@ -58,7 +58,7 @@ Android 的 7z 解码使用固定版本 liblzma，依赖和许可见 [移植依�
 - 页面管理支持累计待处理目标、局部撤销、范围与问题筛选，以及直接指定缺失图片。
 - 支持工程全文查找、分组和页码范围、替换预览与整批撤销。
 - 校对支持原译稿/完成稿快照、独立标签及页面批注、彩色审阅状态和筛选后导出 HTML 或 PDF 报告；外部工程对比支持人工配对。见 [校对轮次说明](docs/proofreading-rounds.md)。
-- 支持通过“自动化”菜单运行外部 Python 自动化脚本，提供原生 v2 批处理 SDK 和开发示例；旧 OCR/AI 翻译脚本已移除。
+- 支持通过“自动化”菜单运行外部 Python 命令，按页和分组批处理、定位诊断、勾选并应用修改。提供 v3 SDK、离线示例及 v2 批处理兼容入口。
 - 偏好设置窗口支持通过系统字体选择器分别调整标签列表和大文本编辑框字体。
 - 支持通过偏好设置启用内置 Breeze 风格 QSS 主题。
 - 提供简体中文、繁体中文、日文和英文界面文本，并使用 Qt Linguist 工作流生成翻译资源。
@@ -66,7 +66,7 @@ Android 的 7z 解码使用固定版本 liblzma，依赖和许可见 [移植依�
 
 ## 当前状态
 
-本分支在基础编辑、合并、页面管理和校对功能之上重建自动化 v2 接口，与此前发行版的脚本 API 不兼容。新 OCR/AI 后端、持续通信和候选审核仍待实现。
+自动化已支持命令审核，不兼容 v1 脚本。新 OCR/AI 后端和持续通信尚未实现。
 
 ## 致谢
 
@@ -179,10 +179,10 @@ cpack --config build/linux/release/CPackConfig.cmake -G DEB
 
 生成实验性 `.deb` 通常需要 Debian/Ubuntu 环境中的 `dpkg-dev` / `fakeroot`，生成正式 `.rpm` 通常需要
 `rpm-build`。安装包会包含
-`labelqt` 可执行文件、桌面入口、图标、许可证和第三方声明。默认偏好设置由程序内置提供；Python、OCR 模型、
+`labelqt` 可执行文件、桌面入口、图标、许可证和第三方声明。默认偏好设置由程序内置提供；
 Python 运行时、OCR 模型与自动化脚本依赖不会被打包。默认会把官方自动化脚本安装到
 `/usr/share/labelqt/scripts/official`；配置时传入 `-DLABELQT_INSTALL_OFFICIAL_AUTOMATION_SCRIPTS=OFF`
-可以生成完全不含自动化脚本的原生包。Linux 静态构建目前没有受支持的正式目标，后续即使加入也应先作为
+可排除官方脚本目录，桌面程序仍含 v3 SDK 运行代码。Linux 静态构建目前没有受支持的正式目标，后续即使加入也应先作为
 实验性便携构建验证。
 
 ### Windows
@@ -474,22 +474,23 @@ cmake --build --preset windows-vs-release --target deploy_windows
 
 ## 自动化脚本
 
-本分支仅支持原生 v2 任务协议：按整个工程、当前页或所选 Label 捕获稳定 ID 快照，
-Python 返回字段变更，宿主验证权限与版本后一次性应用并注册撤销。无选中内容时不会自动扩大范围。
+新扩展推荐 v3：用普通 Python 函数处理所选标签、当前页、页区间或整个工程，可按分组过滤。
+无选中内容时不会自动扩大范围。v2 和 v3 均须在“自动化结果”中勾选应用，支持一次撤销。
 旧 v1 SDK、页名/行号 API 及旧 OCR/翻译脚本已移除，不提供兼容转换。
 
 通过“自动化 > 打开用户脚本目录”安装自定义脚本；每个目录包含 `script.json` 和 Python 入口。
 在偏好设置中配置 Python 3.10+、参数、依赖安装和日志。
 当前使用独立 Python 进程与一次性输入/输出文件，运行期间仍保护工程编辑。
-常驻 worker、双向 IPC、候选审核及按页并行界面尚未实现。
+审核期间可编辑工程；应用时会复核原任务依赖和磁盘工程。常驻 worker、双向 IPC 及运行时按页并行尚未实现。
 
-- [开发指南与 v2 SDK](docs/automation-scripting.md)：清单、范围、输入/输出、SDK 用法、密钥与示例。
+- [v3 SDK 与示例](sdk/README.md)：安装本地命令、构建 wheel、静态校验、离线试跑及 API。可直接试用 [文本工具](sdk/examples/text-tools)。
+- [v2 兼容指南](docs/automation-scripting.md)：清单、范围、输入/输出、SDK 用法、密钥与示例。
 - [宿主基础契约](docs/automation-foundation.md)：身份、版本、依赖、统一提交与线程规则。
 - [第三方自动化实施计划](docs/automation-v3-plan.md)：v2 加固、命令审核、分组编辑、翻译与自动打标的交付顺序。
 - `scripts/official/test` 提供字数统计、所选文本处理和新增标签示例，仅用于开发构建，不进入发行包。
 - `scripts/official/sdk/labelqt_task.py` 仅依赖 Python 标准库；没有捆绑模型或网络服务。
 
-密钥由 QtKeychain 按安装位置和命令隔离，仅注入对应脚本，不传给依赖安装进程。
+v3 普通命令无密钥字段。v2 密钥由 QtKeychain 按安装位置和命令隔离，仅注入对应脚本，不传给依赖安装进程。
 从旧版升级时请重新绑定密钥，检查脚本是否依赖隐式读取写入字段，详见开发指南。
 只运行可信脚本：独立进程隔离不等于磁盘/网络访问沙箱。
 
@@ -529,6 +530,7 @@ translations    Qt Linguist 翻译源文件
 tests           Qt Test 单元测试
 docs            架构与开发文档
 scripts         开发辅助脚本，以及 official/custom 自动化脚本目录
+sdk             v3 Python 命令 SDK、CLI、示例与离线测试数据
 ```
 
 更多开发约定请参见：

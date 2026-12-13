@@ -1,7 +1,7 @@
 # 自动化 API 边界、Python 运行位置与工程访问模型
 
 日期：2026-09-06。状态：第二轮决策稿；[身份、版本与任务提交底座](automation-foundation.md) 已实现，
-原生 v2 批处理 SDK 见 [开发指南](automation-scripting.md)；本文的持续通信、任务审核和领域工作流仍为后续设计。
+已实现 [v3 普通命令及审核](../sdk/README.md) 和 [v2 批处理](automation-scripting.md)；本文的持续通信和领域工作流仍为后续设计。
 
 本稿不以旧脚本或现有 C++ 类为架构约束。它补充并修订 [总体方案](automation-evolution-proposal.md) 与 [扩展 SDK 设计](automation-extension-sdk-design.md)：先确定理想的公开契约，再考虑迁移，而不是把当前能做的事情直接定义成最终 API 上限。
 

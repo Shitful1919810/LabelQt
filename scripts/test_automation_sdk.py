@@ -10,6 +10,82 @@ from devtool import validate_manifest
 sys.path.insert(0, str(pathlib.Path(__file__).parent / "official" / "sdk"))
 from labelqt_task import Task
 
+SDK = pathlib.Path(__file__).resolve().parents[1] / "sdk"
+sys.path.insert(0, str(SDK))
+from labelqt.cli import test_command as run_fixture, validate
+
+
+class CommandTests(unittest.TestCase):
+    examples = SDK / "examples"
+    package = examples / "text-tools"
+
+    def setUp(self):
+        self.fixture = json.loads((self.examples / "fixture.json").read_bytes())
+        self.commands = validate(self.package)
+
+    def test_examples(self):
+        normalize = self.commands["normalize"]
+        result = run_fixture(self.package, normalize, self.fixture)
+        self.assertEqual([row["text"] for row in result["changes"]], ["  第一行\n第二行", "第 2 页"])
+        self.assertEqual(result["diagnostics"], [])
+        result = run_fixture(self.package, self.commands["empty"], self.fixture)
+        self.assertEqual(result["changes"], [])
+        self.assertEqual(result["diagnostics"][0]["code"], "empty_text")
+        with self.assertRaises(ValueError):
+            run_fixture(self.package, normalize | {"propose": []}, self.fixture)
+        with self.assertRaises(ValueError):
+            run_fixture(self.package, normalize, self.fixture | {"parameters": {"trimFullWidth": 1}})
+
+    def test_validate_does_not_import(self):
+        with tempfile.TemporaryDirectory() as root:
+            package = pathlib.Path(root)
+            path = package / "script.json"
+            entry = package / "tools.py"
+            data = json.loads((self.package / path.name).read_bytes())
+            data["commands"] = [self.commands["normalize"]]
+            path.write_text(json.dumps(data), encoding="utf-8")
+            entry.write_text("raise RuntimeError('imported')\ndef normalize(ctx): pass\n", encoding="utf-8")
+            self.assertFalse(validate_manifest(path, package))
+            entry.write_text("def normalize(ctx, extra): pass\n", encoding="utf-8")
+            self.assertTrue(validate_manifest(path, package))
+            entry.write_text("def normalize(ctx): pass\n", encoding="utf-8")
+            for change in ({"read": ["metadata"]}, {"targets": []}, {"entry": "../tools:normalize"},
+                           {"propose": ["label.create"]}, {"unknown": True}):
+                data["commands"] = [self.commands["normalize"] | change]
+                path.write_text(json.dumps(data), encoding="utf-8")
+                self.assertTrue(validate_manifest(path, package))
+
+    def test_typed_parameters_and_proposals(self):
+        cmd = self.commands["normalize"] | {
+            "parameters": [{"type": "group", "key": "group"}],
+            "propose": ["label.text", "label.group", "label.position", "label.delete", "label.create"],
+            "targets": ["project"],
+        }
+        with tempfile.TemporaryDirectory() as root:
+            package = pathlib.Path(root)
+            entry = package / "tools.py"
+            entry.write_text("""
+def normalize(ctx):
+    group = ctx.params["group"]
+    a, b, _ = ctx.targets.labels
+    assert group.name == "框内" and a.group is None
+    ctx.edit.set_text(a, "")
+    ctx.edit.move(a, (0.25, 0.75))
+    ctx.edit.set_group(a, group)
+    ctx.edit.delete(b)
+    ctx.edit.create_label(a.page, text="new", group=group, position=(0, 1))
+""", encoding="utf-8")
+            rows = run_fixture(package, cmd, self.fixture)["changes"]
+            self.assertEqual(len(rows), 3)
+            self.assertEqual(rows[0]["text"], "")
+            self.assertEqual(rows[0]["groupId"], rows[2]["groupId"])
+            self.assertTrue(rows[1]["deleted"])
+            self.assertNotIn("labelId", rows[2])
+            with entry.open("a", encoding="utf-8") as file:
+                file.write('    ctx.edit.set_text(b, "bad")\n')
+            with self.assertRaisesRegex(ValueError, "deletion"):
+                run_fixture(package, cmd, self.fixture)
+
 
 class ManifestTests(unittest.TestCase):
     def test_validate_bindings_and_write_only_fields(self):

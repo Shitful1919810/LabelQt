@@ -1,7 +1,7 @@
 # 自动化基础契约（已实现）
 
 本分支先实现稳定身份、运行期版本、作用域快照、任务依赖和统一提交入口。
-现已接入原生 v2 批处理协议与 Python SDK；持续通信/常驻 worker 仍见后续 [API 边界](automation-api-boundaries.md)。
+当前支持 [v3 命令 SDK](../sdk/README.md) 与 v2 批处理，两者共用审核和提交路径。持续通信/常驻 worker 仍见后续 [API 边界](automation-api-boundaries.md)。
 
 ## 模块边界
 
@@ -12,7 +12,9 @@
 | `services/project/ProjectController` | 活动工程所有者；发布原生编辑、保存、加载、恢复的版本边界 |
 | `services/automation/ProjectTaskService` | 创建任务、只读值快照、宿主依赖记录、权限/冲突校验、取消、单次提交 |
 | `services/label/LabelEditController` | 类型化 `LabelChange` 校验、原子批量编辑、一次撤销/重做及编辑通知 |
-| `services/automation/AutomationProtocol` | 原生 v2 范围规划、快照编码、严格结果解码，直接产生 LabelChange |
+| `services/automation/AutomationScopePlanner` | 将选择、页面范围、分组和清单声明转换为稳定 ID 请求 |
+| `services/automation/AutomationProtocol` / `AutomationCommand` | 共用值快照编码、按版本严格解码；后者负责 v3 清单、输入和 SDK 启动 |
+| `services/automation/AutomationReview` | 预检整份提案和诊断，生成只读结果行，按 ID 重新定位目标 |
 
 `MainWindow` 不再持有自动化专属的修改和撤销路径。全文替换和自动化批量写入共享
 `LabelEditController::commitChanges()`；交互编辑仍保留原有的选择/焦点通知语义。
@@ -46,6 +48,9 @@
 
 任务显式声明读取范围 `pages` / `labels` 和写入范围 `writePages` / `writeLabels`。
 v2 脚本通过 `scope` 在整个工程、当前页和所选 Label 中选择一种，由宿主规划具体范围。
+v3 声明可用的 `targets`，由用户选择一种范围（另支持连续页区间）和来源组集合。
+清空分组不表示全选；默认全选独立于主窗口过滤。只返回目标中未删除的标签，按工程阅读顺序排列。
+筛选后的现有标签可以移入其他已有组，新建标签只能落在所选组内。选择标签时不授权创建。
 可写范围必须属于快照范围。另行声明 `readFields` / `writeFields` 和 `allowCreate`。
 默认没有任何写权限；读到的参考页并不会自动成为修改目标。
 文本、位置、标签所属组只按 `readFields` 投影，版本依赖取读写并集；盲写仍会与并发修改冲突。
@@ -58,7 +63,9 @@ ID、所属页与删除标志是 v2 结构字段。读取分组、组成员、�
 不保存容器内部地址，因此普通对比快照的写时复制和释放不会破坏表格绑定。
 
 `readPageOrder`、`readGroups`、`readMetadata` 是显式依赖。按页查询自动依赖该页标签序列，
-因此页内增删/重排会使旧页快照过期；按 Label 查询不依赖无关标签的位置和数量。
+因此页内增删/重排会使旧页快照过期。v2 按 Label 查询不依赖无关标签的位置和数量；
+v3 按阅读顺序输出，即使只选几个标签也依赖目标页的标签序列、页序、分组目录和筛选所需的组归属。
+允许删除时对目标标签的全部内容建立依赖，但不扩大脚本可见字段。
 任务读取 `ImageSource` 时，还记录对应文件的 SHA-256，并在提交时复核，防止路径不变但图片被替换。
 这一步有实际文件 IO 成本，不读取图片的文本任务不要申请该字段。
 
@@ -79,8 +86,13 @@ ID、所属页与删除标志是 v2 结构字段。读取分组、组成员、�
 2. 向工作线程/进程发送快照值，不发送 `Project&`、Label 指针或窗口指针。
 3. 算法返回 `LabelChange` 列表。空 `labelId` 表示新增，ID 由宿主生成；未指定字段保持不变。
 4. 用以 `ProjectTaskService` 为接收上下文的 queued 调用将结果交回所有者线程。
-5. `submit()` 消耗任务凭证，检查会话、期限、全部读依赖、目标权限、文件摘要和完整变更列表。
-6. 全部通过才调用编辑控制器，注册一条撤销记录，然后通知界面。无效项不再跳过后部分执行。
+5. `AutomationReview::prepare` 先调用不消耗凭证的 `preview()`，验证整份提案、可保存性和诊断范围。
+   审核面板只持有结果值和任务标识；读写权限、原始依赖保留在任务服务。纯诊断不保留写任务。
+6. 进程结束后释放编辑保护。关闭面板仅隐藏结果；丢弃或更换工程会话时释放任务。一次只审核一批修改。
+7. 应用前先提交活动编辑框草稿、复核会话及 TXT 磁盘摘要。外部文件变动先交由现有流程处理。
+   `submit()` 消耗凭证，复核原任务全部依赖、有效期、图片摘要及勾选项权限。用户取消勾选不缩小读依赖。
+8. 全部通过才调用编辑控制器，注册一条撤销记录，然后通知界面。预检与提交共用批量变更准备逻辑；
+   批次内按需建立页面和标签索引，撤销、重做时重新解析稳定 ID。
 
 成功返回 `ProjectTaskCommitReceipt`：任务/会话 ID、完成时版本，以及变更和新建 Label 的 ID。
 调用方无需猜测新增 Label 的行号；新任务通过 ID 继续查询即可。
@@ -93,8 +105,8 @@ ID、所属页与删除标志是 v2 结构字段。读取分组、组成员、�
 取消与提交按宿主事件队列顺序处理；取消后迟到的结果、同一任务的第二次提交均拒绝。
 以服务 QObject 为上下文的排队调用会在其销毁后失效；调用方仍须负责工作线程/进程的停机和生命周期。
 
-当前界限：最多 64 个存活任务、30 分钟有效期、一次最多 10,000 项变更及 4 Mi 个 UTF-16 文本单元；
-进程 runner 的 JSON 文件读取上限为 16 MiB（清单和返回文件均适用）。
+当前界限：最多 64 个存活任务、从捕获起 30 分钟有效期、一次最多 10,000 项变更与诊断及 4 Mi 个 UTF-16 变更文本单元；
+清单上限 1 MiB，返回文件上限 16 MiB。
 失败提交也消耗凭证；要重算或重新审批，重新获取任务快照。
 
 ## 既有功能联动
@@ -119,19 +131,18 @@ ID、所属页与删除标志是 v2 结构字段。读取分组、组成员、�
 原生页面/元数据写入仍须经所属工作流发布 `markDirty()` 检查点，且撤销和重做都要发布；
 不要跨检查点缓存活动工程中的可写元素引用。新增写入路径需要对应 ABA/撤销回归测试。
 
-## v2 脚本与后续阶段
+## 脚本与后续阶段
 
 已删除旧 SDK、旧 OCR/翻译脚本、`AutomationOperationApplier`、
 `AutomationOperationTranslator` 和 `MainWindow::applyAutomationOperations`。
-v2 runner 只接收 `ProjectTaskSnapshot`，不接收或长期持有 `Project`。
-脚本清单必须声明范围/字段，结果按 UUID 直接解码为 `LabelChange` 并交任务服务提交。
+runner 只接收 `ProjectTaskSnapshot`，不接收或长期持有 `Project`。
+脚本清单必须声明范围/字段，结果按 UUID 直接解码为 `LabelChange` 并交任务服务预检。
 协议和 SDK 说明见 [自动化开发指南](automation-scripting.md)。开发顺序以 [第三方自动化实施方案](automation-v3-plan.md) 为准。
 清单解析器统一处理脚本发现、入口约束及安装摘要复核。运行器负责分阶段建立环境和临时目录；
 批量编辑在创建撤销命令之前复用 `LabelPlusDocument::validateLabelText`，拒绝 TXT 无法保存的标签文本。
 
 当前仍是独立进程、一次输入/输出文件和全局编辑保护，不提供运行期再 capture、
-逐步提交或常驻模型。接下来的独立工作包括 worker/双向 IPC、SDK 打包与工具链、
-授权/候选审核 UI、素材固定快照、任务调度和有选择地解除界面编辑保护。
+逐步提交或常驻模型。后续工作包括分组与排序事务、模型提供者、素材固定快照、任务调度和有选择地解除运行期编辑保护。
 图片摘要复核不等于文件锁，也不是对外部进程任意文件写入的安全沙箱。
 
 ## 验证
@@ -139,6 +150,7 @@ v2 runner 只接收 `ProjectTaskSnapshot`，不接收或长期持有 `Project`�
 `AutomationTaskTests` 覆盖 ID round-trip/复制/软删除/外部编辑、作用域与字段冲突、ABA、页面排序、
 单次提交/批量撤销、权限拒绝、取消与排队交付、线程归属及旧输出拒绝。
 `AutomationProtocolTests` 覆盖 v2 格式、范围和 Python SDK 端到端提交。
+`AutomationCommandTests` 覆盖 v3 清单、范围、Python 往返、只读诊断、勾选提交、丢弃、冲突、外部修改与切换工程。
 另运行 `ProductWorkflowTests`、`PersistenceSafetyTests`、`LabelQtTests` 和校对表格模型测试，
 确认恢复、重命名、查找、修订与已有交互没有因身份持久化而回归。
 

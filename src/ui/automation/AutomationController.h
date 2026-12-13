@@ -18,6 +18,7 @@
 #include <optional>
 
 class AutomationRunDialog;
+class AutomationReviewPanel;
 class QAction;
 class QMenu;
 class QWidget;
@@ -30,7 +31,7 @@ public:
         std::function<bool()> isProjectEmpty;
         std::function<void()> commitActiveTextInput;
         std::function<const labelqt::core::Project&()> project;
-        std::function<QStringList()> groups;
+        std::function<void(int, int)> revealLabel;
         std::function<QVector<labelqt::core::LabelGroupStyle>()> groupStyles;
         std::function<int()> currentImageIndex;
         std::function<std::optional<QRectF>()> selection;
@@ -48,6 +49,8 @@ public:
         m_taskService = service;
     }
     void refreshScripts();
+    void addSelectionCommands(QMenu& menu);
+    void invalidateOldReview();
     const QVector<labelqt::services::AutomationScript>& scripts() const noexcept;
     bool isRunning() const noexcept;
 
@@ -68,11 +71,16 @@ private:
     void updateMenuEnabledState();
     void runScript(labelqt::services::AutomationScript script);
     void openUserScriptFolder();
+    void applyReview();
+    void discardReview();
+    QString taskError(labelqt::services::TaskError error) const;
     void finishScript(const std::shared_ptr<Run>& run, const labelqt::services::AutomationRunResult& result);
     void finishRun(const std::shared_ptr<Run>& run);
 
     QPointer<QWidget> m_window;
-    QMenu* m_menu{nullptr};
+    QPointer<AutomationReviewPanel> m_review;
+    bool m_applying{false};
+    QPointer<QMenu> m_menu;
     QAction* m_cancelAction{nullptr};
     Callbacks m_callbacks;
     labelqt::core::AppPreferences m_preferences;
