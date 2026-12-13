@@ -47,6 +47,7 @@ public:
     void present(const QString& name, labelqt::services::AutomationReview review);
     void clear();
     void failed(const QString& message);
+    bool confirmGlobalChanges();
     const auto& review() const
     {
         return m_model.review();

@@ -128,7 +128,7 @@ private slots:
         const auto replacement = host.project();
         const auto task = host.tasks.capture(host.request());
         QVERIFY(task);
-        host.editor.setCallbacks({}, {}, {}, [&] { host.controller.setProject(replacement); }, {});
+        host.editor.setCallbacks({}, {}, {}, [&](const auto&) { host.controller.setProject(replacement); }, {});
         const auto result = host.tasks.submit(task->taskId, {host.change()}, "task");
         QVERIFY(!result);
         QCOMPARE(result.error(), TaskError::StaleSession);

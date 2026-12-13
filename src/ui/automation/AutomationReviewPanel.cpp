@@ -4,6 +4,7 @@
 #include <QAction>
 #include <QHeaderView>
 #include <QLabel>
+#include <QMessageBox>
 #include <QPushButton>
 #include <QSplitter>
 #include <QTableView>
@@ -11,6 +12,44 @@
 #include <QVBoxLayout>
 
 using namespace labelqt::services;
+
+namespace {
+QString impactSummary(const StructureImpact& impact)
+{
+    return AutomationReviewPanel::tr(
+               "Affected pages: %1. Labels: %2 (%3 outside the target, including deleted labels).")
+        .arg(impact.affectedPages.size())
+        .arg(impact.affectedLabels)
+        .arg(impact.outsideTargets);
+}
+
+QString planDetails(const AutomationReview& review)
+{
+    const auto& structure = review.structure;
+    const auto& impact = review.impact;
+    QStringList lines;
+    for (const auto& group : structure.created)
+        lines.append(AutomationReviewPanel::tr("Create group: %1").arg(group.name));
+    for (auto it = structure.renamed.cbegin(); it != structure.renamed.cend(); ++it)
+        lines.append(
+            AutomationReviewPanel::tr("Rename group: %1 to %2").arg(impact.originalGroups.value(it.key()), it.value()));
+    for (auto it = structure.removed.cbegin(); it != structure.removed.cend(); ++it)
+        lines.append(AutomationReviewPanel::tr("Remove group: %1. Fallback: %2")
+                         .arg(impact.originalGroups.value(it.key()), impact.finalGroups.value(*it)));
+    if (!structure.groupOrder.isEmpty()) {
+        QStringList groups;
+        for (auto id : structure.groupOrder)
+            groups.append(impact.finalGroups.value(id));
+        lines.append(AutomationReviewPanel::tr("Group order: %1").arg(groups.join(", ")));
+    }
+    if (structure.global())
+        lines << impactSummary(impact) << impact.affectedPages.join(", ");
+    for (const auto& [page, order] : impact.orders)
+        lines.append(
+            AutomationReviewPanel::tr("%1: label order (original numbers, + for new): %2").arg(page, order.join(", ")));
+    return lines.join('\n');
+}
+} // namespace
 
 int AutomationReviewModel::rowCount(const QModelIndex& parent) const
 {
@@ -45,12 +84,23 @@ QVariant AutomationReviewModel::data(const QModelIndex& index, int role) const
     if (!index.isValid() || index.row() >= rowCount())
         return {};
     const auto& row = m_review.rows.at(index.row());
-    if (role == Qt::CheckStateRole && row.candidate && index.column() == 0)
+    if (role == Qt::CheckStateRole && m_review.structure.empty() && row.candidate && index.column() == 0)
         return m_checked.at(index.row()) ? Qt::Checked : Qt::Unchecked;
     if (role != Qt::DisplayRole)
         return {};
+    if (!row.candidate && !row.diagnostic) {
+        if (index.column() == 0)
+            return AutomationReviewPanel::tr("Entire plan");
+        if (index.column() == 2)
+            return AutomationReviewPanel::tr("Groups and order");
+        return index.column() == 3 ? (m_review.structure.global() ? impactSummary(m_review.impact)
+                                                                  : planDetails(m_review).section('\n', 0, 0))
+                                   : QString();
+    }
     if (index.column() == 0)
         return row.pageName;
+    if (index.column() == 1 && row.ordinal < 0)
+        return QStringLiteral("+%1").arg(-row.ordinal);
     if (index.column() == 1)
         return row.ordinal ? QString::number(row.ordinal) : QStringLiteral("+");
     if (row.diagnostic) {
@@ -87,6 +137,8 @@ QString AutomationReviewModel::detail(int index) const
     const auto plain = [](const QString& text) {
         return QStringLiteral("<div style=\"white-space:pre-wrap\">%1</div>").arg(text.toHtmlEscaped());
     };
+    if (!row.candidate && !row.diagnostic)
+        return plain(planDetails(m_review));
     if (row.diagnostic)
         return "<b>" + row.diagnostic->code.toHtmlEscaped() + "</b>" + plain(row.diagnostic->message) + "<hr/>" +
                plain(before.left(4096));
@@ -116,7 +168,7 @@ QString AutomationReviewModel::detail(int index) const
 Qt::ItemFlags AutomationReviewModel::flags(const QModelIndex& index) const
 {
     auto flags = QAbstractTableModel::flags(index);
-    if (index.isValid() && index.column() == 0 && index.row() < m_review.candidateCount)
+    if (m_review.structure.empty() && index.isValid() && index.column() == 0 && index.row() < m_review.candidateCount)
         flags |= Qt::ItemIsUserCheckable;
     return flags;
 }
@@ -145,7 +197,7 @@ void AutomationReviewModel::reset(AutomationReview review)
 
 void AutomationReviewModel::checkAll(bool checked)
 {
-    if (m_checked.isEmpty())
+    if (m_checked.isEmpty() || !m_review.structure.empty())
         return;
     m_checked.fill(checked);
     m_count = checked ? static_cast<int>(m_checked.size()) : 0;
@@ -156,7 +208,7 @@ QVector<LabelChange> AutomationReviewModel::checked() const
 {
     QVector<LabelChange> changes;
     for (int i = 0; i < m_checked.size(); ++i)
-        if (m_checked.at(i))
+        if (m_checked.at(i) && m_review.rows.at(i).candidate)
             changes.append(*m_review.rows.at(i).candidate);
     return changes;
 }
@@ -242,15 +294,30 @@ void AutomationReviewPanel::failed(const QString& message)
     updateActions();
 }
 
+bool AutomationReviewPanel::confirmGlobalChanges()
+{
+    QMessageBox confirm(QMessageBox::Warning, tr("Project-wide group changes"),
+                        tr("Apply these group changes to the entire project?"), QMessageBox::Yes | QMessageBox::No,
+                        this);
+    confirm.setDefaultButton(QMessageBox::No);
+    confirm.setTextFormat(Qt::PlainText);
+    confirm.setInformativeText(impactSummary(review().impact));
+    confirm.setDetailedText(planDetails(review()));
+    return confirm.exec() == QMessageBox::Yes;
+}
+
 void AutomationReviewPanel::updateActions()
 {
     const auto count = m_model.review().candidateCount;
     m_summary->setText(
         m_error.isEmpty() ? tr("Changes: %1    Diagnostics: %2").arg(count).arg(m_model.rowCount() - count) : m_error);
-    m_toggle->setVisible(count > 0);
+    const auto atomic = !review().structure.empty();
+    if (atomic && m_error.isEmpty())
+        m_summary->setText(review().structure.global() ? impactSummary(review().impact) : tr("Groups and order"));
+    m_toggle->setVisible(!atomic && count > 0);
     m_apply->setVisible(count > 0);
     m_apply->setEnabled(m_model.checkedCount() > 0 && m_error.isEmpty());
-    m_apply->setText(tr("Apply checked (%1)").arg(m_model.checkedCount()));
+    m_apply->setText(atomic ? tr("Apply entire plan") : tr("Apply checked (%1)").arg(m_model.checkedCount()));
     m_discard->setText(count ? tr("Discard") : tr("Dismiss"));
     m_toggle->setText(m_model.checkedCount() == count ? tr("Clear selection") : tr("Select all"));
 }

@@ -4,6 +4,10 @@
 <context>
     <name>AutomationController</name>
     <message>
+        <source>Applied the entire plan.</source>
+        <translation>Applied the entire plan.</translation>
+    </message>
+    <message>
         <source>Applied changes to %1 labels.</source>
         <translation>Applied changes to %1 labels.</translation>
     </message>
@@ -196,6 +200,50 @@
 <context>
     <name>AutomationReviewPanel</name>
     <message>
+        <source>Affected pages: %1. Labels: %2 (%3 outside the target, including deleted labels).</source>
+        <translation>Affected pages: %1. Labels: %2 (%3 outside the target, including deleted labels).</translation>
+    </message>
+    <message>
+        <source>Create group: %1</source>
+        <translation>Create group: %1</translation>
+    </message>
+    <message>
+        <source>Rename group: %1 to %2</source>
+        <translation>Rename group: %1 to %2</translation>
+    </message>
+    <message>
+        <source>Remove group: %1. Fallback: %2</source>
+        <translation>Remove group: %1. Fallback: %2</translation>
+    </message>
+    <message>
+        <source>Group order: %1</source>
+        <translation>Group order: %1</translation>
+    </message>
+    <message>
+        <source>%1: label order (original numbers, + for new): %2</source>
+        <translation>%1: label order (original numbers, + for new): %2</translation>
+    </message>
+    <message>
+        <source>Entire plan</source>
+        <translation>Entire plan</translation>
+    </message>
+    <message>
+        <source>Groups and order</source>
+        <translation>Groups and order</translation>
+    </message>
+    <message>
+        <source>Project-wide group changes</source>
+        <translation>Project-wide group changes</translation>
+    </message>
+    <message>
+        <source>Apply these group changes to the entire project?</source>
+        <translation>Apply these group changes to the entire project?</translation>
+    </message>
+    <message>
+        <source>Apply entire plan</source>
+        <translation>Apply entire plan</translation>
+    </message>
+    <message>
         <source>Add</source>
         <translation>Add</translation>
     </message>
@@ -274,6 +322,26 @@
 </context>
 <context>
     <name>AutomationScopeWidget</name>
+    <message>
+        <source>Reorder target labels</source>
+        <translation>Reorder target labels</translation>
+    </message>
+    <message>
+        <source>Create groups</source>
+        <translation>Create groups</translation>
+    </message>
+    <message>
+        <source>Rename groups project-wide</source>
+        <translation>Rename groups project-wide</translation>
+    </message>
+    <message>
+        <source>Remove groups project-wide</source>
+        <translation>Remove groups project-wide</translation>
+    </message>
+    <message>
+        <source>Reorder groups project-wide</source>
+        <translation>Reorder groups project-wide</translation>
+    </message>
     <message>
         <source>Add labels</source>
         <translation>Add labels</translation>

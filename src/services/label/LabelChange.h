@@ -16,6 +16,7 @@ struct LabelChange {
     std::optional<QUuid> groupId;
     std::optional<QPointF> position;
     std::optional<bool> deleted;
+    QUuid creationRef{}; // Optional plan-local handle, never used as a persistent identity.
 };
 
 enum class LabelCommitError { InvalidIdentity, InvalidChange, WrongThread };

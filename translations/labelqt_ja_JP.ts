@@ -4,6 +4,10 @@
 <context>
     <name>AutomationController</name>
     <message>
+        <source>Applied the entire plan.</source>
+        <translation>計画全体を適用しました。</translation>
+    </message>
+    <message>
         <source>Applied changes to %1 labels.</source>
         <translation>%1 件のラベルを変更しました。</translation>
     </message>
@@ -196,6 +200,50 @@
 <context>
     <name>AutomationReviewPanel</name>
     <message>
+        <source>Affected pages: %1. Labels: %2 (%3 outside the target, including deleted labels).</source>
+        <translation>影響範囲：%1 ページ、%2 個のラベル（対象外 %3 個、削除済みを含む）。</translation>
+    </message>
+    <message>
+        <source>Create group: %1</source>
+        <translation>グループを作成：%1</translation>
+    </message>
+    <message>
+        <source>Rename group: %1 to %2</source>
+        <translation>グループ名を変更：%1 → %2</translation>
+    </message>
+    <message>
+        <source>Remove group: %1. Fallback: %2</source>
+        <translation>グループを削除：%1。残ったラベルの移動先：%2</translation>
+    </message>
+    <message>
+        <source>Group order: %1</source>
+        <translation>グループ順：%1</translation>
+    </message>
+    <message>
+        <source>%1: label order (original numbers, + for new): %2</source>
+        <translation>%1：ラベル順（元の番号、+ は新規）：%2</translation>
+    </message>
+    <message>
+        <source>Entire plan</source>
+        <translation>計画全体</translation>
+    </message>
+    <message>
+        <source>Groups and order</source>
+        <translation>グループと並べ替え</translation>
+    </message>
+    <message>
+        <source>Project-wide group changes</source>
+        <translation>プロジェクト全体のグループ変更</translation>
+    </message>
+    <message>
+        <source>Apply these group changes to the entire project?</source>
+        <translation>このグループ変更をプロジェクト全体に適用しますか？</translation>
+    </message>
+    <message>
+        <source>Apply entire plan</source>
+        <translation>計画全体を適用</translation>
+    </message>
+    <message>
         <source>Add</source>
         <translation>追加</translation>
     </message>
@@ -274,6 +322,26 @@
 </context>
 <context>
     <name>AutomationScopeWidget</name>
+    <message>
+        <source>Reorder target labels</source>
+        <translation>対象ラベルの並べ替え</translation>
+    </message>
+    <message>
+        <source>Create groups</source>
+        <translation>グループの作成</translation>
+    </message>
+    <message>
+        <source>Rename groups project-wide</source>
+        <translation>グループ名の変更（プロジェクト全体）</translation>
+    </message>
+    <message>
+        <source>Remove groups project-wide</source>
+        <translation>グループの削除（プロジェクト全体）</translation>
+    </message>
+    <message>
+        <source>Reorder groups project-wide</source>
+        <translation>グループの並べ替え（プロジェクト全体）</translation>
+    </message>
     <message>
         <source>Add labels</source>
         <translation>ラベルの追加</translation>

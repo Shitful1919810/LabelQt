@@ -102,71 +102,25 @@ void LabelEditController::pushUndo(const QString& text, const QString& message, 
 LabelEditResult LabelEditController::addGroup(const QString& group)
 {
     const QString trimmedGroup = group.trimmed();
-    if (!core::LabelPlusDocument::isValidGroupName(trimmedGroup) || m_project.groups().contains(trimmedGroup)) {
-        return {};
-    }
-
-    const QStringList oldGroups = m_project.groups();
-    const auto oldIds = m_project.groupIds();
-    const QVector<QVector<QString>> oldLabelGroups = currentLabelGroups();
-    QStringList newGroups = oldGroups;
-    newGroups.append(trimmedGroup);
-
-    m_project.setGroups(newGroups);
-    const auto newIds = m_project.groupIds();
+    ProjectEditPlan plan;
+    plan.structure.created.append({QUuid::createUuid(), trimmedGroup});
     const QString message = m_commandTexts.addGroupMessage.isEmpty()
                                 ? m_commandTexts.addGroup
                                 : QString(m_commandTexts.addGroupMessage).arg(trimmedGroup);
-    pushUndo(
-        m_commandTexts.addGroup, message,
-        [this, oldGroups, oldIds, oldLabelGroups]() { applyGroupsAndLabelGroups(oldGroups, oldIds, oldLabelGroups); },
-        [this, newGroups, newIds, oldLabelGroups]() { applyGroupsAndLabelGroups(newGroups, newIds, oldLabelGroups); });
-    if (m_projectChanged) {
-        m_projectChanged();
-    }
-    markDirty();
     LabelEditResult result;
-    result.changed = true;
+    result.changed = commitPlan(plan, m_commandTexts.addGroup, message).has_value();
     return result;
 }
 
 LabelEditResult LabelEditController::removeGroup(const QString& group, const QString& fallbackGroup)
 {
-    if (group.isEmpty() || group == fallbackGroup || !m_project.groups().contains(group) ||
-        !m_project.groups().contains(fallbackGroup) || m_project.groups().size() <= 1) {
-        return {};
-    }
-
-    const QStringList oldGroups = m_project.groups();
-    const auto oldIds = m_project.groupIds();
-    const QVector<QVector<QString>> oldLabelGroups = currentLabelGroups();
-    QStringList newGroups = oldGroups;
-    newGroups.removeAll(group);
-
-    for (labelqt::core::ImageEntry& image : m_project.images()) {
-        for (labelqt::core::Label& label : image.labels) {
-            if (label.group() == group) {
-                label.setGroup(fallbackGroup);
-            }
-        }
-    }
-    const QVector<QVector<QString>> newLabelGroups = currentLabelGroups();
-    m_project.setGroups(newGroups);
-    const auto newIds = m_project.groupIds();
-
+    ProjectEditPlan plan;
+    plan.structure.removed.insert(m_project.groupId(group), m_project.groupId(fallbackGroup));
     const QString message = m_commandTexts.removeGroupMessage.isEmpty()
                                 ? m_commandTexts.removeGroup
                                 : QString(m_commandTexts.removeGroupMessage).arg(group);
-    pushUndo(
-        m_commandTexts.removeGroup, message,
-        [this, oldGroups, oldIds, oldLabelGroups]() { applyGroupsAndLabelGroups(oldGroups, oldIds, oldLabelGroups); },
-        [this, newGroups, newIds, newLabelGroups]() { applyGroupsAndLabelGroups(newGroups, newIds, newLabelGroups); });
-    if (m_projectChanged) {
-        m_projectChanged();
-    }
-    markDirty();
     LabelEditResult result;
-    result.changed = true;
+    result.changed = commitPlan(plan, m_commandTexts.removeGroup, message).has_value();
     return result;
 }
 
@@ -760,40 +714,6 @@ void LabelEditController::applyBatchLabelDeleted(int imageIndex, QVector<int> la
         m_imageSelectionCleared(imageIndex);
     }
     markDirty();
-}
-
-void LabelEditController::applyGroupsAndLabelGroups(QStringList groups, QHash<QString, QUuid> ids,
-                                                    QVector<QVector<QString>> labelGroups)
-{
-    m_project.restoreGroups(std::move(groups), std::move(ids));
-    for (int imageIndex = 0; imageIndex < m_project.images().size() && imageIndex < labelGroups.size(); ++imageIndex) {
-        labelqt::core::ImageEntry& image = m_project.images()[imageIndex];
-        const QVector<QString>& imageLabelGroups = labelGroups.at(imageIndex);
-        for (int labelIndex = 0; labelIndex < image.labels.size() && labelIndex < imageLabelGroups.size();
-             ++labelIndex) {
-            image.labels[labelIndex].setGroup(imageLabelGroups.at(labelIndex));
-        }
-    }
-
-    if (m_projectChanged) {
-        m_projectChanged();
-    }
-    markDirty();
-}
-
-QVector<QVector<QString>> LabelEditController::currentLabelGroups() const
-{
-    QVector<QVector<QString>> labelGroups;
-    labelGroups.reserve(m_project.images().size());
-    for (const labelqt::core::ImageEntry& image : m_project.images()) {
-        QVector<QString> imageLabelGroups;
-        imageLabelGroups.reserve(image.labels.size());
-        for (const labelqt::core::Label& label : image.labels) {
-            imageLabelGroups.append(label.group());
-        }
-        labelGroups.append(std::move(imageLabelGroups));
-    }
-    return labelGroups;
 }
 
 labelqt::core::ImageEntry* LabelEditController::imageAt(int imageIndex)

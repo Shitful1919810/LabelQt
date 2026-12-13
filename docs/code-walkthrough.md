@@ -417,15 +417,15 @@ UI 上显示的序号是可见标签序号，也就是跳过已删除标签后�
 5. `AutomationScopePlanner` 按清单范围规划，`ProjectTaskService` 捕获快照，再由 runner 编码输入并启动 Python。
 6. `AutomationRunDialog` 可选显示 stdout/stderr，并允许取消。
 7. 脚本写出 `output.json`。
-8. `AutomationProtocol` 按版本严格解析输出，生成 `LabelChange` 和可选的 v3 诊断。
+8. `AutomationProtocol` 按版本严格解析输出，生成 `LabelChange` 和可选的 v3 结构计划与诊断。
 9. runner 核对返回的任务和会话 ID，不接受旧协议或其他任务的结果。
 10. `AutomationReview` 预检并生成结果行，运行结束后可在 `AutomationReviewPanel` 定位、勾选或丢弃。
-11. 应用时复核磁盘工程，`ProjectTaskService` 复查会话、依赖与权限，由 `LabelEditController::commitChanges()` 整批提交并注册撤销。
+11. 全局分组变更须再次确认。应用时复核磁盘工程，`ProjectTaskService` 复查会话、依赖与权限，由 `LabelEditController::commitPlan()` 整批提交并注册撤销。
 
 运行前宿主创建任务凭证；只接受稳定 ID，不以页名/下标寻址，也不保留整份 Project 供结果转换。
 完整的身份、版本和提交合约见 [自动化基础契约](automation-foundation.md)。
 
-脚本运行期间，项目编辑入口被禁用，但只读浏览操作仍允许。
+v3 完成快照后开放编辑与保存。v2 运行期间只能浏览。两者同时最多有一个运行实例。
 
 ### Python 侧
 

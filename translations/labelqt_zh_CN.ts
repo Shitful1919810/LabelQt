@@ -4,6 +4,10 @@
 <context>
     <name>AutomationController</name>
     <message>
+        <source>Applied the entire plan.</source>
+        <translation>已应用整份计划。</translation>
+    </message>
+    <message>
         <source>Applied changes to %1 labels.</source>
         <translation>已修改 %1 个标签。</translation>
     </message>
@@ -196,6 +200,50 @@
 <context>
     <name>AutomationReviewPanel</name>
     <message>
+        <source>Affected pages: %1. Labels: %2 (%3 outside the target, including deleted labels).</source>
+        <translation>涉及 %1 页、%2 个标签，范围外 %3 个（含已删除标签）。</translation>
+    </message>
+    <message>
+        <source>Create group: %1</source>
+        <translation>新建分组：%1</translation>
+    </message>
+    <message>
+        <source>Rename group: %1 to %2</source>
+        <translation>分组改名：%1 → %2</translation>
+    </message>
+    <message>
+        <source>Remove group: %1. Fallback: %2</source>
+        <translation>删除分组：%1，剩余标签转入 %2</translation>
+    </message>
+    <message>
+        <source>Group order: %1</source>
+        <translation>分组顺序：%1</translation>
+    </message>
+    <message>
+        <source>%1: label order (original numbers, + for new): %2</source>
+        <translation>%1：标签顺序（原编号，+ 表示新增）：%2</translation>
+    </message>
+    <message>
+        <source>Entire plan</source>
+        <translation>整份计划</translation>
+    </message>
+    <message>
+        <source>Groups and order</source>
+        <translation>分组与排序</translation>
+    </message>
+    <message>
+        <source>Project-wide group changes</source>
+        <translation>全工程分组变更</translation>
+    </message>
+    <message>
+        <source>Apply these group changes to the entire project?</source>
+        <translation>将这些分组变更应用到整个工程吗？</translation>
+    </message>
+    <message>
+        <source>Apply entire plan</source>
+        <translation>应用整份计划</translation>
+    </message>
+    <message>
         <source>Add</source>
         <translation>新增</translation>
     </message>
@@ -274,6 +322,26 @@
 </context>
 <context>
     <name>AutomationScopeWidget</name>
+    <message>
+        <source>Reorder target labels</source>
+        <translation>调整目标标签顺序</translation>
+    </message>
+    <message>
+        <source>Create groups</source>
+        <translation>新建分组</translation>
+    </message>
+    <message>
+        <source>Rename groups project-wide</source>
+        <translation>重命名分组（整个工程）</translation>
+    </message>
+    <message>
+        <source>Remove groups project-wide</source>
+        <translation>删除分组（整个工程）</translation>
+    </message>
+    <message>
+        <source>Reorder groups project-wide</source>
+        <translation>调整组序（整个工程）</translation>
+    </message>
     <message>
         <source>Add labels</source>
         <translation>新增标签</translation>

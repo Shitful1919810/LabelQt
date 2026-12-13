@@ -67,6 +67,17 @@ AutomationScopeWidget::AutomationScopeWidget(const AutomationScript& script, con
         proposals << tr("Delete labels");
     if (m_spec.allowCreate)
         proposals << tr("Add labels");
+    const auto& accessRights = m_spec.structureAccess;
+    if (accessRights.contains(StructureAction::OrderLabels))
+        proposals << tr("Reorder target labels");
+    if (accessRights.contains(StructureAction::CreateGroup))
+        proposals << tr("Create groups");
+    if (accessRights.contains(StructureAction::RenameGroup))
+        proposals << tr("Rename groups project-wide");
+    if (accessRights.contains(StructureAction::RemoveGroup))
+        proposals << tr("Remove groups project-wide");
+    if (accessRights.contains(StructureAction::OrderGroups))
+        proposals << tr("Reorder groups project-wide");
     auto* writes =
         new QLabel(proposals.isEmpty() ? tr("Read only") : tr("Proposes: %1").arg(proposals.join(", ")), this);
     writes->setWordWrap(true);
@@ -109,7 +120,7 @@ void AutomationScopeWidget::updateScope()
             if (whole || labels != previous)
                 ++pages;
         }
-        if (labels || request->allowCreate)
+        if (labels || request->allowCreate || hasGroupAccess(request->structureAccess))
             m_request = *request;
     }
     m_summary->setText(m_request ? tr("Pages: %1    Labels: %2").arg(pages).arg(labels) : tr("No matching targets"));

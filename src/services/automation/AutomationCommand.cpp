@@ -95,6 +95,11 @@ bool parseAccess(const QJsonObject& obj, AutomationScript& command)
                                                     {"label.position", ProjectField::Position},
                                                     {"label.group", ProjectField::Group},
                                                     {"label.delete", ProjectField::Deleted}};
+    static const QMap<QString, StructureAction> operations{{"group.create", StructureAction::CreateGroup},
+                                                           {"group.rename", StructureAction::RenameGroup},
+                                                           {"group.remove", StructureAction::RemoveGroup},
+                                                           {"group.reorder", StructureAction::OrderGroups},
+                                                           {"label.reorder", StructureAction::OrderLabels}};
     for (const auto& target : obj.value("targets").toArray()) {
         const auto it = scopes.constFind(target.toString());
         if (it == scopes.cend() || command.targets.contains(it.value()))
@@ -113,6 +118,12 @@ bool parseAccess(const QJsonObject& obj, AutomationScript& command)
                 task.allowCreate = true;
                 continue;
             }
+            if (const auto op = operations.constFind(value.toString()); writing && op != operations.cend()) {
+                if (task.structureAccess.contains(*op))
+                    return false;
+                task.structureAccess.insert(*op);
+                continue;
+            }
             const auto it = fields.constFind(value.toString());
             if (it == fields.cend() || set.contains(it.value()) || (!writing && it.value() == ProjectField::Deleted))
                 return false;
@@ -121,7 +132,8 @@ bool parseAccess(const QJsonObject& obj, AutomationScript& command)
     }
     if (task.allowCreate && command.targets.contains(AutomationScope::SelectedLabels))
         return false;
-    task.groups = task.allowCreate || task.writeFields.contains(ProjectField::Group);
+    task.groups =
+        hasGroupAccess(task.structureAccess) || task.allowCreate || task.writeFields.contains(ProjectField::Group);
     return !command.targets.isEmpty();
 }
 } // namespace

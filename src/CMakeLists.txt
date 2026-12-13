@@ -18,9 +18,6 @@ set(LABELQT_CORE_SOURCES
 )
 
 set(LABELQT_SERVICE_SOURCES
-    services/automation/AutomationProtocol.cpp
-    services/automation/AutomationScopePlanner.cpp
-    services/automation/ProjectTaskService.cpp
     services/io/ImagePageCache.cpp
     services/io/FileRenameTransaction.cpp
     services/io/FileRevision.cpp
@@ -34,6 +31,7 @@ set(LABELQT_SERVICE_SOURCES
     services/label/LabelClipboardService.h
     services/label/LabelEditController.cpp
     services/label/LabelEditControllerBatch.cpp
+    services/label/ProjectEditDelta.cpp
     services/label/ProjectTextSearchService.cpp
     services/label/LabelNavigator.cpp
     services/label/LabelVisibility.cpp
@@ -113,6 +111,9 @@ if(NOT LABELQT_BUILD_DESKTOP)
 endif()
 
 set(LABELQT_DESKTOP_SERVICE_SOURCES
+    services/automation/AutomationProtocol.cpp
+    services/automation/AutomationScopePlanner.cpp
+    services/automation/ProjectTaskService.cpp
     services/automation/AutomationCommand.cpp
     services/automation/AutomationManifestParser.cpp
     services/automation/AutomationReview.cpp

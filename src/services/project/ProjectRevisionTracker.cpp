@@ -2,6 +2,7 @@
 #include <QSet>
 #include <algorithm>
 #include <optional>
+#include <tuple>
 #include <utility>
 
 namespace labelqt::services {
@@ -107,11 +108,12 @@ void ProjectRevisionTracker::checkpoint(const labelqt::core::Project& project)
             remove({page->id, field});
     }
     if (membershipChanged) {
-        QHash<QUuid, QList<QUuid>> members;
+        // Global group edits affect soft-deleted records too. Include page and liveness,
+        // but ignore text, position and slot changes within the same page.
+        QHash<QUuid, QList<std::tuple<QUuid, QUuid, bool>>> members;
         for (const auto& page : project.images())
             for (const auto& label : page.labels)
-                if (!label.isDeleted())
-                    members[project.groupId(label.group())].append(label.id());
+                members[project.groupId(label.group())].emplaceBack(page.id, label.id(), label.isDeleted());
         for (const auto& id : groups) {
             auto list = members.value(id);
             std::sort(list.begin(), list.end());

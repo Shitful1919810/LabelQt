@@ -38,7 +38,8 @@
 构建保持 `LabelQtShared`、`LabelQtDesktop` 与移动目标的边界。
 优先复用已有服务，确有跨前端规则才抽取共享层；不创建隐藏 Widgets 来复用 UI 控制器，
 不把所有移动逻辑塞入 `Main.qml` 或单个控制器。
-Android 不构建 Python runner/QtKeychain，但不得破坏桌面自动化及共享身份、版本和提交契约。
+脚本协议、范围规划、脚本任务服务、Python runner 和 QtKeychain 仅在桌面目标构建。
+Android 复用共享身份、版本、`LabelEditController` 和原生 `ProjectEditDelta`，不提供外部脚本入口。
 
 ## 编辑、异步与生命周期
 

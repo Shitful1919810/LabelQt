@@ -58,7 +58,7 @@ std::expected<ProjectTaskSnapshot, TaskError> ProjectTaskService::capture(const 
         return std::unexpected(TaskError::InvalidScope);
 
     const auto& revisions = m_project->revisions();
-    Task task{revisions.session(), request, {}, {}, std::chrono::steady_clock::now(), {}};
+    Task task{revisions.session(), request, {}, {}, std::chrono::steady_clock::now(), {}, {}};
     const auto depend = [&](QUuid id, ProjectField field) {
         task.dependencies.insert({id, field}, revisions.version({id, field}));
     };
@@ -124,11 +124,12 @@ std::expected<ProjectTaskSnapshot, TaskError> ProjectTaskService::capture(const 
     if (foundPages != request.pages || !foundLabels.contains(request.labels) ||
         !foundLabels.contains(request.writeLabels))
         return std::unexpected(TaskError::InvalidScope);
-    if (request.targetGroups && snapshot.labels.isEmpty() && !request.allowCreate)
+    if (request.targetGroups && snapshot.labels.isEmpty() && !request.allowCreate &&
+        !hasGroupAccess(request.structureAccess))
         return std::unexpected(TaskError::InvalidScope);
     if (request.readPageOrder)
         depend(project.id(), ProjectField::PageOrder);
-    const bool includeGroups = request.readGroups || request.allowCreate ||
+    const bool includeGroups = hasGroupAccess(request.structureAccess) || request.readGroups || request.allowCreate ||
                                request.readFields.contains(ProjectField::Group) ||
                                request.readFields.contains(ProjectField::GroupMembers);
     if (includeGroups || request.writeFields.contains(ProjectField::Group)) {
@@ -142,6 +143,10 @@ std::expected<ProjectTaskSnapshot, TaskError> ProjectTaskService::capture(const 
                     snapshot.targetGroups.append(id);
             }
             depend(id, ProjectField::Exists);
+            if (request.structureAccess.contains(StructureAction::RenameGroup) ||
+                request.structureAccess.contains(StructureAction::RemoveGroup) ||
+                request.structureAccess.contains(StructureAction::OrderGroups))
+                task.groupVersions.insert(id, revisions.version({id, ProjectField::GroupMembers}));
             if (request.readFields.contains(ProjectField::GroupMembers))
                 depend(id, ProjectField::GroupMembers);
         }
@@ -185,21 +190,23 @@ bool ProjectTaskService::diskMatches() const
     return disk && disk->sameContent(m_project->savedRevision());
 }
 
-std::expected<void, TaskError> ProjectTaskService::preview(QUuid taskId, const QVector<LabelChange>& changes) const
+std::expected<void, TaskError> ProjectTaskService::preview(QUuid taskId, const QVector<LabelChange>& changes,
+                                                           const ProjectStructure& structure) const
 {
     if (QThread::currentThread() != thread() || (m_project && !m_project->isOwnerThread()))
         return std::unexpected(TaskError::WrongThread);
     const auto it = m_tasks.constFind(taskId);
     if (it == m_tasks.cend())
         return std::unexpected(TaskError::UnknownTask);
-    if (auto result = validate(it.value(), changes); !result)
+    if (auto result = validate(it.value(), changes, structure); !result)
         return result;
-    if (!m_editor->validateChanges(changes))
+    if (!m_editor->validatePlan({changes, structure}))
         return std::unexpected(TaskError::InvalidChange);
     return {};
 }
 
-std::expected<void, TaskError> ProjectTaskService::validate(const Task& task, const QVector<LabelChange>& changes) const
+std::expected<void, TaskError> ProjectTaskService::validate(const Task& task, const QVector<LabelChange>& changes,
+                                                            const ProjectStructure& structure) const
 {
     const auto project = m_project;
     if (!project || !m_editor)
@@ -219,14 +226,42 @@ std::expected<void, TaskError> ProjectTaskService::validate(const Task& task, co
     }
     if (changes.size() > 10000)
         return std::unexpected(TaskError::LimitExceeded);
+    const auto& access = task.request.structureAccess;
+    if ((!structure.created.isEmpty() && !access.contains(StructureAction::CreateGroup)) ||
+        (!structure.renamed.isEmpty() && !access.contains(StructureAction::RenameGroup)) ||
+        (!structure.removed.isEmpty() && !access.contains(StructureAction::RemoveGroup)) ||
+        (!structure.groupOrder.isEmpty() && !access.contains(StructureAction::OrderGroups)) ||
+        (!structure.labelOrders.isEmpty() && !access.contains(StructureAction::OrderLabels)))
+        return std::unexpected(TaskError::NotAllowed);
+    const auto impactedGroups = structure.groupOrder.isEmpty() ? structure.renamed.keys() + structure.removed.keys()
+                                                               : task.groupVersions.keys();
+    for (auto id : impactedGroups)
+        if (!task.groupVersions.contains(id) ||
+            task.groupVersions.value(id) != revisions.version({id, ProjectField::GroupMembers}))
+            return std::unexpected(TaskError::Conflict);
+    QSet<QUuid> newGroups;
+    for (const auto& group : structure.created)
+        newGroups.insert(group.ref);
+    // Compare complete target sets on the host. A subset, cross-page ID or duplicate is not a permutation.
+    QHash<QUuid, QSet<QUuid>> sortable;
+    for (auto it = task.labels.cbegin(); !structure.labelOrders.isEmpty() && it != task.labels.cend(); ++it)
+        if (structure.labelOrders.contains(it.value()) &&
+            (task.request.writeLabels.contains(it.key()) || task.request.writePages.contains(it.value())))
+            sortable[it.value()].insert(it.key());
     qsizetype textSize = 0;
     for (const auto& change : changes) {
         if (change.labelId.isNull()) {
+            const auto group = change.groupId.value_or(QUuid{});
+            if (structure.labelOrders.contains(change.pageId))
+                sortable[change.pageId].insert(change.creationRef);
             if (!task.request.allowCreate || !task.request.writePages.contains(change.pageId) ||
-                (task.request.targetGroups && !task.request.targetGroups->contains(change.groupId.value_or(QUuid{}))))
+                (task.request.targetGroups && !newGroups.contains(group) &&
+                 !task.request.targetGroups->contains(group)))
                 return std::unexpected(TaskError::NotAllowed);
         }
         else {
+            if (change.deleted.value_or(false) && structure.labelOrders.contains(change.pageId))
+                sortable[change.pageId].remove(change.labelId);
             if (task.labels.value(change.labelId) != change.pageId ||
                 (!task.request.writeLabels.contains(change.labelId) &&
                  !task.request.writePages.contains(change.pageId)))
@@ -242,11 +277,17 @@ std::expected<void, TaskError> ProjectTaskService::validate(const Task& task, co
         if (textSize > 4 * 1024 * 1024)
             return std::unexpected(TaskError::LimitExceeded);
     }
+    for (auto it = structure.labelOrders.cbegin(); it != structure.labelOrders.cend(); ++it) {
+        const auto expected = sortable.value(it.key());
+        if (expected.isEmpty() || it->size() != expected.size() || expected != QSet<QUuid>(it->begin(), it->end()))
+            return std::unexpected(TaskError::NotAllowed);
+    }
     return {};
 }
 
 std::expected<ProjectTaskCommitReceipt, TaskError>
-ProjectTaskService::submit(QUuid taskId, QVector<LabelChange> changes, const QString& commandText)
+ProjectTaskService::submit(QUuid taskId, QVector<LabelChange> changes, const QString& commandText,
+                           const ProjectStructure& structure, bool globalConfirmed)
 {
     if (QThread::currentThread() != thread() || (m_project && !m_project->isOwnerThread()))
         return std::unexpected(TaskError::WrongThread);
@@ -257,9 +298,11 @@ ProjectTaskService::submit(QUuid taskId, QVector<LabelChange> changes, const QSt
     // Consume before callbacks: a duplicate, canceled or reentrant delivery cannot apply a result twice.
     m_tasks.erase(it);
     const auto project = m_project;
-    if (const auto result = validate(task, changes); !result)
+    if (structure.global() && !globalConfirmed)
+        return std::unexpected(TaskError::NotAllowed);
+    if (const auto result = validate(task, changes, structure); !result)
         return std::unexpected(result.error());
-    const auto committed = m_editor->commitChanges(std::move(changes), commandText);
+    const auto committed = m_editor->commitPlan({std::move(changes), structure}, commandText);
     if (!committed)
         return std::unexpected(TaskError::InvalidChange);
     // Synchronous edit observers can replace the document or retire the task service.

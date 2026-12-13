@@ -49,6 +49,26 @@ QVector<int> LabelSelectionController::selectedLabelIndexes() const
     return labelIndexes;
 }
 
+void LabelSelectionController::restoreAfterBatch(const QVector<labelqt::core::Label>& before,
+                                                 const QVector<labelqt::core::Label>& after,
+                                                 const QVector<int>& selected, int primary)
+{
+    QSet<QUuid> ids;
+    for (int index : selected)
+        if (index >= 0 && index < before.size())
+            ids.insert(before.at(index).id());
+    QVector<int> rows;
+    int current = -1;
+    for (int i = 0; i < after.size(); ++i) {
+        if (!ids.contains(after.at(i).id()))
+            continue;
+        rows.append(i);
+        if (primary >= 0 && primary < before.size() && before.at(primary).id() == after.at(i).id())
+            current = i;
+    }
+    selectIndexes(rows, current, {SelectionOrigin::Programmatic, false});
+}
+
 bool LabelSelectionController::isTableUserSelectionChange() const noexcept
 {
     return m_activeSelectionOrigin == SelectionOrigin::TableUser;

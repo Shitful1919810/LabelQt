@@ -4,8 +4,8 @@ from __future__ import annotations
 import math
 from dataclasses import dataclass
 from types import MappingProxyType
-from typing import Any, Mapping
-from uuid import UUID
+from typing import Any, Iterable, Mapping
+from uuid import UUID, uuid4
 
 
 @dataclass(frozen=True)
@@ -49,8 +49,34 @@ def _text(value: str) -> str:
     return value
 
 
+@dataclass(frozen=True)
+class NewLabel:
+    """A plan-local reference for insertion and ordering, not a document ID."""
+    id: UUID
+    page: Page
+
+
+def _name(value: str) -> str:
+    if (not _text(value) or value.strip() != value or value == "-" or "\n" in value or "\r" in value
+            or len(value.encode("utf-16-le")) > 512):
+        raise ValueError("Invalid group name")
+    return value
+
+
 class Edit:
-    def __init__(self) -> None:
+    def __init__(self, targets: Targets, groups: tuple[Group, ...]) -> None:
+        self._targets = targets
+        self._groups = groups
+        self._created: dict[UUID, Group] = {}
+        self._implicit: set[UUID] = set()
+        self._renamed: dict[UUID, str] = {}
+        self._removed: dict[UUID, UUID] = {}
+        self._group_order: list[UUID] | None = None
+        self._sequences: dict[Page, list[UUID]] = {page: [] for page in targets.pages}
+        for label in targets.labels:
+            self._sequences[label.page].append(label.id)
+        self._ordered: set[Page] = set()
+        self._new: dict[UUID, dict[str, Any]] = {}
         self._changes: list[dict[str, Any]] = []
         self._updates: dict[UUID, dict[str, Any]] = {}
 
@@ -76,9 +102,95 @@ class Edit:
     def delete(self, label: Label) -> None:
         self._update(label, deleted=True)
 
-    def create_label(self, page: Page, *, text: str, group: Group, position: tuple[float, float]) -> None:
-        self._changes.append({"pageId": str(page.id), "text": _text(text),
-                              "groupId": str(group.id), "position": _position(position)})
+    def create_label(self, page: Page, *, text: str, group: Group, position: tuple[float, float],
+                     before: Label | NewLabel | None = None) -> NewLabel:
+        sequence = self._sequences[page]
+        index = len(sequence) if before is None else sequence.index(before.id)
+        item = {"pageId": str(page.id), "text": _text(text),
+                "groupId": str(group.id), "position": _position(position)}
+        ref = NewLabel(uuid4(), page)
+        self._new[ref.id] = item
+        self._changes.append(item)
+        sequence.insert(index, ref.id)
+        if before is not None:
+            self._ordered.add(page)
+        return ref
+
+    def _live(self, page: Page) -> list[UUID]:
+        return [key for key in self._sequences[page] if not self._updates.get(key, {}).get("deleted")]
+
+    def reorder(self, page: Page, labels: Iterable[Label | NewLabel]) -> None:
+        order = [label.id for label in labels]
+        if sorted(order) != sorted(self._live(page)):
+            raise ValueError("Expected each surviving target on this page exactly once")
+        self._sequences[page] = order
+        self._ordered.add(page)
+
+    def create_group(self, name: str) -> Group:
+        group = Group(uuid4(), _name(name))
+        self._created[group.id] = group
+        return group
+
+    def ensure_group(self, name: str) -> Group:
+        for group in (*self._groups, *self._created.values()):
+            if group.id not in self._removed and self._renamed.get(group.id, group.name) == name:
+                return group
+        group = self.create_group(name)
+        self._implicit.add(group.id)
+        return group
+
+    def rename_group(self, group: Group, name: str) -> None:
+        if group not in self._groups or group.id in self._removed:
+            raise ValueError("Expected a surviving original group")
+        self._renamed[group.id] = _name(name)
+
+    def move_members(self, source: Group, target: Group) -> None:
+        """Move only matching snapshot targets, never hidden or out-of-range members."""
+        for label in self._targets.labels:
+            if label.group is None:
+                raise ValueError("move_members requires label.group read access")
+            if label.group == source and not self._updates.get(label.id, {}).get("deleted"):
+                self.set_group(label, target)
+
+    def remove_group(self, group: Group, *, fallback: Group) -> None:
+        if group not in self._groups or group.id in self._removed or group.id in self._renamed:
+            raise ValueError("Expected an unmodified original group")
+        self._removed[group.id] = fallback.id
+
+    def reorder_groups(self, groups: Iterable[Group]) -> None:
+        self._group_order = [group.id for group in groups]
+
+    def _structure(self) -> dict[str, Any]:
+        used = {row["groupId"] for row in self._changes if "groupId" in row}
+        used.update(map(str, self._removed.values()))
+        used.update(map(str, self._group_order or []))
+        created = [g for g in self._created.values() if g.id not in self._implicit or str(g.id) in used]
+        final = {g.id: self._renamed.get(g.id, g.name) for g in (*self._groups, *created)
+                 if g.id not in self._removed}
+        if (len(final) != len(set(final.values())) or not used.issubset(map(str, final))
+                or (self._groups and not final)):
+            raise ValueError("Duplicate group name, invalid group or missing fallback")
+        if self._group_order is not None and sorted(self._group_order) != sorted(final):
+            raise ValueError("Expected all surviving groups exactly once")
+        orders = []
+        for page in self._targets.pages:
+            if page not in self._ordered:
+                continue
+            sequence = self._live(page)
+            if not sequence:
+                continue
+            for key in sequence:
+                if key in self._new:
+                    self._new[key]["ref"] = str(key)
+            orders.append({"pageId": str(page.id), "labels": list(map(str, sequence))})
+        fields = {
+            "createGroups": [{"ref": str(g.id), "name": g.name} for g in created],
+            "renameGroups": [{"id": str(key), "name": name} for key, name in self._renamed.items()],
+            "removeGroups": [{"id": str(key), "fallback": str(dest)} for key, dest in self._removed.items()],
+            "groupOrder": list(map(str, self._group_order or [])),
+            "labelOrders": orders,
+        }
+        return {key: value for key, value in fields.items() if value}
 
 
 class Report:
@@ -128,4 +240,4 @@ class CommandContext:
         for key in data["groupParameters"]:
             params[key] = groups[params[key]]
         targets = Targets(tuple(pages.values()), tuple(labels), tuple(groups[key] for key in data["targetGroups"]))
-        return cls(targets, tuple(groups.values()), MappingProxyType(params), Edit(), Report())
+        return cls(targets, tuple(groups.values()), MappingProxyType(params), Edit(targets, tuple(groups.values())), Report())

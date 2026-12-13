@@ -3,7 +3,7 @@
 #include "core/Label.h"
 #include "core/Project.h"
 #include "core/UndoStack.h"
-#include "services/label/LabelChange.h"
+#include "services/label/ProjectEditPlan.h"
 #include "services/label/ProjectTextSearchService.h"
 #include <QThread>
 #include <expected>
@@ -51,7 +51,7 @@ public:
     using LabelSelectedCallback = std::function<void(int imageIndex, int labelIndex)>;
     using LabelsSelectedCallback = std::function<void(int imageIndex, QVector<int> labelIndexes)>;
     using ImageSelectionClearedCallback = std::function<void(int imageIndex)>;
-    using ProjectChangedCallback = std::function<void()>;
+    using ProjectChangedCallback = std::function<void(const labelqt::core::Project& previous)>;
     using DirtyCallback = std::function<void()>;
 
     LabelEditController(labelqt::core::Project& project, labelqt::core::UndoStack& undoStack,
@@ -84,7 +84,9 @@ public:
     void registerLabelGroupUndo(int imageIndex, int labelIndex, const QString& oldGroup, const QString& newGroup);
     std::expected<bool, QString> replaceTexts(const QByteArray& revision, QVector<LabelTextReplacement> edits,
                                               const QString& commandText);
-    bool validateChanges(const QVector<LabelChange>& changes) const;
+    bool validatePlan(const ProjectEditPlan& plan) const;
+    std::expected<LabelCommitReceipt, LabelCommitError>
+    commitPlan(const ProjectEditPlan& plan, const QString& commandText, const QString& message = {});
     std::expected<LabelCommitReceipt, LabelCommitError> commitChanges(QVector<LabelChange> changes,
                                                                       const QString& commandText);
 
@@ -92,22 +94,13 @@ private:
     void pushUndo(const QString& text, const QString& message, std::function<void()> undo, std::function<void()> redo);
     void applyLabelText(int imageIndex, int labelIndex, const QString& text);
     bool writeLabelText(int imageIndex, int labelIndex, const QString& text);
-    struct CommittedLabelChange {
-        LabelChange forward;
-        LabelChange reverse;
-        std::optional<labelqt::core::Label> addition;
-    };
-    std::expected<QVector<CommittedLabelChange>, LabelCommitError> prepareChanges(const QVector<LabelChange>& changes) const;
-    bool applyCommittedChanges(const QVector<CommittedLabelChange>& changes, bool forward);
+    void notifyBatch(const labelqt::core::Project& previous);
     void applyLabelGroup(int imageIndex, int labelIndex, const QString& group);
     void applyLabelPosition(int imageIndex, int labelIndex, QPointF normalizedPosition);
     void applyBatchLabelPositions(int imageIndex, QVector<int> labelIndexes, QVector<QPointF> normalizedPositions);
     void applyLabelOrder(int imageIndex, QVector<labelqt::core::Label> labels, QVector<int> selectedIndexes);
     void applyBatchLabelGroups(int imageIndex, QVector<int> labelIndexes, QVector<QString> groups);
     void applyBatchLabelDeleted(int imageIndex, QVector<int> labelIndexes, QVector<bool> deleted);
-    void applyGroupsAndLabelGroups(QStringList groups, QHash<QString, QUuid> ids,
-                                   QVector<QVector<QString>> labelGroups);
-    QVector<QVector<QString>> currentLabelGroups() const;
     labelqt::core::ImageEntry* imageAt(int imageIndex);
     const labelqt::core::ImageEntry* imageAt(int imageIndex) const;
     bool hasGroup(const QString& group) const;

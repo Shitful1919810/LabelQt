@@ -1,0 +1,10 @@
+{
+  "parameters": {"name": "拟声词", "source": "框外", "target": "框内"},
+  "pages": [
+    {"labels": [
+      {"group": "框内", "position": [0.2, 0.8]},
+      {"group": "框外", "position": [0.5, 0.1]}
+    ]},
+    {"labels": [{"group": "框外", "position": [0.1, 0.2]}]}
+  ]
+}

@@ -475,15 +475,16 @@ cmake --build --preset windows-vs-release --target deploy_windows
 ## 自动化脚本
 
 新扩展推荐 v3：用普通 Python 函数处理所选标签、当前页、页区间或整个工程，可按分组过滤。
-无选中内容时不会自动扩大范围。v2 和 v3 均须在“自动化结果”中勾选应用，支持一次撤销。
+无选中内容时不会自动扩大范围。普通标签修改可以勾选应用；含分组结构或页内排序的计划整批审核、一次撤销。
+删除、重命名分组或调整组序会列出影响范围，确认后才应用到整个工程。
 旧 v1 SDK、页名/行号 API 及旧 OCR/翻译脚本已移除，不提供兼容转换。
 
 通过“自动化 > 打开用户脚本目录”安装自定义脚本；每个目录包含 `script.json` 和 Python 入口。
 在偏好设置中配置 Python 3.10+、参数、依赖安装和日志。
-当前使用独立 Python 进程与一次性输入/输出文件，运行期间仍保护工程编辑。
+外部脚本仅面向桌面端。v3 命令取得快照后可以继续编辑、保存；依赖内容已改变时必须重新运行。v2 运行期间仍锁定编辑。
 审核期间可编辑工程；应用时会复核原任务依赖和磁盘工程。常驻 worker、双向 IPC 及运行时按页并行尚未实现。
 
-- [v3 SDK 与示例](sdk/README.md)：安装本地命令、构建 wheel、静态校验、离线试跑及 API。可直接试用 [文本工具](sdk/examples/text-tools)。
+- [v3 SDK 与示例](sdk/README.md)：安装本地命令、构建 wheel、静态校验、离线试跑及 API。可直接试用[文本工具](sdk/examples/text-tools)和[分组工具](sdk/examples/group-tools)。
 - [v2 兼容指南](docs/automation-scripting.md)：清单、范围、输入/输出、SDK 用法、密钥与示例。
 - [宿主基础契约](docs/automation-foundation.md)：身份、版本、依赖、统一提交与线程规则。
 - [第三方自动化实施计划](docs/automation-v3-plan.md)：v2 加固、命令审核、分组编辑、翻译与自动打标的交付顺序。

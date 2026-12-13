@@ -63,6 +63,7 @@ signals:
     void scriptsChanged(const QVector<labelqt::services::AutomationScript>& scripts);
     void discoveryWarningsFound(const QStringList& warnings);
     void runningChanged(bool running);
+    void editingBlockedChanged(bool blocked);
     void statusMessageRequested(const QString& message, int timeoutMs);
 
 private:

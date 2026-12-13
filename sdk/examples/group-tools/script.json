@@ -1,0 +1,29 @@
+{
+  "apiVersion": 3,
+  "id": "org.labelqt.grouptools",
+  "name": "分组工具",
+  "version": "1.0.0",
+  "commands": [
+    {
+      "id": "organize",
+      "title": "归组并按纵坐标排序",
+      "entry": "tools:organize",
+      "targets": ["selectedLabels", "currentPage", "pageRange", "project"],
+      "read": ["label.position", "label.group"],
+      "propose": ["group.create", "label.group", "label.reorder"],
+      "parameters": [{"key": "name", "type": "text", "label": "目标分组", "default": "拟声词"}]
+    },
+    {
+      "id": "merge",
+      "title": "合并两个工程分组",
+      "entry": "tools:merge",
+      "targets": ["project"],
+      "read": [],
+      "propose": ["group.remove"],
+      "parameters": [
+        {"key": "source", "type": "group", "label": "移除分组"},
+        {"key": "target", "type": "group", "label": "并入分组"}
+      ]
+    }
+  ]
+}

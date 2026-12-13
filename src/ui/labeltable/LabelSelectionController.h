@@ -1,5 +1,7 @@
 #pragma once
 
+#include "core/Label.h"
+
 #include <QVector>
 
 #include <functional>
@@ -30,6 +32,8 @@ public:
                       SimpleCallback focusTable);
 
     QVector<int> selectedLabelIndexes() const;
+    void restoreAfterBatch(const QVector<labelqt::core::Label>& before, const QVector<labelqt::core::Label>& after,
+                           const QVector<int>& selected, int primary);
     bool isTableUserSelectionChange() const noexcept;
     bool selectSingle(int sourceIndex);
     bool selectSingle(int sourceIndex, SelectionOptions options);

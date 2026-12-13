@@ -166,6 +166,7 @@ private:
     void refreshLabelEditSelection(int imageIndex, QVector<int> labelIndexes);
     void clearLabelEditSelection(int imageIndex);
     void refreshGroupUi();
+    void refreshBatch(const labelqt::core::Project& previous);
     void resizeLabelRowsToContents();
     void capLabelRowHeight(int row);
     void focusLabelTableSelection();
@@ -198,7 +199,7 @@ private:
     QColor colorForGroup(const QString& group) const;
     int labelCountForGroup(const QString& group) const;
     void setEditorEnabled(bool enabled);
-    void setAutomationRunning(bool running);
+    void setAutomationEditingBlocked(bool running);
     bool isProjectEditingBlocked() const noexcept;
     labelqt::core::Project& project() noexcept;
     const labelqt::core::Project& project() const noexcept;
@@ -278,5 +279,5 @@ private:
     labelqt::services::SessionStateStore m_sessionStateStore;
     labelqt::core::UndoStack m_undoStack;
     int m_operationMessageSerial{0};
-    bool m_isAutomationRunning{false};
+    bool m_automationEditingBlocked{false};
 };

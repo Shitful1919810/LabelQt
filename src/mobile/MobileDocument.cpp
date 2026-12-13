@@ -44,7 +44,7 @@ MobileDocument::MobileDocument(QObject* parent) : QObject(parent), m_edits(m_con
             if (pageIndex == m_pageIndex)
                 m_selected = {};
         },
-        [this] { refresh(); }, [this] { didEdit(); });
+        [this](const auto&) { refresh(); }, [this] { didEdit(); });
 }
 
 MobileDocument::~MobileDocument()

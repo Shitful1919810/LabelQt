@@ -29,10 +29,13 @@ def execute(entry: Path, function: str, data: dict[str, Any]) -> dict[str, Any]:
     finally:
         sys.path.remove(str(entry.parent))
         sys.modules.pop(spec.name, None)
-    if len(ctx.edit._changes) + len(ctx.report._rows) > 10000:
+    structure = ctx.edit._structure()
+    count = sum(map(len, structure.values())) + sum(len(row["labels"]) for row in structure.get("labelOrders", []))
+    if count + len(ctx.edit._changes) + len(ctx.report._rows) > 10000:
         raise ValueError("Too many results; reduce the target scope")
     return {"apiVersion": 3, "taskId": data["taskId"], "sessionId": data["sessionId"],
-            "changes": ctx.edit._changes, "diagnostics": ctx.report._rows}
+            "changes": ctx.edit._changes, "diagnostics": ctx.report._rows,
+            **({"structure": structure} if structure else {})}
 
 
 def main() -> None:

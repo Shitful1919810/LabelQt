@@ -153,7 +153,11 @@ MainWindow::MainWindow(QWidget* parent)
     m_automationController->setPreferences(m_preferences);
     m_automationController->setCallbacks({
         [this]() { return project().isEmpty(); },
-        [this]() { commitActiveTextInput(); },
+        [this]() {
+            commitActiveTextInput();
+            commitCanvasLabelTextEditor();
+            commitPendingTextEdit();
+        },
         [this]() -> const labelqt::core::Project& { return project(); },
         [this](int image, int label) { revealLabel(image, label); },
         [this]() { return m_preferences.groupStyles(); },
@@ -171,7 +175,8 @@ MainWindow::MainWindow(QWidget* parent)
             &AutomationShortcutController::setScripts);
     connect(m_automationController, &AutomationController::discoveryWarningsFound, this,
             &MainWindow::showAutomationDiscoveryWarnings);
-    connect(m_automationController, &AutomationController::runningChanged, this, &MainWindow::setAutomationRunning);
+    connect(m_automationController, &AutomationController::editingBlockedChanged, this,
+            &MainWindow::setAutomationEditingBlocked);
     connect(m_automationController, &AutomationController::statusMessageRequested, this,
             [this](const QString& message, int timeoutMs) {
                 if (timeoutMs > 0) {
@@ -284,10 +289,7 @@ MainWindow::MainWindow(QWidget* parent)
             refreshLabelEditSelection(imageIndex, std::move(labelIndexes));
         },
         [this](int imageIndex) { clearLabelEditSelection(imageIndex); },
-        [this]() {
-            refreshGroupUi();
-            refreshCurrentLabelUi();
-        },
+        [this](const auto& previous) { refreshBatch(previous); },
         [this]() { markDirty(); });
     m_labelSelectionController = std::make_unique<LabelSelectionController>();
     m_automationController->setTaskService(
@@ -402,7 +404,7 @@ MainWindow::~MainWindow()
 
 void MainWindow::closeEvent(QCloseEvent* event)
 {
-    if (m_isAutomationRunning) {
+    if (m_automationController->isRunning()) {
         event->ignore();
         return;
     }
@@ -1276,9 +1278,7 @@ void MainWindow::addGroup()
         return;
     }
 
-    refreshGroupUi();
     m_insertGroupComboBox->setCurrentText(group);
-    refreshCurrentLabelUi();
 }
 
 void MainWindow::removeGroup()
@@ -1337,9 +1337,7 @@ void MainWindow::removeGroup()
         return;
     }
 
-    refreshGroupUi();
     m_insertGroupComboBox->setCurrentText(fallback);
-    refreshCurrentLabelUi();
 }
 
 void MainWindow::updateGroupFilter(const QStringList& groups)
@@ -1382,7 +1380,7 @@ void MainWindow::selectLabel(int index)
 {
     const QScopedValueRollback updatingUi(m_isUpdatingUi, true);
     const bool selected = m_labelSelectionController != nullptr && m_labelSelectionController->selectSingle(index);
-    setEditorEnabled(selected && !m_isAutomationRunning);
+    setEditorEnabled(selected && !m_automationEditingBlocked);
 }
 
 void MainWindow::selectLabelFromCanvas(int index, Qt::KeyboardModifiers modifiers)
@@ -1443,7 +1441,7 @@ void MainWindow::selectLabelFromCanvasHover(int index)
     const QScopedValueRollback updatingUi(m_isUpdatingUi, true);
     const bool selected = m_labelSelectionController->selectSingle(
         index, {LabelSelectionController::SelectionOrigin::CanvasHover, false});
-    setEditorEnabled(selected && !m_isAutomationRunning);
+    setEditorEnabled(selected && !m_automationEditingBlocked);
 }
 
 void MainWindow::addLabel(QPointF normalizedPosition)
@@ -1820,7 +1818,7 @@ bool MainWindow::updateCurrentLabelDetails(int index)
     m_currentLabelIndex = index;
     m_textEdit->setPlainText(image->labels.at(index).text());
     m_labelGroupComboBox->setCurrentText(image->labels.at(index).group());
-    setEditorEnabled(!m_isAutomationRunning);
+    setEditorEnabled(!m_automationEditingBlocked);
     m_isUpdatingUi = wasUpdatingUi;
     updateProofreadingStatusUi();
     return true;
@@ -2185,10 +2183,10 @@ void MainWindow::updateUndoRedoActions()
 {
     updateProofreadingStatusUi();
     if (m_undoAction != nullptr) {
-        m_undoAction->setEnabled(!m_isAutomationRunning && m_undoStack.canUndo());
+        m_undoAction->setEnabled(!m_automationEditingBlocked && m_undoStack.canUndo());
     }
     if (m_redoAction != nullptr) {
-        m_redoAction->setEnabled(!m_isAutomationRunning && m_undoStack.canRedo());
+        m_redoAction->setEnabled(!m_automationEditingBlocked && m_undoStack.canRedo());
     }
 }
 
@@ -2650,6 +2648,50 @@ void MainWindow::clearLabelEditSelection(int imageIndex)
     }
 
     clearCurrentLabelSelection();
+}
+
+void MainWindow::refreshBatch(const labelqt::core::Project& previous)
+{
+    const bool groupsChanged = previous.groups() != project().groups() || previous.groupIds() != project().groupIds();
+    const auto* page = currentImage();
+    if (!page || m_currentImageIndex >= previous.images().size()) {
+        if (groupsChanged)
+            refreshGroupUi();
+        return;
+    }
+    const auto& oldLabels = previous.images().at(m_currentImageIndex).labels;
+    if (!groupsChanged && oldLabels.constData() == page->labels.constData() && oldLabels.size() == page->labels.size())
+        return;
+
+    const auto selected = selectedLabelIndexes();
+    const int primary = m_currentLabelIndex;
+    if (groupsChanged) {
+        const auto visible = m_groupFilterComboBox->selectedGroups();
+        const bool all = m_groupFilterComboBox->isAllSelected();
+        const auto remap = [&](const QString& name) { return project().groupName(previous.groupId(name)); };
+        const auto insert = remap(m_insertGroupComboBox->currentText());
+        QStringList filter;
+        for (const auto& name : visible) {
+            const auto mapped = remap(name);
+            if (!mapped.isEmpty())
+                filter.append(mapped);
+        }
+        refreshGroupUi();
+        const QScopedValueRollback updating(m_isUpdatingUi, true);
+        if (!insert.isEmpty())
+            m_insertGroupComboBox->setCurrentText(insert);
+        if (!all)
+            m_groupFilterComboBox->setSelectedGroups(filter);
+        m_labelModel->setGroupFilter(m_groupFilterComboBox->selectedGroups());
+        m_canvas->setVisibleGroups(m_groupFilterComboBox->selectedGroups());
+        resizeLabelRowsToContents();
+        refreshCanvasLabels();
+    }
+    else {
+        refreshLabelViews();
+    }
+    const QScopedValueRollback updating(m_isUpdatingUi, true);
+    m_labelSelectionController->restoreAfterBatch(oldLabels, page->labels, selected, primary);
 }
 
 void MainWindow::refreshGroupUi()
@@ -3153,7 +3195,7 @@ void MainWindow::setDirty(bool dirty)
 
 void MainWindow::updateProofreadingStatusUi()
 {
-    if (m_proofreadingController != nullptr) m_proofreadingController->updateUi(m_isAutomationRunning);
+    if (m_proofreadingController != nullptr) m_proofreadingController->updateUi(m_automationEditingBlocked);
 }
 
 bool MainWindow::promptToSaveIfDirty()
@@ -3199,7 +3241,7 @@ void MainWindow::updateRecentProjectsMenu()
         return;
     }
 
-    m_recentProjectsMenu->setEnabled(!m_isAutomationRunning);
+    m_recentProjectsMenu->setEnabled(!m_automationEditingBlocked);
     m_recentProjectsMenu->clear();
     const QStringList paths = m_sessionStateStore.recentProjectPaths();
     if (paths.isEmpty()) {
@@ -3257,15 +3299,15 @@ void MainWindow::setEditorEnabled(bool enabled)
     m_labelGroupComboBox->setEnabled(enabled);
 }
 
-void MainWindow::setAutomationRunning(bool running)
+void MainWindow::setAutomationEditingBlocked(bool running)
 {
-    m_isAutomationRunning = running;
+    m_automationEditingBlocked = running;
 
     const bool hasProject = !project().isEmpty();
     const bool hasPreviousPage = m_currentImageIndex > 0;
     const bool hasNextPage = m_currentImageIndex >= 0 && m_currentImageIndex < project().images().size() - 1;
 
-    setEditorEnabled(!running && hasProject);
+    setEditorEnabled(!running && hasProject && m_currentLabelIndex >= 0);
     if (m_canvas != nullptr) {
         m_canvas->setReadOnly(running);
         m_canvas->setEnabled(hasProject);
@@ -3326,7 +3368,7 @@ void MainWindow::setAutomationRunning(bool running)
 
 bool MainWindow::isProjectEditingBlocked() const noexcept
 {
-    return m_isAutomationRunning;
+    return m_automationEditingBlocked;
 }
 
 labelqt::core::Project& MainWindow::project() noexcept

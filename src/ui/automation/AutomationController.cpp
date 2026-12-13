@@ -44,6 +44,8 @@ AutomationController::AutomationController(QWidget* window, QObject* parent) : Q
         invalidateOldReview();
         if (!m_review || !m_callbacks.project || !m_callbacks.revealLabel)
             return;
+        if (row < 0 || row >= m_review->review().rows.size() || m_review->review().rows.at(row).labelId.isNull())
+            return;
         const auto location = m_review->review().locate(m_callbacks.project(), row);
         if (location)
             m_callbacks.revealLabel(location->first, location->second);
@@ -286,12 +288,12 @@ void AutomationController::runScript(labelqt::services::AutomationScript script)
         if (!run->started)
             finishRun(run);
     });
+    // Disabling an editor triggers focus-out. Commit its draft before the write guard takes effect.
+    if (m_callbacks.commitActiveTextInput)
+        m_callbacks.commitActiveTextInput();
+    emit editingBlockedChanged(true);
     emit runningChanged(true);
     updateMenuEnabledState();
-
-    if (m_callbacks.commitActiveTextInput != nullptr) {
-        m_callbacks.commitActiveTextInput();
-    }
     if (run->canceled)
         return;
     const int imageIndex = m_callbacks.currentImageIndex ? m_callbacks.currentImageIndex() : -1;
@@ -354,6 +356,8 @@ void AutomationController::runScript(labelqt::services::AutomationScript script)
         }
     }
     run->snapshot = *task;
+    if (script.isCommand())
+        emit editingBlockedChanged(false);
     emit statusMessageRequested(tr("Running automation script: %1").arg(script.name), 0);
     if (run->canceled)
         return;
@@ -430,6 +434,13 @@ void AutomationController::finishScript(const std::shared_ptr<Run>& run,
             return;
         const auto dialogPointer = run->dialog;
         const auto& script = run->script;
+        if (script.isCommand() && (!m_taskService || !m_taskService->sameSession(run->snapshot.sessionId))) {
+            if (dialogPointer)
+                dialogPointer->deleteLater();
+            finishRun(run);
+            emit statusMessageRequested(taskError(labelqt::services::TaskError::StaleSession), 5000);
+            return;
+        }
         if (run->canceled) {
             result.success = false;
             result.error = tr("Automation script was canceled.");
@@ -512,6 +523,8 @@ void AutomationController::finishRun(const std::shared_ptr<Run>& run)
         if (run->dialog)
             run->dialog->deleteLater();
     }
+    if (!run->script.isCommand() || run->snapshot.sessionId.isNull())
+        emit editingBlockedChanged(false);
     m_run.reset();
     emit runningChanged(false);
     updateMenuEnabledState();
@@ -541,6 +554,9 @@ QString AutomationController::taskError(labelqt::services::TaskError error) cons
 
 void AutomationController::invalidateOldReview()
 {
+    if (m_run && m_run->script.isCommand() && !m_run->snapshot.sessionId.isNull() && !m_run->canceled &&
+        (!m_taskService || !m_taskService->sameSession(m_run->snapshot.sessionId)))
+        cancelRunningScript();
     if (m_review && !m_review->review().rows.isEmpty() &&
         (!m_taskService || !m_taskService->sameSession(m_review->review().sessionId)))
         discardReview();
@@ -566,14 +582,20 @@ void AutomationController::applyReview()
         m_callbacks.commitActiveTextInput();
     if (!m_review || !m_taskService || id.isNull() || m_review->review().taskId != id)
         return;
+    const auto structure = m_review->review().structure;
+    if (structure.global()) {
+        if (!m_review->confirmGlobalChanges() || !m_review || !m_taskService || m_review->review().taskId != id)
+            return;
+    }
     auto changes = m_review->checked();
-    if (changes.isEmpty())
+    if (changes.isEmpty() && structure.empty())
         return;
     if (!m_taskService->diskMatches()) {
         emit statusMessageRequested(tr("Resolve the external project change before applying results."), 8000);
         return;
     }
-    const auto applied = m_taskService->submit(id, std::move(changes), m_review->windowTitle());
+    const auto applied =
+        m_taskService->submit(id, std::move(changes), m_review->windowTitle(), structure, structure.global());
     if (!m_review || m_review->review().taskId != id)
         return;
     if (!applied) {
@@ -581,5 +603,9 @@ void AutomationController::applyReview()
         return;
     }
     discardReview();
+    if (!structure.empty()) {
+        emit statusMessageRequested(tr("Applied the entire plan."), 5000);
+        return;
+    }
     emit statusMessageRequested(tr("Applied changes to %1 labels.").arg(applied->labels.changedLabels.size()), 5000);
 }

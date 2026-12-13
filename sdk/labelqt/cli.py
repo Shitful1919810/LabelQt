@@ -58,6 +58,10 @@ def check_params(params: Any) -> None:
         require(item.keys() <= allowed, "unknown parameter field")
 
 
+STRUCTURE = {"createGroups": "group.create", "renameGroups": "group.rename", "removeGroups": "group.remove",
+             "groupOrder": "group.reorder", "labelOrders": "label.reorder"}
+
+
 def validate(package: Path) -> dict[str, dict[str, Any]]:
     path = package / "script.json"
     require(plain(package) and plain(path) and path.is_file() and path.stat().st_size <= 1024**2, "invalid package")
@@ -89,7 +93,7 @@ def validate(package: Path) -> dict[str, dict[str, Any]]:
         require(cmd.get("when", ["hasProject"]) == ["hasProject"], "unsupported activation")
         fields = {"label.text", "label.position", "label.group"}
         for name, allowed in (("targets", {"selectedLabels", "currentPage", "pageRange", "project"}),
-                              ("read", fields), ("propose", fields | {"label.create", "label.delete"})):
+                              ("read", fields), ("propose", fields | {"label.create", "label.delete", *STRUCTURE.values()})):
             items = cmd[name]
             require(isinstance(items, list) and len(items) == len(set(items)) and set(items) <= allowed, name)
         require(cmd["targets"] and not ("selectedLabels" in cmd["targets"] and "label.create" in cmd["propose"]),
@@ -151,7 +155,8 @@ def test_command(package: Path, cmd: dict[str, Any], fixture: dict[str, Any]) ->
         else:
             require(isinstance(value, str), key)
         params[key] = value
-    show_groups = group_keys or {"label.group", "label.create"}.intersection(cmd["read"] + cmd["propose"])
+    show_groups = (group_keys or {"label.group", "label.create"}.intersection(cmd["read"] + cmd["propose"])
+                   or any(key.startswith("group.") for key in cmd["propose"]))
     directory = {v: k for k, v in groups.items()} if show_groups else {}
     snapshot = {"apiVersion": 3, "taskId": str(uuid4()), "sessionId": str(uuid4()), "pages": pages,
                 "labels": labels, "groups": directory, "groupOrder": list(directory), "targetGroups": list(directory),
@@ -162,9 +167,14 @@ def test_command(package: Path, cmd: dict[str, Any], fixture: dict[str, Any]) ->
     page_ids = {row["id"] for row in pages}
     for diagnostic in result["diagnostics"]:
         require((diagnostic["pageId"], diagnostic["labelId"]) in target_ids, "unknown diagnostic target")
+    structure = result.get("structure", {})
+    for field in structure:
+        require(STRUCTURE[field] in cmd["propose"], f"unauthorized operation: {field}")
+    destinations = set(directory) | {g["ref"] for g in structure.get("createGroups", [])}
+    destinations.difference_update(g["id"] for g in structure.get("removeGroups", []))
     for change in result["changes"]:
         if "groupId" in change:
-            require(change["groupId"] in snapshot["groups"], "unknown group")
+            require(change["groupId"] in destinations, "unknown group")
         if "labelId" not in change:
             require("label.create" in cmd["propose"] and change["pageId"] in page_ids, "unauthorized creation")
         else:

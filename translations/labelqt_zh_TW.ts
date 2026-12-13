@@ -4,6 +4,10 @@
 <context>
     <name>AutomationController</name>
     <message>
+        <source>Applied the entire plan.</source>
+        <translation>已套用整份計畫。</translation>
+    </message>
+    <message>
         <source>Applied changes to %1 labels.</source>
         <translation>已修改 %1 個標籤。</translation>
     </message>
@@ -196,6 +200,50 @@
 <context>
     <name>AutomationReviewPanel</name>
     <message>
+        <source>Affected pages: %1. Labels: %2 (%3 outside the target, including deleted labels).</source>
+        <translation>涉及 %1 頁、%2 個標籤，範圍外 %3 個（含已刪除標籤）。</translation>
+    </message>
+    <message>
+        <source>Create group: %1</source>
+        <translation>新增群組：%1</translation>
+    </message>
+    <message>
+        <source>Rename group: %1 to %2</source>
+        <translation>重新命名群組：%1 → %2</translation>
+    </message>
+    <message>
+        <source>Remove group: %1. Fallback: %2</source>
+        <translation>刪除群組：%1，剩餘標籤移至 %2</translation>
+    </message>
+    <message>
+        <source>Group order: %1</source>
+        <translation>群組順序：%1</translation>
+    </message>
+    <message>
+        <source>%1: label order (original numbers, + for new): %2</source>
+        <translation>%1：標籤順序（原編號，+ 表示新增）：%2</translation>
+    </message>
+    <message>
+        <source>Entire plan</source>
+        <translation>整份計畫</translation>
+    </message>
+    <message>
+        <source>Groups and order</source>
+        <translation>群組與排序</translation>
+    </message>
+    <message>
+        <source>Project-wide group changes</source>
+        <translation>整個專案的群組變更</translation>
+    </message>
+    <message>
+        <source>Apply these group changes to the entire project?</source>
+        <translation>要將這些群組變更套用至整個專案嗎？</translation>
+    </message>
+    <message>
+        <source>Apply entire plan</source>
+        <translation>套用整份計畫</translation>
+    </message>
+    <message>
         <source>Add</source>
         <translation>新增</translation>
     </message>
@@ -274,6 +322,26 @@
 </context>
 <context>
     <name>AutomationScopeWidget</name>
+    <message>
+        <source>Reorder target labels</source>
+        <translation>調整目標標籤順序</translation>
+    </message>
+    <message>
+        <source>Create groups</source>
+        <translation>新增群組</translation>
+    </message>
+    <message>
+        <source>Rename groups project-wide</source>
+        <translation>重新命名群組（整個專案）</translation>
+    </message>
+    <message>
+        <source>Remove groups project-wide</source>
+        <translation>刪除群組（整個專案）</translation>
+    </message>
+    <message>
+        <source>Reorder groups project-wide</source>
+        <translation>調整群組順序（整個專案）</translation>
+    </message>
     <message>
         <source>Add labels</source>
         <translation>新增標籤</translation>

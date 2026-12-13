@@ -161,7 +161,8 @@ src/ui/widgets            可复用小控件、主题、对话框窗口标志等
 - `ProjectTaskService`：作用域快照、宿主依赖与权限、取消和单次提交；工作线程不能直接访问活动工程。
 - `AutomationScopePlanner` 规划任务范围；`AutomationProtocol` 负责快照编码和按版本严格解码。直接使用稳定 ID，不保留 v1 适配。
 - `AutomationCommand` 负责 v3 清单、输入与 SDK 启动，`AutomationReview` 负责整批预检和按稳定 ID 定位。
-- 自动化与全文替换共用 `LabelEditController::commitChanges()` 注册批量撤销，详见
+- 自动化、全文替换与手动增删分组共用 `LabelEditController::commitPlan()`。纯标签批次由 `commitChanges()` 转交；
+  `ProjectEditDelta` 负责预演、按 ID 发布可逆字段和顺序增量。详见
   [自动化基础契约](automation-foundation.md)。
 - `SecretStore`：QtKeychain 封装。自动化脚本的 API key 等敏感信息只能通过这里进入系统密钥环。
 
@@ -283,7 +284,8 @@ src/ui/widgets            可复用小控件、主题、对话框窗口标志等
 
 脚本只读取受范围约束的快照，结果由 `ProjectTaskService` 校验依赖并交给统一编辑入口提交。
 禁止工作线程直接修改活动工程；密钥走 QtKeychain，不写进快照、输出或日志。
-GUI 运行期间保持现有编辑限制；服务层按实际字段依赖拒绝过期结果，不把读取权限等同于写权限。
+Windows/Linux 桌面目标编译脚本协议、任务服务与 Python 入口；移动端只复用身份、版本和原生编辑事务。
+v3 捕获快照后开放编辑与保存；v2 仍保护编辑。服务层按实际字段依赖拒绝过期结果，不把读取权限等同于写权限。
 校对轮次/批注更新发布 Metadata 版本，仅依赖此资源的任务因此失效；无依赖的合法正文任务仍可提交。
 
 菜单触发栈中不销毁或重建 action 树。运行状态只原位更新 enabled/visible，重新发现脚本延后执行。

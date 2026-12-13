@@ -10,6 +10,7 @@ struct AutomationTaskSpec {
     AutomationScope scope{AutomationScope::SelectedLabels};
     QSet<ProjectField> readFields;
     QSet<ProjectField> writeFields;
+    QSet<StructureAction> structureAccess;
     bool allowCreate{false};
     bool pageOrder{false};
     bool groups{false};

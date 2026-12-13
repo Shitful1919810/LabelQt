@@ -17,6 +17,7 @@ struct AutomationTaskResult {
     QUuid taskId;
     QUuid sessionId;
     QVector<LabelChange> changes;
+    ProjectStructure structure;
     QVector<AutomationDiagnostic> diagnostics;
     QString summary;
     QString title;

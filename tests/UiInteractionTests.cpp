@@ -398,6 +398,33 @@ private slots:
         state->commitActive();
     }
 
+    void batchSelectionFollowsIdsAndRespectsFilter()
+    {
+        QVector<labelqt::core::Label> labels{{"one", "A", {}}, {"hidden", "B", {}}, {"two", "A", {}}};
+        const auto before = labels;
+        LabelTableModel model;
+        QAbstractItemModelTester tester(&model, QAbstractItemModelTester::FailureReportingMode::QtTest);
+        model.setLabelsProvider([&] { return &labels; });
+        model.setGroupFilter({"A"});
+        QTableView table;
+        table.setModel(&model);
+        ImageCanvas canvas;
+        LabelSelectionController selection;
+        selection.setWidgets(&model, &table, &canvas);
+        int current = -1;
+        selection.setCallbacks([&](int row) { current = row; return true; }, [&] { current = -1; }, {}, {});
+        labels.swapItemsAt(0, 2);
+        model.refresh();
+        selection.restoreAfterBatch(before, labels, {0, 2}, 0);
+        QCOMPARE(current, 2);
+        QCOMPARE(selection.selectedLabelIndexes(), QVector<int>({0, 2}));
+        labels[2].setGroup("B");
+        model.refresh();
+        selection.restoreAfterBatch(before, labels, {0, 2}, 0);
+        QCOMPARE(current, 0);
+        QCOMPARE(selection.selectedLabelIndexes(), QVector<int>({0}));
+    }
+
     void singleSelectionRejectsHiddenLabel()
     {
         QVector<labelqt::core::Label> labels{{"hidden", "B", {0.5, 0.5}}};

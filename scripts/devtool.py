@@ -167,6 +167,8 @@ MODULE_TOPICS = (
             "src/services/automation/AutomationReview.*",
             "src/services/automation/ProjectTaskService.*",
             "src/services/label/LabelEditControllerBatch.cpp",
+            "src/services/label/ProjectEditPlan.h",
+            "src/services/label/ProjectEditDelta.*",
             "src/services/project/ProjectRevisionTracker.*",
             "src/core/ProjectIdentityService.*",
             "src/services/automation/AutomationPythonResolver.*",

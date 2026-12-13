@@ -15,6 +15,15 @@ struct AutomationReviewRow {
     QString targetGroup;
 };
 
+struct StructureImpact {
+    QHash<QUuid,QString> originalGroups;
+    QHash<QUuid,QString> finalGroups;
+    QStringList affectedPages;
+    int outsideTargets{0};
+    int affectedLabels{0};
+    QVector<QPair<QString,QStringList>> orders;
+};
+
 class AutomationReview final {
 public:
     static std::expected<AutomationReview, TaskError> prepare(ProjectTaskService& tasks,
@@ -23,6 +32,8 @@ public:
                                                               const AutomationTaskResult& output);
     QUuid taskId;
     QUuid sessionId;
+    ProjectStructure structure;
+    StructureImpact impact;
     QVector<AutomationReviewRow> rows;
     qsizetype candidateCount{0};
     std::optional<QPair<int, int>> locate(const labelqt::core::Project& project, int row) const;

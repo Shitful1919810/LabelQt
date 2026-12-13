@@ -28,6 +28,68 @@ QUuid id(const QJsonValue& value)
     return uuid.toString(QUuid::WithoutBraces) == value.toString() ? uuid : QUuid{};
 }
 
+bool readOrder(const QJsonValue& value, QVector<QUuid>& order, qsizetype& budget)
+{
+    if (!value.isArray() || value.toArray().isEmpty() || (budget -= value.toArray().size()) < 0)
+        return false;
+    QSet<QUuid> seen;
+    for (const auto& entry : value.toArray()) {
+        const auto key = id(entry);
+        if (key.isNull() || seen.contains(key))
+            return false;
+        order.append(key);
+        seen.insert(key);
+    }
+    return true;
+}
+
+bool readStructure(const QJsonValue& value, ProjectStructure& result, qsizetype budget)
+{
+    const auto obj = value.toObject();
+    if (obj.isEmpty() || !keys(obj, {"createGroups", "renameGroups", "removeGroups", "groupOrder", "labelOrders"}))
+        return false;
+    QSet<QUuid> groups;
+    for (auto it = obj.constBegin(); it != obj.constEnd(); ++it) {
+        if (it.key() == "groupOrder") {
+            if (!readOrder(*it, result.groupOrder, budget))
+                return false;
+            continue;
+        }
+        if (!it->isArray() || it->toArray().isEmpty() || (budget -= it->toArray().size()) < 0)
+            return false;
+        for (const auto& entry : it->toArray()) {
+            const auto operation = entry.toObject();
+            if (it.key() == "labelOrders") {
+                const auto page = id(operation.value("pageId"));
+                if (page.isNull() || !keys(operation, {"pageId", "labels"}) || result.labelOrders.contains(page) ||
+                    !readOrder(operation.value("labels"), result.labelOrders[page], budget))
+                    return false;
+                continue;
+            }
+            const auto create = it.key() == "createGroups";
+            const auto key = id(operation.value(create ? "ref" : "id"));
+            if (key.isNull() || groups.contains(key))
+                return false;
+            groups.insert(key);
+            if (it.key() == "removeGroups") {
+                const auto fallback = id(operation.value("fallback"));
+                if (fallback.isNull() || !keys(operation, {"id", "fallback"}))
+                    return false;
+                result.removed.insert(key, fallback);
+                continue;
+            }
+            const auto name = operation.value("name").toString();
+            if (name.isEmpty() || name.size() > 256 || !keys(operation, {create ? "ref" : "id", "name"}))
+                return false;
+            if (create)
+                result.created.append({key, name});
+            else
+                result.renamed.insert(key, name);
+        }
+    }
+    return true;
+}
+
 QString wireId(QUuid value)
 {
     return value.toString(QUuid::WithoutBraces);
@@ -135,7 +197,7 @@ std::expected<AutomationTaskResult, QString> result(const QJsonObject& object, i
 {
     QStringList allowed{"apiVersion", "taskId", "sessionId", "changes"};
     if (expectedVersion == commandVersion)
-        allowed.append("diagnostics");
+        allowed.append({"diagnostics", "structure"});
     else if (expectedVersion == version)
         allowed.append({"summary", "title", "text", "quiet"});
     else
@@ -163,6 +225,9 @@ std::expected<AutomationTaskResult, QString> result(const QJsonObject& object, i
     const auto diagnostics = object.value("diagnostics").toArray();
     if (changes.size() + diagnostics.size() > 10000)
         return std::unexpected(invalid());
+    if (object.contains("structure") &&
+        !readStructure(object.value("structure"), result.structure, 10000 - changes.size() - diagnostics.size()))
+        return std::unexpected(invalid());
     for (const auto& entry : diagnostics) {
         const auto row = entry.toObject();
         AutomationDiagnostic d{id(row.value("pageId")), id(row.value("labelId")), row.value("level").toString(),
@@ -176,16 +241,26 @@ std::expected<AutomationTaskResult, QString> result(const QJsonObject& object, i
     }
     QSet<QUuid> targets;
     qsizetype textSize = 0;
+    QStringList changeKeys{"pageId", "labelId", "text", "groupId", "position", "deleted"};
+    if (expectedVersion == commandVersion)
+        changeKeys.append("ref");
     for (const auto& entry : changes) {
         if (!entry.isObject())
             return std::unexpected(invalid());
         const auto value = entry.toObject();
-        if (!keys(value, {"pageId", "labelId", "text", "groupId", "position", "deleted"}))
+        if (!keys(value, changeKeys))
             return std::unexpected(invalid());
         LabelChange change;
         change.pageId = id(value.value("pageId"));
         if (change.pageId.isNull())
             return std::unexpected(invalid());
+        if (value.contains("ref")) {
+            change.creationRef = id(value.value("ref"));
+            if (change.creationRef.isNull() || value.contains("labelId") || targets.contains(change.creationRef) ||
+                !result.structure.labelOrders.contains(change.pageId))
+                return std::unexpected(invalid());
+            targets.insert(change.creationRef);
+        }
         if (value.contains("labelId")) {
             change.labelId = id(value.value("labelId"));
             if (change.labelId.isNull() || targets.contains(change.labelId))

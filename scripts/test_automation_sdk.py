@@ -36,6 +36,55 @@ class CommandTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             run_fixture(self.package, normalize, self.fixture | {"parameters": {"trimFullWidth": 1}})
 
+    def test_structure_examples_and_permissions(self):
+        package = self.examples / "group-tools"
+        fixture = json.loads((package / "fixture.json").read_bytes())
+        commands = validate(package)
+        result = run_fixture(package, commands["organize"], fixture)
+        group = result["structure"]["createGroups"][0]["ref"]
+        self.assertEqual([row["groupId"] for row in result["changes"]], [group] * 3)
+        self.assertEqual(result["structure"]["labelOrders"][0]["labels"],
+                         [row["labelId"] for row in reversed(result["changes"][:2])])
+        merged = run_fixture(package, commands["merge"], fixture)
+        self.assertEqual(len(merged["structure"]["removeGroups"]), 1)
+        with self.assertRaises(ValueError):
+            run_fixture(package, commands["organize"] | {"propose": ["label.group"]}, fixture)
+
+    def test_structure_references_and_rejections(self):
+        cmd = self.commands["normalize"] | {
+            "read": ["label.group"], "targets": ["project"],
+            "propose": ["group.create", "group.remove", "group.rename", "group.reorder",
+                        "label.group", "label.create", "label.reorder"],
+        }
+        with tempfile.TemporaryDirectory() as root:
+            package = pathlib.Path(root)
+            entry = package / "tools.py"
+            entry.write_text("""
+def normalize(ctx):
+    a, b = ctx.groups
+    edit = ctx.edit
+    edit.ensure_group("unused")
+    new = edit.ensure_group("new")
+    assert edit.ensure_group("new") == new
+    edit.move_members(a, new)
+    edit.rename_group(a, "old")
+    edit.remove_group(b, fallback=new)
+    edit.reorder_groups([new, a])
+    first = ctx.targets.labels[0]
+    edit.create_label(first.page, group=new, position=(0, 0), text="", before=first)
+""", encoding="utf-8")
+            result = run_fixture(package, cmd, self.fixture)
+            structure = result["structure"]
+            self.assertEqual([row["name"] for row in structure["createGroups"]], ["new"])
+            self.assertEqual(structure["removeGroups"][0]["fallback"], structure["groupOrder"][0])
+            self.assertEqual(structure["labelOrders"][0]["labels"][0], result["changes"][-1]["ref"])
+            self.assertEqual(len(result["changes"]), 3)
+            for op in ('reorder(ctx.targets.pages[0], [])', 'create_group("框内")',
+                       'remove_group(a, fallback=a)', 'reorder_groups([a, a])', 'rename_group(b, "-")'):
+                entry.write_text(f"def normalize(ctx):\n    a,b = ctx.groups\n    ctx.edit.{op}\n", encoding="utf-8")
+                with self.assertRaises(ValueError):
+                    run_fixture(package, cmd, self.fixture)
+
     def test_validate_does_not_import(self):
         with tempfile.TemporaryDirectory() as root:
             package = pathlib.Path(root)

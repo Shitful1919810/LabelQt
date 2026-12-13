@@ -16,6 +16,7 @@ std::expected<ProjectTaskRequest, TaskError> plan(const AutomationTaskSpec& spec
     ProjectTaskRequest request;
     request.readFields = spec.readFields;
     request.writeFields = spec.writeFields;
+    request.structureAccess = spec.structureAccess;
     request.allowCreate = spec.allowCreate;
     request.readPageOrder = spec.pageOrder;
     request.readGroups = spec.groups;
@@ -58,7 +59,8 @@ std::expected<ProjectTaskRequest, TaskError> plan(const AutomationTaskSpec& spec
     }
     if (request.pages.isEmpty() && request.labels.isEmpty())
         return std::unexpected(TaskError::InvalidScope);
-    if (!request.writeFields.isEmpty() || request.allowCreate) {
+    if (!request.writeFields.isEmpty() || request.allowCreate ||
+        request.structureAccess.contains(StructureAction::OrderLabels)) {
         request.writePages = request.pages;
         request.writeLabels = request.labels;
     }
