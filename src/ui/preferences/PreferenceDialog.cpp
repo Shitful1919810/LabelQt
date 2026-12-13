@@ -1,4 +1,5 @@
 #include "ui/preferences/PreferenceDialog.h"
+#include "ui/widgets/WorkspaceTools.h"
 
 #include "core/CommandLineUtils.h"
 #include "core/TranslationManager.h"
@@ -178,8 +179,11 @@ void PreferenceDialog::createUi()
     sidebarLayout->setContentsMargins(0, 0, 8, 0);
     auto* searchEdit = new QLineEdit(sidebar);
     searchEdit->setPlaceholderText(tr("Search..."));
+    searchEdit->setClearButtonEnabled(true);
+    searchEdit->addAction(workspaceui::icon("search", palette()), QLineEdit::LeadingPosition);
     m_categoryList = new QListWidget(sidebar);
-    m_categoryList->setIconSize(QSize(28, 28));
+    m_categoryList->setFrameShape(QFrame::NoFrame);
+    m_categoryList->setIconSize(QSize(20, 20));
     m_categoryList->setMovement(QListView::Static);
     m_categoryList->setSelectionMode(QAbstractItemView::SingleSelection);
     m_categoryList->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
@@ -192,7 +196,7 @@ void PreferenceDialog::createUi()
     m_pageTitleLabel = new QLabel(pageArea);
     QFont titleFont = m_pageTitleLabel->font();
     titleFont.setPointSizeF(titleFont.pointSizeF() + 4.0);
-    titleFont.setBold(true);
+    titleFont.setWeight(QFont::DemiBold);
     m_pageTitleLabel->setFont(titleFont);
     m_pageStack = new QStackedWidget(pageArea);
     pageAreaLayout->addWidget(m_pageTitleLabel);
@@ -202,21 +206,15 @@ void PreferenceDialog::createUi()
     contentLayout->addWidget(pageArea, 1);
     rootLayout->addLayout(contentLayout, 1);
 
-    addPreferencePage(tr("General"), style()->standardIcon(QStyle::SP_FileDialogDetailedView),
-                      createGeneralPage(m_pageStack));
-    addPreferencePage(tr("Appearance"), style()->standardIcon(QStyle::SP_DesktopIcon),
-                      createAppearancePage(m_pageStack));
-    addPreferencePage(tr("Label display"), style()->standardIcon(QStyle::SP_FileDialogContentsView),
-                      createLabelDisplayPage(m_pageStack));
-    addPreferencePage(tr("Key mappings"), style()->standardIcon(QStyle::SP_ArrowRight),
-                      createKeyMappingPage(m_pageStack));
-    addPreferencePage(tr("Automation"), style()->standardIcon(QStyle::SP_ComputerIcon),
-                      createAutomationPage(m_pageStack));
-    addPreferencePage(tr("Automation shortcuts"), style()->standardIcon(QStyle::SP_CommandLink),
+    addPreferencePage(tr("General"), workspaceui::icon("settings", palette()), createGeneralPage(m_pageStack));
+    addPreferencePage(tr("Appearance"), workspaceui::icon("eye", palette()), createAppearancePage(m_pageStack));
+    addPreferencePage(tr("Label display"), workspaceui::icon("tags", palette()), createLabelDisplayPage(m_pageStack));
+    addPreferencePage(tr("Key mappings"), workspaceui::icon("keyboard", palette()), createKeyMappingPage(m_pageStack));
+    addPreferencePage(tr("Automation"), workspaceui::icon("blocks", palette()), createAutomationPage(m_pageStack));
+    addPreferencePage(tr("Automation shortcuts"), workspaceui::icon("pen-line", palette()),
                       createAutomationShortcutsPage(m_pageStack));
-    addPreferencePage(tr("Group styles"), style()->standardIcon(QStyle::SP_DialogResetButton),
-                      createGroupStylesPage(m_pageStack));
-    addPreferencePage(tr("Proofreading"), style()->standardIcon(QStyle::SP_FileDialogInfoView),
+    addPreferencePage(tr("Group styles"), workspaceui::icon("list", palette()), createGroupStylesPage(m_pageStack));
+    addPreferencePage(tr("Proofreading"), workspaceui::icon("messages-square", palette()),
                       createProofreadingPage(m_pageStack));
 
     connect(searchEdit, &QLineEdit::textChanged, this, &PreferenceDialog::filterPreferencePages);

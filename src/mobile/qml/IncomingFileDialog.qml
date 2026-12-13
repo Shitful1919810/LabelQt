@@ -7,8 +7,7 @@ ScrollDialog {
     objectName: "incomingDialog"
     required property var controller
     parent: Overlay.overlay
-    anchors.centerIn: parent
-    width: Math.min(safeWidth - 24, 440)
+    sheet: true
     modal: true
     standardButtons: Dialog.Cancel
     title: qsTr("Import as")

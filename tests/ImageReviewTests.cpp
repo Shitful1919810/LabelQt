@@ -179,6 +179,13 @@ private slots:
         pair.locate(0);
         QCOMPARE(pair.result()->center(), second.position());
         QCOMPARE(pair.result()->zoom(), 3.0);
+        pair.locate(0, {300, 500});
+        QCOMPARE(pair.original()->center(), QPointF(0.7, 1.0 - 250.0 / 1200.0));
+        QCOMPARE(pair.result()->center(), pair.original()->center());
+        pair.fitWidth({300, 300});
+        pair.locate(0, {300, 300});
+        QCOMPARE(pair.original()->center(), QPointF(0.5, 0.625));
+        QCOMPARE(pair.result()->zoom(), 1.0);
         pair.setShowLabels(false);
         QCOMPARE(pair.row(), -1);
         QVERIFY(pair.selectedKey().isEmpty());
@@ -281,8 +288,10 @@ private slots:
         filter->setSelectedGroups({"a"});
         QVERIFY(next->isEnabled());
         next->click();
-        QVERIFY(QLineF(a->normalizedViewCenter(), QPointF(0.4, 0.3)).length() < 0.005);
-        QVERIFY(QLineF(b->normalizedViewCenter(), QPointF(0.4, 0.3)).length() < 0.005);
+        const auto pane = a->viewport()->size();
+        const QPointF target(0.5, std::clamp(pane.height() / (3.0 * pane.width()), 0.3, 0.5));
+        QVERIFY(QLineF(a->normalizedViewCenter(), target).length() < 0.005);
+        QVERIFY(QLineF(b->normalizedViewCenter(), target).length() < 0.005);
         const auto dir = qEnvironmentVariable("LABELQT_SCREENSHOT_DIR");
         if (!dir.isEmpty()) {
             QVERIFY(QDir().mkpath(dir));

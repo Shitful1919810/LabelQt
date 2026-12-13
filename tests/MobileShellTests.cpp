@@ -508,7 +508,9 @@ private slots:
         QTRY_VERIFY(workspace.incomingName().isEmpty());
         QVERIFY(QFileInfo::exists(project.filePath()));
         QCOMPARE(workspace.workspaces()->rowCount(), 0);
-        QVERIFY(QMetaObject::invokeMethod(home, "reviewRequested"));
+        auto* startReview = window->findChild<QQuickItem*>("homeImageReview");
+        QVERIFY(startReview && startReview->isVisible());
+        QVERIFY(QMetaObject::invokeMethod(startReview, "click"));
         auto* emptyReview = window->findChild<QObject*>("imageReviewPage");
         auto* sources = window->findChild<QObject*>("reviewSources");
         QVERIFY(sources && emptyReview);
@@ -539,6 +541,11 @@ private slots:
                     window->grabWindow().save(QDir(screenshots).filePath(QString("home-%1.png").arg(size.width()))));
             }
         }
+        workspace.filterHome("no-such-project", true);
+        QCOMPARE(workspace.homeProjects()->rowCount(), 0);
+        QCOMPARE(workspace.workspaces()->rowCount(), 1);
+        workspace.filterHome({}, false);
+        QCOMPARE(workspace.homeProjects()->rowCount(), 1);
         QVERIFY(QMetaObject::invokeMethod(home, "openRequested", Q_ARG(QString, key)));
         QVERIFY(document.opened());
         QVERIFY(!home->isVisible());
@@ -573,7 +580,19 @@ private slots:
                      qPrintable(QString::number(bounds.right())));
             QVERIFY(bounds.bottom() <= size.height() + 1);
             const auto imageBounds = canvas->mapRectToItem(window->contentItem(), canvas->boundingRect());
-            QVERIFY(imageBounds.bottom() <= bounds.top());
+            auto* tabs = window->findChild<QQuickItem*>("mainTabs");
+            QVERIFY(tabs);
+            const auto bar = tabs->mapRectToItem(window->contentItem(), tabs->boundingRect());
+            if (window->property("wide").toBool()) {
+                QVERIFY(imageBounds.right() <= bounds.left());
+                QVERIFY(bar.left() >= imageBounds.right());
+                QVERIFY(bar.bottom() < bounds.top());
+            }
+            else {
+                QVERIFY(imageBounds.bottom() <= bounds.top());
+                if (tabs->isVisible())
+                    QVERIFY(bar.top() >= bounds.bottom());
+            }
             const auto screenshot = window->grabWindow();
             QVERIFY(!screenshot.isNull());
             if (!screenshotDirectory.isEmpty()) {
@@ -592,6 +611,15 @@ private slots:
         QVERIFY(title && title->isVisible());
         QVERIFY(title->width() >= 100);
         QVERIFY(title->property("text").toString().startsWith(QStringLiteral("Preview project")));
+        auto* shareButton = window->findChild<QQuickItem*>("openShare");
+        auto* sheet = window->findChild<QObject*>("shareSheet");
+        QVERIFY(shareButton && shareButton->isVisible() && sheet);
+        QVERIFY(QMetaObject::invokeMethod(shareButton, "click"));
+        QTRY_VERIFY(sheet->property("opened").toBool());
+        if (!screenshotDirectory.isEmpty())
+            QVERIFY(window->grabWindow().save(QDir(screenshotDirectory).filePath("share-sheet.png")));
+        QVERIFY(QMetaObject::invokeMethod(sheet, "close"));
+        QTRY_VERIFY(!sheet->property("visible").toBool());
         auto* focusMarker = window->findChild<QQuickItem*>(QStringLiteral("focusMarkerButton"));
         // Android Back can dismiss the IME while leaving TextArea focus intact.
         // Focus alone must not hide navigation or leave an armed canvas mode without an exit.
@@ -623,13 +651,24 @@ private slots:
         QTRY_COMPARE(window->property("panel").toInt(), 0);
         auto* searchInput = window->findChild<QQuickItem*>(QStringLiteral("labelSearchInput"));
         QVERIFY(searchInput);
-        window->setProperty("panel", 2);
+        auto* searchButton = window->findChild<QObject*>("navigateSearch");
+        QVERIFY(searchButton);
+        window->setProperty("canvasTool", 1);
+        QVERIFY(QMetaObject::invokeMethod(searchButton, "clicked"));
+        QCOMPARE(window->property("panel").toInt(), 2);
+        QCOMPARE(window->property("canvasTool").toInt(), 0);
         searchInput->setProperty("text", "Hello");
         QTRY_VERIFY(!search.busy());
         QCOMPARE(search.results().size(), 1);
         for (const auto size : {QSize(360, 800), QSize(800, 320), QSize(1080, 800)}) {
             window->resize(size);
             QTest::qWait(150);
+            if (size.width() >= 840) {
+                QVERIFY(title->width() >= 100);
+                const auto nav = pageNavigation->mapRectToScene(pageNavigation->boundingRect());
+                QVERIFY(qAbs(nav.center().x() - window->width() / 2.) < 2);
+                QVERIFY(title->mapRectToScene(title->boundingRect()).right() <= nav.left());
+            }
             auto* results = window->findChild<QQuickItem*>(QStringLiteral("searchResults"));
             QVERIFY(results && results->isVisible());
             QVERIFY(results->height() > 0);
@@ -643,7 +682,11 @@ private slots:
             QVERIFY(window->grabWindow().save(QDir(screenshotDirectory).filePath("mobile-browse.png")));
 
         QVERIFY(review.startRound());
-        window->setProperty("panel", 2);
+        auto* reviewButton = window->findChild<QQuickItem*>("navigateReview");
+        QVERIFY(reviewButton && reviewButton->isVisible());
+        QVERIFY(QMetaObject::invokeMethod(reviewButton, "clicked"));
+        QCOMPARE(window->property("panel").toInt(), 3);
+        QVERIFY(!searchInput->isVisible());
         auto* noteDialog = window->findChild<QObject*>("reviewNoteDialog");
         auto* noteText = window->findChild<QQuickItem*>("reviewNoteText");
         auto* noteScope = window->findChild<QQuickItem*>("noteTargetScope");
@@ -670,7 +713,7 @@ private slots:
         QCOMPARE(review.notes().size(), 1);
         QVERIFY(review.notes().first().toMap().value("labelKey").toString().isEmpty());
         QVERIFY(review.addNote(document.pageId(), document.selectedLabel(), "Explain this wording"));
-        tabs->setProperty("currentIndex", 2);
+        tabs->setProperty("currentIndex", 1);
         for (const auto size : {QSize(360, 800), QSize(800, 320), QSize(1080, 800)}) {
             window->resize(size);
             QTest::qWait(150);
@@ -711,7 +754,7 @@ private slots:
         auto* pdfName = window->findChild<QQuickItem*>("reportFileName");
         QVERIFY(pdfAction && pdfDialog && pdfName);
         QVERIFY(pdfAction->property("enabled").toBool());
-        QVERIFY(QMetaObject::invokeMethod(pdfAction, "triggered"));
+        QVERIFY(QMetaObject::invokeMethod(pdfAction, "click"));
         QTRY_VERIFY(pdfDialog->property("opened").toBool());
         QCOMPARE(pdfName->property("text").toString(), workspace.suggestedReportName());
         pdfName->setProperty("text", "../invalid");
@@ -770,7 +813,7 @@ private slots:
         auto* shareDialog = window->findChild<QObject*>(QStringLiteral("shareZipDialog"));
         auto* shareName = window->findChild<QQuickItem*>(QStringLiteral("shareZipName"));
         QVERIFY(shareAction && shareDialog && shareName);
-        QVERIFY(QMetaObject::invokeMethod(shareAction, "triggered"));
+        QVERIFY(QMetaObject::invokeMethod(shareAction, "click"));
         QTRY_VERIFY(shareDialog->property("opened").toBool());
         auto* footer = shareDialog->property("footer").value<QObject*>();
         QVERIFY(footer);
@@ -810,11 +853,11 @@ private slots:
         QTRY_VERIFY(shareLast->property("visible").toBool());
         QSignalSpy exportReady(&workspace, &labelqt::mobile::MobileWorkspaceController::exportReady);
         const auto exported = workspace.lastExport();
-        QVERIFY(QMetaObject::invokeMethod(shareLast, "triggered"));
+        QVERIFY(QMetaObject::invokeMethod(shareLast, "click"));
         QCOMPARE(exportReady.count(), 1);
         QCOMPARE(exportReady.first().first().toString(), exported);
         QVERIFY(QFile::remove(exported));
-        QVERIFY(QMetaObject::invokeMethod(shareLast, "triggered"));
+        QVERIFY(QMetaObject::invokeMethod(shareLast, "click"));
         QCOMPARE(exportReady.count(), 1);
         QVERIFY(!shareLast->property("visible").toBool());
         QVERIFY(QMetaObject::invokeMethod(actions, "close"));

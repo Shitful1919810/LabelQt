@@ -1,4 +1,5 @@
 #include "ui/labeltable/LabelEditDelegates.h"
+#include "ui/labeltable/LabelTableModel.h"
 
 #include <QAbstractItemModel>
 #include <QApplication>
@@ -37,6 +38,36 @@ int fixedTextEditorHeightHint(const QPlainTextEdit* editor, int maximumTextRows)
     return editor->fontMetrics().lineSpacing() * std::max(1, maximumTextRows) + textCellVerticalPadding;
 }
 } // namespace
+
+void LabelNumberDelegate::paint(QPainter* painter, const QStyleOptionViewItem& option, const QModelIndex& index) const
+{
+    const auto marker = index.data(LabelTableModel::MarkerStyleRole).value<labelqt::core::LabelGroupStyle>();
+    QStyleOptionViewItem cell(option);
+    initStyleOption(&cell, index);
+    const auto text = cell.text;
+    const int diameter = std::max(cell.fontMetrics.height(), cell.fontMetrics.horizontalAdvance(text)) + 6;
+    // Keep the native comment indicator and fall back to plain text in very narrow cells.
+    if (!cell.icon.isNull() || !marker.groupColor.isValid() ||
+        diameter > std::min(cell.rect.width(), cell.rect.height())) {
+        QStyledItemDelegate::paint(painter, option, index);
+        return;
+    }
+    cell.text.clear();
+    auto* style = cell.widget ? cell.widget->style() : QApplication::style();
+    style->drawControl(QStyle::CE_ItemViewItem, &cell, painter, cell.widget);
+    QRect badge(0, 0, diameter, diameter);
+    badge.moveCenter(cell.rect.center());
+    painter->save();
+    painter->setRenderHint(QPainter::Antialiasing);
+    painter->setPen(Qt::NoPen);
+    painter->setBrush(marker.groupColor);
+    const qreal radius = marker.markerShape == labelqt::core::MarkerShape::Square ? 3 : diameter / 2.0;
+    painter->drawRoundedRect(badge, radius, radius);
+    painter->setPen(marker.groupColor.lightnessF() > 0.6 ? Qt::black : Qt::white);
+    painter->setFont(cell.font);
+    painter->drawText(badge, Qt::AlignCenter, text);
+    painter->restore();
+}
 
 LabelTextDelegate::LabelTextDelegate(QObject* parent) : QStyledItemDelegate(parent) {}
 
@@ -240,13 +271,15 @@ void LabelGroupDelegate::paint(QPainter* painter, const QStyleOptionViewItem& op
 
     const QRect textRect = style->subElementRect(QStyle::SE_ItemViewItemText, &itemOption, widget);
     const QString elidedText = itemOption.fontMetrics.elidedText(text, itemOption.textElideMode, textRect.width());
-    const QColor groupColor = colorForGroup(index.data(Qt::DisplayRole).toString());
-    const QPalette::ColorRole fallbackRole =
-        itemOption.state.testFlag(QStyle::State_Selected) ? QPalette::HighlightedText : QPalette::Text;
+    QColor textColor = colorForGroup(text);
+    if (itemOption.state.testFlag(QStyle::State_Selected))
+        textColor = itemOption.palette.highlightedText().color();
+    else if (!textColor.isValid())
+        textColor = itemOption.palette.text().color();
 
     painter->save();
     painter->setFont(itemOption.font);
-    painter->setPen(groupColor.isValid() ? groupColor : itemOption.palette.color(fallbackRole));
+    painter->setPen(textColor);
     painter->drawText(textRect, static_cast<int>(itemOption.displayAlignment), elidedText);
     painter->restore();
 }

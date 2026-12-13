@@ -22,6 +22,7 @@ class MobileDocument final : public QObject {
     Q_PROPERTY(QStringList visibleGroups READ visibleGroups NOTIFY changed)
     Q_PROPERTY(QObject* labels READ labels CONSTANT)
     Q_PROPERTY(QString selectedLabel READ selectedLabel NOTIFY selectionChanged)
+    Q_PROPERTY(int selectedRow READ selectedRow NOTIFY changed)
     Q_PROPERTY(QString selectedGroup READ selectedGroup NOTIFY selectionChanged)
     Q_PROPERTY(QString textDraft READ textDraft NOTIFY selectionChanged)
     Q_PROPERTY(bool canUndo READ canUndo NOTIFY changed)
@@ -82,6 +83,10 @@ public:
     QString selectedLabel() const
     {
         return m_selected.isNull() ? QString{} : m_selected.toString(QUuid::WithoutBraces);
+    }
+    int selectedRow() const
+    {
+        return m_labels.rowForId(m_selected);
     }
     QString selectedGroup() const;
     QString textDraft() const

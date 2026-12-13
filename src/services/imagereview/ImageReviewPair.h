@@ -108,7 +108,7 @@ public:
     QString selectedKey() const;
     QString selectedText() const;
     Q_INVOKABLE void select(const QString& key);
-    Q_INVOKABLE void locate(int row);
+    Q_INVOKABLE void locate(int row, QSizeF pane = {});
 
 signals:
     void linkChanged();

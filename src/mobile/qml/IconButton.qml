@@ -12,6 +12,7 @@ ToolButton {
     implicitHeight: 48
     Accessible.name: text
     ToolTip.text: text
-    ToolTip.visible: hovered
+    ToolTip.delay: 600
+    ToolTip.visible: hovered && !pressed
     focusPolicy: Qt.NoFocus
 }

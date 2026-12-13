@@ -1,4 +1,5 @@
 #include "ui/project/ProjectRecoveryDialog.h"
+#include "ui/widgets/WorkspaceTools.h"
 
 #include "core/LabelPlusDocument.h"
 #include "services/project/ProjectImageValidator.h"
@@ -29,9 +30,12 @@ ProjectRecoveryDialog::ProjectRecoveryDialog(QString projectPath, labelqt::core:
     resize(940, 620);
     auto* layout = new QVBoxLayout(this);
     auto* choose = new QPushButton(tr("Choose project..."), this);
+    choose->setIcon(workspaceui::icon("folder-open", palette()));
     layout->addWidget(choose, 0, Qt::AlignLeft);
     auto* splitter = new QSplitter(this);
     m_list = new QListWidget(splitter);
+    m_list->setSpacing(4);
+    m_list->setAlternatingRowColors(true);
     m_details = new QTextBrowser(splitter);
     m_details->setOpenExternalLinks(false);
     splitter->setStretchFactor(1, 2);
@@ -42,6 +46,12 @@ ProjectRecoveryDialog::ProjectRecoveryDialog(QString projectPath, labelqt::core:
     m_replace = new QPushButton(tr("Replace current project..."), this);
     m_rollback = new QPushButton(tr("Restore original file names..."), this);
     m_complete = new QPushButton(tr("Complete file operation..."), this);
+    m_preview->setIcon(workspaceui::icon("eye", palette()));
+    m_copy->setIcon(workspaceui::icon("copy", palette()));
+    m_replace->setIcon(workspaceui::icon("triangle-alert", palette()));
+    m_replace->setAutoDefault(false);
+    m_rollback->setAutoDefault(false);
+    m_complete->setAutoDefault(false);
     for (auto* button : {m_preview, m_copy, m_replace, m_rollback, m_complete})
         actions->addWidget(button);
     layout->addLayout(actions);
@@ -112,6 +122,9 @@ void ProjectRecoveryDialog::showDetails()
 {
     const auto* entry = selected();
     const bool backup = entry && entry->kind == ProjectRecoveryEntry::Kind::Backup;
+    m_preview->setVisible(backup);
+    m_copy->setVisible(backup);
+    m_replace->setVisible(backup && bool(m_replaceBackup));
     m_preview->setEnabled(backup);
     m_copy->setEnabled(backup);
     m_replace->setEnabled(backup && bool(m_replaceBackup));

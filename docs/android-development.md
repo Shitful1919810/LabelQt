@@ -19,6 +19,17 @@
 修改产品行为时同步使用说明；修改职责、文件协议、构建或资源策略时同步相应开发文档。
 不要把规划中的能力写成现成按钮，也不要把主机测试通过写成真机验收通过。
 
+## 工作区布局
+
+- `WorkspaceNavigation.qml` 只发送导航意图。手机为图像、标签、查找、校对；宽屏保留左侧画布，导航移至右栏顶部，翻页移至顶栏。两者各复用一个实例，宿主槽的可见性只读窗口状态，不能依赖子项的有效可见性。
+  `Main.qml` 用同一布局树重排画布、列表和编辑器，切换前提交输入法组字及草稿，提交失败不切换。
+- `LabelEditor.qml` 是图片和标签页共用的编辑区，处理输入法组合与草稿；定位、切组和切换标签由主界面统一协调提交。
+- `LabelList.qml` 与标记使用同一可见投影；上一条/下一条用 `selectedRow` 找相邻行，再从
+  `MobileLabelModel.keyAt()` 获取稳定 ID。不得把可见行号直接传给工程编辑服务。
+- `InspectionPanel.qml` 保持查找条件和轮次状态独立；变更按需计算。分享面板、菜单和校对入口复用
+  同一组 Action，禁止绕过导出中的互斥或对话框校验。
+- 宿主测试必须区分单栏上下边界与双栏左右边界，覆盖键盘收起后焦点残留、极短横屏、隐藏组和分享重试。
+
 ## 职责边界
 
 | 层或模块 | 应负责 | 不应负责 |
@@ -38,7 +49,7 @@
 | `src/platform/android`、`android/` | Intent、授权流、JNI、FileProvider | 工程解析、编辑、校对或归档规则 |
 
 构建保持 `LabelQtShared`、`LabelQtDesktop` 与移动目标的边界。
-图校用 `ImageReviewPair` 协调视口与可见标签，复用 `ProjectCanvas.qml` 手势与独立的 `MobileLabelModel`。
+图校用 `ImageReviewPair` 协调视口与可见标签，逐条定位时传入 A 栏实时尺寸，在保持倍率和同步视野的前提下限制空白。图校复用 `ProjectCanvas.qml` 手势与独立的 `MobileLabelModel`。
 同步的是归一化中心与相对栏宽倍率，不做像素配准。单图模式以当前可见视口重新开启同步，取消同步后适宽仅重置当前侧；
 双栏与桌面保持一致，以 A 为同步基准。手机单图，平板宽屏可切换单双栏。`ReviewActionBar.qml` 只发出固定、按住、筛选等操作，
 由 `ImageReviewPage.qml` 管理临时对照与布局。底栏不得纵向扩展挤掉画布。`ReviewPageList.qml` 使用共享 `ReviewPageList` 模型，
@@ -93,7 +104,7 @@ Android 复用共享身份、版本、`LabelEditController` 和原生 `ProjectEd
 
 ## 模型与触控界面
 
-- 首页和工程抽屉共用 `WorkspaceBrowser.qml` 与工作区模型，不复制列表和管理逻辑。
+- 首页和工程抽屉共用 `WorkspaceBrowser.qml` 与工作区模型。仅首页经 `homeProjects` 代理按标题过滤和排序，不能影响抽屉或图校选源。
 - 同一组可见标签只更新实际变化的 model role；选择或文本修改不能无故 reset model、重建手势目标。
   结构/筛选变化才重建，配合 `QAbstractItemModelTester` 与手势取消测试。
 - 标签的 UUID、存储索引、显示编号是三个概念。删除保留内部条目用于撤销；两端通过
@@ -104,7 +115,7 @@ Android 复用共享身份、版本、`LabelEditController` 和原生 `ProjectEd
   选中强调外圈，不覆盖组色。新增目标取当前实际可见分组，不能使用撤销后已不存在的分组。
 - marker 可见尺寸与触摸热区分开；工具图标使用随包资源，不依赖字体中是否有特殊字符。
   diff 的换行提示同样不依赖手机符号字体，由共享渲染器提供内嵌图标；勿在 QML 单独替换或重算 diff。
-  编辑区定位按钮由 `ProjectCanvas.focusSelected()` 调整视图中心，不能提交 marker 移动命令或重置 zoom。
+  编辑区定位按钮用 `ProjectCanvas.focusSelected()` 居中标记；列表与查找联动用 `revealSelected()` 限制留白。两者不提交 marker 移动命令或重置 zoom。
   跨页图片未就绪时，由画布保留绑定图源和标签 ID 的定位请求，图像与 marker 就绪后执行；
   切页、改选、重置或用户手势使旧请求失效，不由调用方假设 `Qt.callLater` 后图片必定已加载。
   交互不能依赖 hover、右键或键盘修饰键。

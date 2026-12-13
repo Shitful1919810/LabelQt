@@ -12,6 +12,7 @@
 class PageOrderListModel final : public QAbstractTableModel {
     Q_OBJECT
 public:
+    enum { PreviewPathRole = Qt::UserRole + 1 };
     enum Column {
         ImageNameColumn = 0,
         RenamePreviewColumn,
@@ -24,6 +25,7 @@ public:
 
     QVector<int> pageOrder() const;
     QVector<int> lastMovedSourceIndexes() const;
+    labelqt::core::ImageEntry previewImage(int sourceIndex) const;
     int sourceIndexForRow(int row) const;
     int rowForSourceIndex(int sourceIndex) const;
     void refreshAllRows();
@@ -33,6 +35,7 @@ public:
     void clearPendingSourceIndexes(const QVector<int>& indexes);
     const labelqt::services::PageManagementDraft& draft() const;
     labelqt::core::UndoStack& undoStack();
+    bool moveToRow(const QVector<int>& sourceIndexes, int firstRow);
     void moveSourceIndexes(QVector<int> sourceIndexes, int delta);
     void removeSourceIndexes(QVector<int> sourceIndexes);
 

@@ -176,7 +176,10 @@ src/ui/widgets            可复用小控件、主题、对话框窗口标志等
 
 - `MainWindow`：菜单、主布局、信号连接、状态栏提示和控制器编排。它可以调用服务，但不应该新增文件格式、脚本解析、标签编辑规则或图片加载状态机。
 - `ImageCanvas`：左侧图像预览、标签标记绘制、悬停气泡、选区模式、缩放/拖动视图，以及点击/拖动标签标记时发出的用户意图信号。它不直接修改 `Project`。悬停气泡使用鼠标透明的顶层 tooltip 窗口显示，允许跨过画布边界但不能拦截右侧标签表格或滚动条的鼠标事件。手动缩放后窗口尺寸变化时，应以当前视口中心对应的 scene 点作为锚点，resize 后把它恢复到新的视口中心，避免布局变化造成视觉焦点跳动。
-- `CanvasBottomBar`：左侧图像区域下边栏。它负责缩放滑条、标签/选区模式按钮、插入分组控件、翻页控件、页码下拉框、来源提示，以及窄宽度下的“更多工具”紧凑菜单。响应式布局、紧凑菜单同步和底栏最小宽度推导都应留在这里；`MainWindow` 只连接它暴露的控件和 `addGroupRequested()` / `removeGroupRequested()` 信号。
+- `WorkspaceShell`：无工程时显示首页，有工程时显示桌面命令栏和原有分割器。复用菜单的 QAction 和最近工程打开流程；失效记录仅在用户明确移出或成功重新定位后清理；编辑与校对入口只切换展示，不创建、完成或修改轮次。
+- `WorkspaceTools`：桌面共用的主题图标、按钮、分隔线和省略标题；不接触工程状态。
+- `CanvasBottomBar`：提供画布上方的模式和分组控件，以及底部的翻页、文件名与缩放控件。每个值只有一个控件，宽度由布局和最小内容尺寸推导。
+- `PageThumbnailView` 与表格共用 `PageOrderListModel` 和选择模型。缩略图按可见需求串行解码，复用受限预览加载器；排序、待应用目标及撤销仍只有一份草稿。
 - `CanvasLabelItems`：标签标记与气泡等 `QGraphicsItem` 绘制细节。
 - `CanvasLabelTextEditController` / `CanvasLabelTextEditor`：双击标签标记后出现的临时文本编辑框生命周期。
 - `ImagePageViewController`：当前页图片显示协调。缓存命中、异步加载 request id、过期结果丢弃、相邻页预加载和延迟恢复视图都属于它。
@@ -202,8 +205,9 @@ src/ui/widgets            可复用小控件、主题、对话框窗口标志等
   显示编号等于可见行号加一，不能与保留删除条目的存储索引或稳定 UUID 混用。
   UI 筛选不参与持久化；TXT 正文独立按全部未删除标签连续编号。
 - `LabelEditDelegates`：表格文本列和类别列的原地编辑控件。
+- `PageThumbnailView`：页序缩略图和修复候选共用的有界预览；页序网格、列表共用选择模型。`PageRepairPanel` 按原页索引维护未提交的选图，加入待处理时通过同一 `PageManagementDraft` 校验；页序预览只读取已排队的引用，输入预览不改变图源。
 - `PageOrderDialog` / `PageOrderListModel`：页面管理界面与对应模型，负责页面排序、移除页面，以及展示按当前顺序生成的图片文件重命名或缺失页引用修复预览；真正的文件系统重命名和项目引用更新仍交给 `ProjectImageRenameService`。
-- `ProjectMergeDialog`：合并工程来源选择及当前冲突导航。仅使用两个 `MergeCandidatePreview`，后者复用 `ImagePageViewController` 和有界图片缓存，候选切换合并为最新请求，每个预览最多一个解码任务；不为隐藏冲突创建画布或解码图片。保留每页的来源选择和视口状态。
+- `ProjectMergeDialog`：合并工程来源选择及当前冲突导航。每个冲突必须显式确认来源，切换 A/B 预览不算确认。仅使用两个 `MergeCandidatePreview`，后者复用 `ImagePageViewController` 和有界图片缓存，候选切换合并为最新请求，每个预览最多一个解码任务；不为隐藏冲突创建画布或解码图片。保留每页的来源选择和视口状态。
 
 合并预览通过 `ImagePageCache::previewLoader` 选择受限解码策略，输出不超过 1600×1600，源图最多 33,554,432 像素；
 源尺寸未知或超限只拒绝预览，不删除候选或禁止选择来源。主界面仍使用默认全分辨率加载，两种策略共用解码和文件版本验证，UI 不自行读取 / 解码图片。
@@ -426,7 +430,7 @@ LabelQt 会把自身需要随工程流转的内部元数据写入 LabelPlus comm
 - `labelCount` 是该区间非删除标签总数。
 - 页面重排后必须按新顺序重写这块信息。
 
-解析和重写都由 `PageSourceInfoService` / `ProjectPageOrderService` 负责。UI 只消费结构化结果，例如在左侧图像下边栏显示当前页来源。
+解析和重写都由 `PageSourceInfoService` / `ProjectPageOrderService` 负责。UI 只消费结构化结果，例如在画布上方显示当前页来源。
 
 ## 外部工程文件变化
 

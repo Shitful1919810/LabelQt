@@ -24,6 +24,10 @@ MergeCandidatePreview::MergeCandidatePreview(const labelqt::core::AppPreferences
     layout->setContentsMargins(0, 0, 0, 0);
     m_canvas = new ImageCanvas(this);
     m_canvas->setReadOnly(true);
+    connect(m_canvas, &ImageCanvas::labelClicked, this, [this](int sourceIndex) {
+        m_canvas->setSelectedLabel(sourceIndex);
+        emit labelActivated(sourceIndex);
+    });
     m_canvas->setPreferences(preferences);
     m_canvas->setGroups(groups);
     m_canvas->setVisibleGroups(groups);

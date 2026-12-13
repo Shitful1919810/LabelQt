@@ -12,6 +12,7 @@
 #include "ui/widgets/BusyTaskDialog.h"
 #include "ui/widgets/CheckableFilterButton.h"
 #include "ui/widgets/DialogWindowUtils.h"
+#include "ui/widgets/WorkspaceTools.h"
 
 #include <QAbstractItemView>
 #include <QApplication>
@@ -22,7 +23,6 @@
 #include <QFileDialog>
 #include <QFileInfo>
 #include <QFrame>
-#include <QGroupBox>
 #include <QHBoxLayout>
 #include <QHeaderView>
 #include <QLabel>
@@ -315,7 +315,12 @@ void ProofreadChangesDialog::buildUi()
 
     auto* rootLayout = new QVBoxLayout(this);
     m_summaryLabel = new QLabel(tr("%n proofreading change(s)", nullptr, m_tableModel->rowCount()), this);
-    rootLayout->addWidget(m_summaryLabel);
+    auto* summary = new QHBoxLayout;
+    summary->addWidget(m_summaryLabel, 1);
+    auto* exportButton = new QPushButton(workspaceui::icon("download", palette()), tr("Export report..."), this);
+    exportButton->setAutoDefault(false);
+    summary->addWidget(exportButton);
+    rootLayout->addLayout(summary);
 
     auto* filterLayout = new QHBoxLayout;
     filterLayout->addWidget(new QLabel(tr("Page"), this));
@@ -331,11 +336,7 @@ void ProofreadChangesDialog::buildUi()
     m_reviewFilter->addItems({tr("All review states"), tr("Unseen"), tr("Reviewed"), tr("Needs confirmation")});
     m_reviewFilter->setVisible(m_labels.reviewEnabled);
     filterLayout->addWidget(m_reviewFilter);
-    auto* resetFilters = new QToolButton(this);
-    resetFilters->setIcon(
-        QIcon::fromTheme(QStringLiteral("edit-clear"), style()->standardIcon(QStyle::SP_DialogResetButton)));
-    resetFilters->setToolTip(tr("Reset filters"));
-    resetFilters->setAccessibleName(resetFilters->toolTip());
+    auto* resetFilters = workspaceui::tool(this, "x", tr("Reset filters"));
     connect(resetFilters, &QToolButton::clicked, this, [this] {
         const QSignalBlocker pageBlocker(m_pageFilterButton), kindBlocker(m_kindFilterButton),
             summaryBlocker(m_summaryFilterButton), reviewBlocker(m_reviewFilter);
@@ -360,6 +361,8 @@ void ProofreadChangesDialog::buildUi()
     m_table->setSelectionMode(QAbstractItemView::ExtendedSelection);
     m_table->setEditTriggers(QAbstractItemView::NoEditTriggers);
     m_table->setWordWrap(true);
+    m_table->setShowGrid(false);
+    m_table->setAlternatingRowColors(true);
     m_table->setTextElideMode(Qt::ElideNone);
     m_table->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
     m_table->verticalHeader()->setVisible(false);
@@ -426,36 +429,53 @@ void ProofreadChangesDialog::buildUi()
         applyFilters();
     });
 
-    detailLayout->addWidget(new QLabel(tr("Text Difference"), detailPanel));
-    m_diffBrowser = new QTextBrowser(detailPanel);
-    m_diffBrowser->setOpenExternalLinks(false);
-    detailLayout->addWidget(m_diffBrowser, 1);
-
-    auto* previewSplitter = new QSplitter(Qt::Horizontal, detailPanel);
-    auto* beforeGroup = new QGroupBox(m_labels.leftProjectTitle, previewSplitter);
-    auto* beforeLayout = new QVBoxLayout(beforeGroup);
-    m_beforeCanvas = new ImageCanvas(beforeGroup);
-    m_beforeCanvas->setReadOnly(true);
-    m_beforeCanvas->setPreferences(m_preferences);
-    m_beforeCanvas->setGroups(m_beforeProject.groups());
-    m_beforeCanvas->setVisibleGroups(m_beforeProject.groups());
-    beforeLayout->addWidget(m_beforeCanvas);
-
-    auto* afterGroup = new QGroupBox(m_labels.rightProjectTitle, previewSplitter);
-    auto* afterLayout = new QVBoxLayout(afterGroup);
-    m_afterCanvas = new ImageCanvas(afterGroup);
-    m_afterCanvas->setReadOnly(true);
-    m_afterCanvas->setPreferences(m_preferences);
-    m_afterCanvas->setGroups(m_currentProject.groups());
-    m_afterCanvas->setVisibleGroups(m_currentProject.groups());
-    afterLayout->addWidget(m_afterCanvas);
-
-    previewSplitter->addWidget(beforeGroup);
-    previewSplitter->addWidget(afterGroup);
-    previewSplitter->setStretchFactor(0, 1);
-    previewSplitter->setStretchFactor(1, 1);
-    detailLayout->addWidget(previewSplitter, 2);
-
+    auto* textBar = new QHBoxLayout;
+    textBar->addWidget(new QLabel(tr("Text Difference"), detailPanel), 1);
+    auto* inlineView = workspaceui::tool(detailPanel, "arrow-left-right", tr("Inline diff"), true);
+    inlineView->setObjectName("inlineDiff");
+    inlineView->setCheckable(true);
+    textBar->addWidget(inlineView);
+    detailLayout->addLayout(textBar);
+    auto* content = new QSplitter(Qt::Vertical, detailPanel);
+    content->setChildrenCollapsible(false);
+    m_diffBrowser = new QTextBrowser(content);
+    m_diffBrowser->setOpenLinks(false);
+    m_diffBrowser->hide();
+    auto* previewSplitter = new QSplitter(Qt::Horizontal, content);
+    previewSplitter->setChildrenCollapsible(false);
+    auto side = [this, previewSplitter](const QString& name, const auto& project, QTextBrowser*& text,
+                                        ImageCanvas*& canvas) {
+        auto* panel = new QWidget(previewSplitter);
+        auto* layout = new QVBoxLayout(panel);
+        layout->setContentsMargins(2, 0, 2, 0);
+        auto* title = new workspaceui::Caption(panel);
+        title->setText(name);
+        title->setToolTip(name);
+        layout->addWidget(title);
+        text = new QTextBrowser(panel);
+        text->setOpenLinks(false);
+        layout->addWidget(text, 1);
+        canvas = new ImageCanvas(panel);
+        canvas->setReadOnly(true);
+        canvas->setPreferences(m_preferences);
+        canvas->setGroups(project.groups());
+        canvas->setVisibleGroups(project.groups());
+        layout->addWidget(canvas, 2);
+        previewSplitter->addWidget(panel);
+    };
+    side(QStringLiteral("A   ") + m_labels.leftProjectTitle, m_beforeProject, m_beforeText, m_beforeCanvas);
+    side(QStringLiteral("B   ") + m_labels.rightProjectTitle, m_currentProject, m_afterText, m_afterCanvas);
+    previewSplitter->setSizes({1, 1});
+    content->setStretchFactor(0, 1);
+    content->setStretchFactor(1, 2);
+    detailLayout->addWidget(content, 1);
+    connect(inlineView, &QToolButton::toggled, this, [this](bool enabled) {
+        m_inlineDiff = enabled;
+        m_beforeText->setVisible(!enabled);
+        m_afterText->setVisible(!enabled);
+        m_diffBrowser->setVisible(enabled);
+        updateText(changeIndexForRow(m_table->currentIndex().row()));
+    });
     splitter->addWidget(detailPanel);
     splitter->setStretchFactor(0, 0);
     splitter->setStretchFactor(1, 1);
@@ -473,7 +493,7 @@ void ProofreadChangesDialog::buildUi()
 
     auto* buttons = new QDialogButtonBox(QDialogButtonBox::Close, this);
     m_jumpButton = buttons->addButton(tr("Jump to Label"), QDialogButtonBox::AcceptRole);
-    auto* exportButton = buttons->addButton(tr("Export report..."), QDialogButtonBox::ActionRole);
+    m_jumpButton->setIcon(workspaceui::icon("locate-fixed", palette()));
     connect(m_jumpButton, &QPushButton::clicked, this, &QDialog::accept);
     auto* exportMenu = new QMenu(exportButton);
     exportMenu->addAction(tr("Export HTML report..."), this, [this] { exportReport(false); });
@@ -707,31 +727,44 @@ void ProofreadChangesDialog::updateDetails(int row)
     const int changeIndex = changeIndexForRow(row);
     if (m_reviewPanel)
         m_reviewPanel->setCurrentChange(m_tableModel->changeAt(changeIndex));
-    if (m_diffBrowser == nullptr || changeIndex < 0) {
-        if (m_diffBrowser != nullptr) {
-            m_diffBrowser->clear();
-        }
-        if (m_beforeCanvas != nullptr) {
-            m_beforeCanvas->setImage(QString(), {});
-        }
-        if (m_afterCanvas != nullptr) {
-            m_afterCanvas->setImage(QString(), {});
-        }
+    updateText(changeIndex);
+    if (changeIndex < 0) {
+        m_beforeCanvas->setImage(QString(), {});
+        m_afterCanvas->setImage(QString(), {});
         return;
     }
+    updatePreviewCanvases(m_tableModel->changes().at(changeIndex));
+}
 
-    const labelqt::services::ReviewChange& change = m_tableModel->changes().at(changeIndex);
+void ProofreadChangesDialog::updateText(int changeIndex)
+{
+    if (changeIndex < 0) {
+        m_diffBrowser->clear();
+        m_beforeText->clear();
+        m_afterText->clear();
+        return;
+    }
+    const auto& change = m_tableModel->changes().at(changeIndex);
     const QString beforeText =
         change.kind == labelqt::services::ReviewChangeKind::Added ? QString() : change.baseline.text;
     const QString afterText =
         change.kind == labelqt::services::ReviewChangeKind::Deleted ? QString() : change.current.text;
-    m_diffBrowser->setHtml(
-        labelqt::services::TextDiffHtmlRenderer::renderInlineDiff(
-            beforeText, afterText, tr("No text change."), change.kind == labelqt::services::ReviewChangeKind::Comment) +
-        (change.noteText.isEmpty() ? QString()
-                                   : QStringLiteral("<hr><div style=\"white-space:pre-wrap\">%1</div>")
-                                         .arg(change.noteText.toHtmlEscaped())));
-    updatePreviewCanvases(change);
+    using labelqt::services::TextDiffHtmlRenderer;
+    const auto note =
+        change.noteText.isEmpty()
+            ? QString()
+            : QStringLiteral("<hr><div style=\"white-space:pre-wrap\">%1</div>").arg(change.noteText.toHtmlEscaped());
+    if (m_inlineDiff) {
+        m_diffBrowser->setHtml(
+            TextDiffHtmlRenderer::renderInlineDiff(beforeText, afterText, tr("No text change."),
+                                                   change.kind == labelqt::services::ReviewChangeKind::Comment) +
+            note);
+    }
+    else {
+        const auto columns = TextDiffHtmlRenderer::renderColumns(beforeText, afterText);
+        m_beforeText->setHtml(columns.before);
+        m_afterText->setHtml(columns.after + note);
+    }
 }
 
 void ProofreadChangesDialog::resizeTableRowsToContents()

@@ -16,6 +16,7 @@
 
 #include <optional>
 
+class CanvasLabelTextBubbleItem;
 class QGraphicsItem;
 class QGraphicsOpacityEffect;
 class QGraphicsRectItem;
@@ -67,6 +68,7 @@ public:
     QRectF normalizedSelectionRect() const noexcept;
     bool copyImageToClipboard();
     std::optional<QPointF> normalizedCursorImagePosition() const;
+    void fitImage(bool widthOnly);
     void setZoomPercent(int percent);
     int zoomPercent() const noexcept;
     QPointF normalizedViewCenter() const;
@@ -89,6 +91,7 @@ signals:
 
 protected:
     void updateScenePadding();
+    void scrollContentsBy(int dx, int dy) override;
     void keyPressEvent(QKeyEvent* event) override;
     void mousePressEvent(QMouseEvent* event) override;
     void mouseDoubleClickEvent(QMouseEvent* event) override;
@@ -102,6 +105,8 @@ private:
     void clearSceneItems();
     void showSceneMessage(const QString& message);
     void rebuildLabelItems();
+    void placeSelectedBubbles();
+    void applyAutomaticFit();
     void applyZoom();
     void setZoomPercentAt(int percent, QPointF sceneAnchor, QPointF globalAnchor);
     void scrollScenePointToViewportPosition(QPointF scenePoint, QPointF viewportPosition);
@@ -138,6 +143,7 @@ private:
     QGraphicsOpacityEffect* m_hoverOpacityEffect{nullptr};
     QVector<labelqt::core::Label> m_labels;
     QVector<QGraphicsItem*> m_labelItems;
+    QVector<CanvasLabelTextBubbleItem*> m_bubbles;
     QString m_imagePath;
     QSet<int> m_selectedLabels;
     bool m_selectedLabelTextBubblesVisible{true};

@@ -132,6 +132,8 @@ Popup {
                     objectName: "reviewSync"
                     iconName: checked ? "link-2" : "unlink-2"
                     text: qsTr("Sync pan and zoom")
+                    display: root.availableWidth >= 350 && !root.landscape ? AbstractButton.TextBesideIcon : AbstractButton.IconOnly
+                    Layout.preferredWidth: display === AbstractButton.IconOnly ? 48 : Math.min(196, contentItem.implicitWidth + 26)
                     checked: root.pair.linked
                     enabled: root.pair.ready
                     icon.color: checked ? palette.highlight : palette.buttonText
@@ -366,6 +368,7 @@ Popup {
             wide: root.wide
             pinned: root.pinned
             visible: canSwitch || hasLabels || choosing || root.session.pageCount > 1 || !root.session.hasBoth
+            originalViewport: Qt.size(original.width, original.height)
             originalReady: original.decodedSize.width > 0
             Layout.fillWidth: true
             Layout.maximumWidth: 660

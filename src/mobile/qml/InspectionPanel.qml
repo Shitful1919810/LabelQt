@@ -13,6 +13,16 @@ ColumnLayout {
     signal editNoteRequested(var note)
     signal targetRequested(string pageKey, string labelKey)
     signal matchRequested(int row)
+    property bool reviewing: false
+    property bool canExport: false
+    signal pdfRequested()
+    readonly property bool hasRound: review.roundState === "active" || review.roundState === "completed"
+    function refreshChanges() {
+        if (visible && reviewing && hasRound && resultsTab.currentIndex === 0 && !review.busy && finishEditing())
+            review.calculateChanges()
+    }
+    onReviewingChanged: Qt.callLater(refreshChanges)
+    onHasRoundChanged: if (initialized) Qt.callLater(refreshChanges)
     property bool initialized: false
     property var knownGroups: []
     Component.onCompleted: {
@@ -52,7 +62,7 @@ ColumnLayout {
             id: searchHeader
             width: headerScroll.availableWidth
             ColumnLayout {
-                visible: resultsTab.currentIndex === 0
+                visible: !root.reviewing
                 Layout.fillWidth: true
                 RowLayout {
                     Layout.fillWidth: true
@@ -148,6 +158,7 @@ ColumnLayout {
                 }
             }
             RowLayout {
+                visible: root.reviewing
                 Layout.fillWidth: true
                 Button {
                     text: root.review.roundState === "active" ? qsTranslate("Main", "Finish review") : qsTranslate("Main", "Start review")
@@ -156,14 +167,21 @@ ColumnLayout {
                     onClicked: root.roundRequested()
                 }
                 Button {
-                    text: qsTranslate("Main", "Note")
+                    text: qsTr("Add note")
                     enabled: root.review.roundState === "active"
                     onClicked: root.noteRequested()
+                }
+                IconButton {
+                    visible: root.hasRound
+                    enabled: root.canExport
+                    text: qsTranslate("Main", "Share proofreading PDF")
+                    iconName: "share-2"
+                    onClicked: root.pdfRequested()
                 }
             }
             Label {
                 text: root.review.roundState === "active" ? qsTr("Review in progress") : root.review.roundState === "completed" ? qsTr("Completed review") : ""
-                visible: text.length > 0 && root.height >= 320
+                visible: root.reviewing && text.length > 0 && root.height >= 320
                 Layout.fillWidth: true
                 wrapMode: Text.Wrap
             }
@@ -173,18 +191,25 @@ ColumnLayout {
         id: resultsTab
         objectName: "inspectionTabs"
         Layout.fillWidth: true
-        TabButton {
-            text: qsTr("Results")
-        }
+        visible: root.reviewing && root.hasRound
         TabButton {
             text: qsTranslate("Main", "Changes")
             enabled: !root.review.busy && root.review.roundState !== "none" && root.review.roundState !== "invalid"
-            onClicked: if (root.finishEditing())
-                root.review.calculateChanges()
+            onClicked: root.refreshChanges()
         }
         TabButton {
             text: qsTr("Notes")
         }
+    }
+    Label {
+        visible: root.reviewing && !root.hasRound
+        Layout.fillHeight: true
+        Layout.fillWidth: true
+        padding: 18
+        wrapMode: Text.Wrap
+        text: root.review.roundState === "invalid" ? root.review.error : qsTr("No active review")
+        horizontalAlignment: Text.AlignHCenter
+        verticalAlignment: Text.AlignVCenter
     }
     ProgressBar {
         visible: root.search.busy || root.review.busy
@@ -192,14 +217,14 @@ ColumnLayout {
         Layout.fillWidth: true
     }
     Label {
-        visible: resultsTab.currentIndex === 0
+        visible: !root.reviewing
         text: root.search.error || (root.search.truncated ? qsTr("First %1 matches; narrow the search.").arg(root.search.results.length) : qsTranslate("ProjectSearchPanel", "Matches: %1").arg(root.search.results.length))
         wrapMode: Text.Wrap
         Layout.fillWidth: true
     }
     ListView {
         objectName: "searchResults"
-        visible: resultsTab.currentIndex === 0
+        visible: !root.reviewing
         Layout.fillWidth: true
         Layout.fillHeight: true
         Layout.minimumHeight: 48
@@ -232,11 +257,16 @@ ColumnLayout {
         }
     }
     ListView {
-        visible: resultsTab.currentIndex === 1
+        visible: root.reviewing && root.hasRound && resultsTab.currentIndex === 0
         Layout.fillWidth: true
         Layout.fillHeight: true
         clip: true
         model: root.review.changes
+        Label {
+            anchors.centerIn: parent
+            visible: !root.review.busy && !root.review.error && root.review.changes.length === 0
+            text: qsTranslate("ProofreadChangesDialog", "No changes")
+        }
         ScrollBar.vertical: ScrollBar {}
         delegate: ItemDelegate {
             required property var modelData
@@ -265,7 +295,7 @@ ColumnLayout {
         }
     }
     ReviewNotesPanel {
-        visible: resultsTab.currentIndex === 2
+        visible: root.reviewing && root.hasRound && resultsTab.currentIndex === 1
         Layout.fillWidth: true
         Layout.fillHeight: true
         document: root.document

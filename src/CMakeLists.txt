@@ -176,7 +176,6 @@ set(LABELQT_UI_SOURCES
     ui/imagereview/ReviewCanvas.cpp
     ui/imagereview/ReviewPageSidebar.cpp
     ui/imagereview/ReviewPairingDialog.cpp
-    ui/imagereview/ReviewTools.cpp
     ui/imagereview/ReviewPreviewLoader.cpp
     ui/imagereview/ImageReviewWindow.cpp
     ui/labeltable/LabelEditDelegates.cpp
@@ -191,6 +190,8 @@ set(LABELQT_UI_SOURCES
     ui/preferences/PreferenceDialogWidgets.cpp
     ui/project/ImageRenamePreviewWidget.cpp
     ui/project/PageOrderDialog.cpp
+    ui/project/PageThumbnailView.cpp
+    ui/project/PageRepairPanel.cpp
     ui/project/PageOrderListModel.cpp
     ui/project/PageSelectorComboBox.cpp
     ui/project/ProjectMergeDialog.cpp
@@ -215,6 +216,8 @@ set(LABELQT_UI_SOURCES
     ui/widgets/DialogWindowUtils.h
     ui/widgets/GroupFilterComboBox.cpp
     ui/widgets/ThemeManager.cpp
+    ui/widgets/WorkspaceTools.cpp
+    ui/WorkspaceShell.cpp
     ui/labeltable/ViewportFittedTableColumns.cpp
     ui/MainWindow.cpp
     ui/MainWindowShortcutController.cpp

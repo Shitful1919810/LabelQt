@@ -645,6 +645,14 @@ private slots:
         QVERIFY(qAbs(m_host->image->width() - fitWidth) < 0.01);
     }
 
+    void listNavigationKeepsFittedPageInView()
+    {
+        const auto bounds = m_host->image->mapRectToScene(m_host->image->boundingRect());
+        QVERIFY(QMetaObject::invokeMethod(m_host->canvas.get(), "revealSelected"));
+        QTest::qWait(frameDelay);
+        QCOMPARE(m_host->image->mapRectToScene(m_host->image->boundingRect()), bounds);
+    }
+
     void focusSelectedCentersMarkerWithoutZoomingOrEditing()
     {
         const QPointF point(320, 240);

@@ -78,7 +78,35 @@ QString escapedDiffText(const QString& text, const QString& textStyle, TextDiffO
     return html;
 }
 
+QString formatChunk(const TextDiffChunk& chunk)
+{
+    QString style;
+    if (chunk.operation == TextDiffOperation::Delete)
+        style = QStringLiteral("background:#7f1d1d;color:#ffffff;text-decoration:line-through;");
+    else if (chunk.operation == TextDiffOperation::Insert)
+        style = QStringLiteral("background:#14532d;color:#ffffff;");
+    return escapedDiffText(chunk.text, style, chunk.operation);
+}
+
+QString paragraph(const QString& text)
+{
+    return QStringLiteral("<p style=\"line-height:1.45;white-space:pre-wrap\">") + text + QStringLiteral("</p>");
+}
+
 } // namespace
+
+TextDiffHtmlRenderer::Columns TextDiffHtmlRenderer::renderColumns(const QString& beforeText, const QString& afterText)
+{
+    Columns columns;
+    for (const auto& chunk : TextDiffService::diff(beforeText, afterText)) {
+        const auto html = formatChunk(chunk);
+        if (chunk.operation != TextDiffOperation::Insert)
+            columns.before += html;
+        if (chunk.operation != TextDiffOperation::Delete)
+            columns.after += html;
+    }
+    return {paragraph(columns.before), paragraph(columns.after)};
+}
 
 QString TextDiffHtmlRenderer::escapedText(QString text)
 {
@@ -92,30 +120,10 @@ QString TextDiffHtmlRenderer::renderInlineDiff(const QString& beforeText, const 
         return QStringLiteral("<p>%1</p>").arg(escapedText(noTextChangeText));
     }
 
-    const QVector<TextDiffChunk> chunks = TextDiffService::diff(beforeText, afterText);
-
-    QString html = QStringLiteral("<p style=\"line-height:1.45;white-space:pre-wrap\">");
-    for (const TextDiffChunk& chunk : chunks) {
-        if (chunk.text.isEmpty()) {
-            continue;
-        }
-        switch (chunk.operation) {
-        case TextDiffOperation::Equal:
-            html += escapedDiffText(chunk.text, {}, chunk.operation);
-            break;
-        case TextDiffOperation::Delete:
-            html += escapedDiffText(chunk.text,
-                                    QStringLiteral("background:#7f1d1d;color:#ffffff;"
-                                                   "text-decoration:line-through;"),
-                                    chunk.operation);
-            break;
-        case TextDiffOperation::Insert:
-            html += escapedDiffText(chunk.text, QStringLiteral("background:#14532d;color:#ffffff;"), chunk.operation);
-            break;
-        }
-    }
-    html += QStringLiteral("</p>");
-    return html;
+    QString html;
+    for (const auto& chunk : TextDiffService::diff(beforeText, afterText))
+        html += formatChunk(chunk);
+    return paragraph(html);
 }
 
 } // namespace labelqt::services

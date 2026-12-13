@@ -9,6 +9,7 @@ RowLayout {
     required property var pair
     required property bool wide
     required property bool pinned
+    required property size originalViewport
     required property bool originalReady
     signal pin(bool original)
     signal hold(bool pressed)
@@ -137,7 +138,7 @@ RowLayout {
         iconName: "chevron-left"
         text: qsTranslate("ImageReviewWindow", "Previous label")
         enabled: bar.pair.row > 0
-        onClicked: bar.pair.locate(bar.pair.row - 1)
+        onClicked: bar.pair.locate(bar.pair.row - 1, bar.originalViewport)
     }
     Label {
         visible: bar.reading && bar.width >= 48 * (Number(bar.choosing) + Number(bar.canSwitch) + 4) + implicitWidth
@@ -152,7 +153,7 @@ RowLayout {
         iconName: "chevron-right"
         text: qsTranslate("ImageReviewWindow", "Next label")
         enabled: bar.pair.row + 1 < bar.pair.count
-        onClicked: bar.pair.locate(bar.pair.row + 1)
+        onClicked: bar.pair.locate(bar.pair.row + 1, bar.originalViewport)
     }
     Command {
         objectName: "reviewNextPage"

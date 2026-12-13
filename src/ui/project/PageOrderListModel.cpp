@@ -50,7 +50,7 @@ void PageOrderListModel::refreshAllRows()
     }
 
     emit dataChanged(index(0, 0), index(static_cast<int>(m_draft.order().size()) - 1, ColumnCount - 1),
-                     {Qt::DisplayRole, Qt::ToolTipRole});
+                     {Qt::DisplayRole, Qt::ToolTipRole, Qt::ForegroundRole, PreviewPathRole});
 }
 
 void PageOrderListModel::setRenamePlan(const labelqt::services::ProjectImageRenamePlan& plan)
@@ -198,6 +198,17 @@ int PageOrderListModel::columnCount(const QModelIndex& parent) const
     return parent.isValid() ? 0 : ColumnCount;
 }
 
+labelqt::core::ImageEntry PageOrderListModel::previewImage(int sourceIndex) const
+{
+    auto image = m_draft.project().images().value(sourceIndex);
+    const auto pending = m_draft.pendingItem(sourceIndex);
+    if (pending.referenceOnly && pending.isChanged() && pending.isValid()) {
+        image.name = pending.newName;
+        image.path = pending.newPath;
+    }
+    return image;
+}
+
 QVariant PageOrderListModel::data(const QModelIndex& index, int role) const
 {
     if (!index.isValid() || index.row() < 0 || index.row() >= m_draft.order().size() || index.column() < 0 ||
@@ -211,6 +222,8 @@ QVariant PageOrderListModel::data(const QModelIndex& index, int role) const
     }
 
     const labelqt::core::ImageEntry& image = m_draft.project().images().at(sourceIndex);
+    if (role == PreviewPathRole)
+        return previewImage(sourceIndex).path;
     const QString pageName = image.name.isEmpty() ? image.path : image.name;
     const labelqt::services::ProjectImageRenameItem renameItem = m_renameItemsBySourceIndex.value(sourceIndex);
     const labelqt::services::ProjectImageRenameItem pendingRenameItem = m_draft.pendingItem(sourceIndex);
@@ -265,6 +278,8 @@ QVariant PageOrderListModel::data(const QModelIndex& index, int role) const
 
 QVariant PageOrderListModel::headerData(int section, Qt::Orientation orientation, int role) const
 {
+    if (orientation == Qt::Vertical && role == Qt::DisplayRole && section >= 0 && section < rowCount())
+        return QString::number(section + 1).rightJustified(3, '0');
     if (orientation != Qt::Horizontal || role != Qt::DisplayRole) {
         return {};
     }
@@ -349,40 +364,29 @@ bool PageOrderListModel::dropMimeData(const QMimeData* data, Qt::DropAction acti
     }
     destinationRow = std::clamp(destinationRow, 0, static_cast<int>(m_draft.order().size()));
 
-    QVector<int> movingPages;
-    movingPages.reserve(sourceRows.size());
-    QSet<int> sourceRowSet;
-    sourceRowSet.reserve(sourceRows.size());
-    for (int sourceRow : sourceRows) {
-        movingPages.append(m_draft.order().at(sourceRow));
-        sourceRowSet.insert(sourceRow);
+    QVector<int> sources;
+    int firstRow = destinationRow;
+    for (int row : std::as_const(sourceRows)) {
+        sources.append(m_draft.order().at(row));
+        if (row < destinationRow)
+            --firstRow;
     }
+    return moveToRow(sources, firstRow);
+}
 
-    int adjustedDestinationRow = destinationRow;
-    for (int sourceRow : sourceRows) {
-        if (sourceRow < destinationRow) {
-            --adjustedDestinationRow;
-        }
-    }
-
-    QVector<int> reordered;
-    reordered.reserve(m_draft.order().size());
-    for (int i = 0; i < m_draft.order().size(); ++i) {
-        if (!sourceRowSet.contains(i)) {
-            reordered.append(m_draft.order().at(i));
-        }
-    }
-
-    adjustedDestinationRow = std::clamp(adjustedDestinationRow, 0, static_cast<int>(reordered.size()));
-    for (int i = 0; i < movingPages.size(); ++i) {
-        reordered.insert(adjustedDestinationRow + i, movingPages.at(i));
-    }
-
-    if (reordered == m_draft.order()) {
+bool PageOrderListModel::moveToRow(const QVector<int>& sourceIndexes, int firstRow)
+{
+    const QSet<int> selected(sourceIndexes.cbegin(), sourceIndexes.cend());
+    QVector<int> moved, remaining;
+    for (int source : m_draft.order())
+        (selected.contains(source) ? moved : remaining).append(source);
+    if (moved.isEmpty() || moved.size() != selected.size() || firstRow < 0 || firstRow > remaining.size())
         return false;
-    }
 
-    resetOrder(std::move(reordered), movingPages);
+    auto reordered = remaining.first(firstRow) + moved + remaining.sliced(firstRow);
+    if (reordered == m_draft.order())
+        return false;
+    resetOrder(std::move(reordered), moved);
     return true;
 }
 

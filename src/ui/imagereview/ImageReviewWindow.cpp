@@ -2,9 +2,9 @@
 #include "ReviewCanvas.h"
 #include "ReviewPageSidebar.h"
 #include "ReviewPairingDialog.h"
-#include "ReviewTools.h"
 #include "services/project/ProjectCreationService.h"
 #include "services/project/SessionStateStore.h"
+#include "ui/widgets/WorkspaceTools.h"
 #ifdef LABELQT_DESKTOP_ARCHIVES
 #include "services/transfer/ReviewArchive.h"
 #endif
@@ -48,14 +48,14 @@ ImageReviewWindow::ImageReviewWindow(const labelqt::core::AppPreferences& prefer
     layout->setSpacing(0);
     m_sidebar = new ReviewPageSidebar(m_session, this);
     setupToolbar(layout);
-    layout->addWidget(reviewui::divider(this, Qt::Horizontal));
+    layout->addWidget(workspaceui::divider(this, Qt::Horizontal));
     auto* panes = new QHBoxLayout;
     panes->setSpacing(1);
     layout->addLayout(panes, 1);
     panes->addWidget(m_sidebar);
     setupPane(panes, m_a, preferences);
     setupPane(panes, m_b, preferences);
-    layout->addWidget(reviewui::divider(this, Qt::Horizontal));
+    layout->addWidget(workspaceui::divider(this, Qt::Horizontal));
     setupNavigation(layout);
     connect(&m_pair, &ImageReviewPair::linkChanged, this, &ImageReviewWindow::refreshTools);
     connect(&m_pair, &ImageReviewPair::labelsChanged, this, &ImageReviewWindow::refreshLabels);
@@ -94,7 +94,7 @@ void ImageReviewWindow::setupToolbar(QVBoxLayout* layout)
     tools->setSpacing(5);
     layout->addLayout(tools);
     const auto add = [this, tools](const QString& name, const QString& text, bool caption = false) {
-        auto* button = reviewui::tool(this, name, text, caption);
+        auto* button = workspaceui::tool(this, name, text, caption);
         tools->addWidget(button);
         return button;
     };
@@ -103,7 +103,7 @@ void ImageReviewWindow::setupToolbar(QVBoxLayout* layout)
     m_pages->setCheckable(true);
     m_pages->setChecked(true);
     connect(m_pages, &QToolButton::toggled, m_sidebar, &QWidget::setVisible);
-    tools->addWidget(reviewui::divider(this));
+    tools->addWidget(workspaceui::divider(this));
     m_split = add("columns-2", tr("Side by side"), true);
     m_split->setObjectName("reviewSplit");
     m_split->setCheckable(true);
@@ -127,7 +127,7 @@ void ImageReviewWindow::setupToolbar(QVBoxLayout* layout)
         else
             m_pair.fitView(&primaryPane() == &m_a ? m_pair.original() : m_pair.result(), size);
     });
-    tools->addWidget(reviewui::divider(this));
+    tools->addWidget(workspaceui::divider(this));
     connect(add("minus", tr("Zoom out")), &QToolButton::clicked, this, [this] { changeZoom(0.8); });
     m_zoom = new QLabel(this);
     m_zoom->setObjectName("reviewZoom");
@@ -137,12 +137,12 @@ void ImageReviewWindow::setupToolbar(QVBoxLayout* layout)
     connect(add("plus", tr("Zoom in")), &QToolButton::clicked, this, [this] { changeZoom(1.25); });
     for (auto* view : {m_pair.original(), m_pair.result()})
         connect(view, &labelqt::services::ReviewViewport::changed, this, &ImageReviewWindow::updateZoom);
-    tools->addWidget(reviewui::divider(this));
+    tools->addWidget(workspaceui::divider(this));
     m_showLabels = new QCheckBox(tr("Show labels"), this);
     m_showLabels->setObjectName("reviewShowLabels");
     tools->addWidget(m_showLabels);
     m_filter = new GroupFilterComboBox(this);
-    m_filter->setIcon(reviewui::icon("filter", palette()));
+    m_filter->setIcon(workspaceui::icon("filter", palette()));
     m_filter->setAutoRaise(true);
     m_filter->setToolButtonStyle(Qt::ToolButtonIconOnly);
     m_filter->setToolTip(QCoreApplication::translate("Main", "Groups"));
@@ -154,19 +154,19 @@ void ImageReviewWindow::setupToolbar(QVBoxLayout* layout)
     m_next->setObjectName("reviewNextLabel");
     connect(m_showLabels, &QCheckBox::clicked, &m_pair, &ImageReviewPair::setShowLabels);
     connect(m_filter, &GroupFilterComboBox::selectedGroupsChanged, &m_pair, &ImageReviewPair::setFilter);
-    connect(m_previous, &QToolButton::clicked, this, [this] { m_pair.locate(m_pair.row() - 1); });
-    connect(m_next, &QToolButton::clicked, this, [this] { m_pair.locate(m_pair.row() + 1); });
+    connect(m_previous, &QToolButton::clicked, this, [this] { m_pair.locate(m_pair.row() - 1, m_a.canvas->viewport()->size()); });
+    connect(m_next, &QToolButton::clicked, this, [this] { m_pair.locate(m_pair.row() + 1, m_a.canvas->viewport()->size()); });
     tools->addStretch();
     auto* options = add("ellipsis", tr("Pairing"));
     options->setPopupMode(QToolButton::InstantPopup);
     auto* menu = new QMenu(options);
     options->setMenu(menu);
-    auto* undo =
-        menu->addAction(reviewui::icon("undo-2", palette()), tr("Undo pairing"), &m_session, &ImageReviewSession::undo);
-    auto* redo =
-        menu->addAction(reviewui::icon("redo-2", palette()), tr("Redo pairing"), &m_session, &ImageReviewSession::redo);
+    auto* undo = menu->addAction(workspaceui::icon("undo-2", palette()), tr("Undo pairing"), &m_session,
+                                 &ImageReviewSession::undo);
+    auto* redo = menu->addAction(workspaceui::icon("redo-2", palette()), tr("Redo pairing"), &m_session,
+                                 &ImageReviewSession::redo);
     menu->addSeparator();
-    menu->addAction(reviewui::icon("folder-open", palette()), tr("Open record..."), this,
+    menu->addAction(workspaceui::icon("folder-open", palette()), tr("Open record..."), this,
                     [this] { chooseRecord(false); });
     auto* save = add("save", tr("Save a copy..."));
     connect(save, &QToolButton::clicked, this, [this] { chooseRecord(true); });
@@ -193,17 +193,17 @@ void ImageReviewWindow::setupPane(QHBoxLayout* panes, Pane& pane, const labelqt:
     header->setContentsMargins(6, 2, 8, 2);
     header->setSpacing(10);
     column->addLayout(header);
-    auto* choose = reviewui::tool(pane.panel, "images",
-                                  original ? QCoreApplication::translate("ReviewSources", "A  Original")
-                                           : QCoreApplication::translate("ReviewSources", "B  Result"),
-                                  true);
+    auto* choose = workspaceui::tool(pane.panel, "images",
+                                     original ? QCoreApplication::translate("ReviewSources", "A  Original")
+                                              : QCoreApplication::translate("ReviewSources", "B  Result"),
+                                     true);
     choose->setObjectName(original ? "reviewChooseOriginal" : "reviewChooseResult");
     choose->setPopupMode(QToolButton::InstantPopup);
     auto* menu = new QMenu(choose);
     choose->setMenu(menu);
     header->addWidget(choose);
     const auto add = [this, menu, original](const QString& icon, const QString& text, Input input) {
-        menu->addAction(reviewui::icon(icon, palette()), text, this,
+        menu->addAction(workspaceui::icon(icon, palette()), text, this,
                         [this, original, input] { chooseImage(original, input); });
     };
     add("images", tr("Image files..."), Input::Files);
@@ -211,10 +211,10 @@ void ImageReviewWindow::setupPane(QHBoxLayout* panes, Pane& pane, const labelqt:
 #ifdef LABELQT_DESKTOP_ARCHIVES
     add("file-archive", tr("Archive..."), Input::Archive);
 #endif
-    pane.title = new reviewui::Caption(pane.panel);
+    pane.title = new workspaceui::Caption(pane.panel);
     header->addWidget(pane.title, 1);
     if (original) {
-        m_projectPage = menu->addAction(reviewui::icon("file-text", palette()), tr("Current project page"), this,
+        m_projectPage = menu->addAction(workspaceui::icon("file-text", palette()), tr("Current project page"), this,
                                         &ImageReviewWindow::projectPageRequested);
         m_projectPage->setObjectName("reviewProjectPage");
         auto* selector = new QComboBox(pane.panel);
@@ -237,6 +237,29 @@ void ImageReviewWindow::setupPane(QHBoxLayout* panes, Pane& pane, const labelqt:
     pane.canvas->setObjectName(original ? "reviewOriginal" : "reviewResult");
     pane.canvas->setPreferences(preferences);
     column->addWidget(pane.canvas, 1);
+    auto* empty = new QPushButton(pane.canvas->viewport());
+    empty->setObjectName(original ? "reviewEmptyOriginal" : "reviewEmptyResult");
+    empty->setAutoDefault(false);
+    auto* overlay = new QVBoxLayout(pane.canvas->viewport());
+    overlay->addWidget(empty, 0, Qt::AlignCenter);
+    const auto refresh = [this, original, empty, menu] {
+        const bool missing = original ? !m_session.hasOriginal() : !m_session.hasResult();
+        empty->setVisible(missing);
+        if (!missing)
+            return;
+        const bool unpaired = m_session.hasBoth();
+        empty->setEnabled(!m_session.loading());
+        empty->setMenu(unpaired ? nullptr : menu);
+        empty->setText(unpaired ? tr("Pair pages...") : (original ? tr("A: Original...") : tr("B: Result...")));
+        empty->setIcon(workspaceui::icon(unpaired ? "arrow-left-right" : "images", palette()));
+    };
+    connect(&m_session, &ImageReviewSession::currentChanged, this, refresh);
+    connect(&m_session, &ImageReviewSession::stateChanged, this, refresh);
+    connect(empty, &QPushButton::clicked, this, [this] {
+        if (m_session.hasBoth())
+            showReviewPairing(this, m_session);
+    });
+    refresh();
 }
 
 void ImageReviewWindow::setupNavigation(QVBoxLayout* layout)
@@ -246,26 +269,26 @@ void ImageReviewWindow::setupNavigation(QVBoxLayout* layout)
     row->setSpacing(8);
     layout->addLayout(row);
     auto* previous =
-        reviewui::tool(this, "chevron-left", QCoreApplication::translate("ImageReviewPage", "Previous pair"));
+        workspaceui::tool(this, "chevron-left", QCoreApplication::translate("ImageReviewPage", "Previous pair"));
     previous->setObjectName("reviewPreviousPage");
     auto* position = new QLabel(this);
     position->setAlignment(Qt::AlignCenter);
     position->setMinimumWidth(fontMetrics().horizontalAdvance("000 / 000"));
-    auto* next = reviewui::tool(this, "chevron-right", QCoreApplication::translate("ImageReviewPage", "Next pair"));
+    auto* next = workspaceui::tool(this, "chevron-right", QCoreApplication::translate("ImageReviewPage", "Next pair"));
     next->setObjectName("reviewNextPage");
-    auto* summary = new reviewui::Caption(this);
+    auto* summary = new workspaceui::Caption(this);
     m_warning = new QLabel(tr("Different aspect ratios"), this);
-    m_hold = reviewui::tool(this, "eye", QCoreApplication::translate("ImageReviewPage", "Hold for original"), true);
+    m_hold = workspaceui::tool(this, "eye", QCoreApplication::translate("ImageReviewPage", "Hold for original"), true);
     m_hold->setObjectName("reviewHold");
-    auto* correct = new QPushButton(reviewui::icon("arrow-left-right", palette()), tr("Pair pages..."), this);
+    auto* correct = new QPushButton(workspaceui::icon("arrow-left-right", palette()), tr("Pair pages..."), this);
     correct->setObjectName("reviewCorrect");
     correct->setAutoDefault(false);
     correct->setMinimumHeight(32);
-    auto* cancel = reviewui::tool(this, "x", tr("Cancel scan"), true);
+    auto* cancel = workspaceui::tool(this, "x", tr("Cancel scan"), true);
     row->addWidget(previous);
     row->addWidget(position);
     row->addWidget(next);
-    row->addWidget(reviewui::divider(this));
+    row->addWidget(workspaceui::divider(this));
     row->addWidget(summary, 1);
     row->addWidget(m_warning);
     row->addWidget(cancel);

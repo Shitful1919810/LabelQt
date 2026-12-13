@@ -92,11 +92,15 @@ set_source_files_properties(qml/InspectionPanel.qml PROPERTIES QT_RESOURCE_ALIAS
 set_source_files_properties(qml/ReviewNotesPanel.qml PROPERTIES QT_RESOURCE_ALIAS ReviewNotesPanel.qml)
 set_source_files_properties(qml/ReviewNoteDialog.qml PROPERTIES QT_RESOURCE_ALIAS ReviewNoteDialog.qml)
 set_source_files_properties(qml/WorkspaceBrowser.qml PROPERTIES QT_RESOURCE_ALIAS WorkspaceBrowser.qml)
+set_source_files_properties(qml/WorkspaceNavigation.qml PROPERTIES QT_RESOURCE_ALIAS WorkspaceNavigation.qml)
+set_source_files_properties(qml/LabelEditor.qml PROPERTIES QT_RESOURCE_ALIAS LabelEditor.qml)
+set_source_files_properties(qml/LabelList.qml PROPERTIES QT_RESOURCE_ALIAS LabelList.qml)
 labelqt_add_icons(LabelQtMobilePresentation)
 qt_add_qml_module(LabelQtMobile
     URI LabelQt.Mobile VERSION 1.0
     QML_FILES qml/Main.qml qml/ProjectCanvas.qml qml/IconButton.qml qml/SubmitDialog.qml qml/WorkspaceBrowser.qml
         qml/ImageReviewPage.qml qml/ReviewPageList.qml qml/ReviewActionBar.qml
+        qml/WorkspaceNavigation.qml qml/LabelList.qml qml/LabelEditor.qml
         qml/IncomingFileDialog.qml
         qml/ReviewSources.qml
         qml/ReviewPairing.qml

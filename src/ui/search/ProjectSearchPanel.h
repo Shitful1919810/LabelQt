@@ -6,6 +6,7 @@
 #include <functional>
 
 class QAction;
+class QPushButton;
 class QPlainTextEdit;
 class QCheckBox;
 class QComboBox;
@@ -33,15 +34,26 @@ public:
     ProjectSearchPanel(Callbacks callbacks, QWidget* shortcutOwner, QWidget* parent = nullptr);
     ~ProjectSearchPanel() override;
     QList<QAction*> actions() const;
+    QAction* findAction() const
+    {
+        return m_findAction;
+    }
     void setPreferences(const labelqt::core::AppPreferences& preferences);
+    void closeSearch();
     void invalidate();
     void currentPageChanged();
 
+signals:
+    void searchModeChanged(bool searching);
+
 private:
+    void updateSelectionSummary();
     void search();
     void navigate(int row);
     void step(int delta);
     void replace(bool all);
+    QVector<labelqt::services::LabelTextReplacement>
+    previewReplacements(const labelqt::services::ProjectTextSearchResult& result, const QString& replacement);
     void showSearch();
     Callbacks m_callbacks;
     QAction* m_findAction;
@@ -55,6 +67,9 @@ private:
     QSpinBox* m_last;
     CheckableFilterButton* m_groups;
     QLabel* m_count;
+    QLabel* m_selected;
+    QCheckBox* m_all;
+    QPushButton* m_replaceSelected;
     QTableView* m_table;
     ProjectTextSearchModel* m_model;
     QTimer* m_timer;
