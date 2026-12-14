@@ -4,6 +4,7 @@
 #include "services/io/ImagePageCache.h"
 #include "ui/widgets/WorkspaceTools.h"
 #include <QCache>
+#include <QDropEvent>
 #include <QFutureWatcher>
 #include <QPainter>
 #include <QStyledItemDelegate>
@@ -111,18 +112,40 @@ private:
 PageThumbnailView::PageThumbnailView(QWidget* parent) : QListView(parent)
 {
     setObjectName("pageThumbnailView");
-    setViewMode(IconMode);
-    setMovement(Static);
+    // Wrap an ordered list: IconMode moves icons in free space instead of inserting rows.
+    setFlow(LeftToRight);
+    setWrapping(true);
     setResizeMode(Adjust);
     setMouseTracking(true);
-    setSelectionMode(ExtendedSelection);
-    setSelectionBehavior(SelectRows);
     setUniformItemSizes(true);
     setItemDelegate(new TileDelegate(viewport()));
-    setDragDropMode(InternalMove);
-    setDefaultDropAction(Qt::MoveAction);
-    setDropIndicatorShown(true);
-    setDragDropOverwriteMode(false);
+    setVerticalScrollMode(ScrollPerPixel);
+}
+
+void PageThumbnailView::dropEvent(QDropEvent* event)
+{
+    if (dragDropMode() != InternalMove || event->source() != this) {
+        event->ignore();
+        return;
+    }
+    // The wrapped list paints a vertical insertion line, but Qt's fallback drop uses Y.
+    const auto point = event->position().toPoint();
+    const auto target = indexAt(point);
+    int row = model()->rowCount();
+    if (target.isValid()) {
+        const bool rightHalf = point.x() >= visualRect(target).center().x();
+        row = target.row() + (rightHalf != isRightToLeft() ? 1 : 0);
+    }
+    if (model()->dropMimeData(event->mimeData(), Qt::MoveAction, row, 0, {})) {
+        event->setDropAction(Qt::MoveAction);
+        event->accept();
+    }
+    else {
+        event->ignore();
+    }
+    stopAutoScroll();
+    setState(NoState);
+    viewport()->update();
 }
 
 void PageThumbnailView::setTileWidth(int width)

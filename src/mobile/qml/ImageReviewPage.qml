@@ -11,10 +11,11 @@ Popup {
     signal importRequested()
     readonly property var session: review.session
     readonly property var pair: review.pair
-    readonly property bool tablet: availableWidth >= 840 && availableHeight >= 480
-    readonly property bool wide: tablet && !singlePane
+    readonly property bool tablet: availableWidth >= 720 && availableHeight >= 410
+    readonly property bool wide: tablet && session.sideBySide
     readonly property bool landscape: availableWidth >= 640 && availableHeight < 480
-    property bool singlePane: false
+    readonly property bool needsSource: !session.loading && !session.hasBoth
+    readonly property bool missingResult: session.hasOriginal && needsSource
     readonly property bool hasResult: session.hasResult
     readonly property bool canSwitch: !wide && session.hasOriginal && hasResult
     readonly property bool showOriginal: wide || !hasResult || (session.hasOriginal && pair.originalOnTop)
@@ -41,7 +42,6 @@ Popup {
         pairing.close();
         pages.close();
         filter.close();
-        singlePane = false;
         review.clear();
     }
     onWideChanged: pair.setPeeking(false)
@@ -67,6 +67,24 @@ Popup {
             Qt.callLater(root.updateSizes)
         }
     }
+    component ChooseSource: PrimaryButton {
+        objectName: "reviewChooseSource"
+        text: root.session.pageCount === 0 ? qsTranslate("ReviewSources", "Image sources")
+            : root.missingResult ? qsTr("Add result images") : qsTr("Add original images")
+        icon.source: "qrc:/icons/folder-open.svg"
+        onClicked: sources.chooseMissing()
+    }
+
+    component ReviewCanvas: ProjectCanvas {
+        width: parent.width
+        height: Math.max(0, parent.height - y)
+        pageIndex: root.session.index
+        pageCount: root.session.pageCount
+        swipeEnabled: !root.session.loading && root.pair.originalPinned === root.pair.originalOnTop
+        onPageRequested: index => root.session.navigate(index)
+        onDecodedSizeChanged: Qt.callLater(root.updateSizes)
+    }
+
     ReviewSources {
         id: sources
         objectName: "reviewSources"
@@ -121,13 +139,13 @@ Popup {
                     text: qsTranslate("ImageReviewWindow", "Side by side")
                     checked: root.wide
                     icon.color: checked ? palette.highlight : palette.buttonText
-                    onClicked: root.singlePane = !root.singlePane
+                    onClicked: root.session.sideBySide = !root.session.sideBySide
                 }
                 IconButton {
                     objectName: "reviewSync"
                     iconName: checked ? "link-2" : "unlink-2"
                     text: qsTr("Sync pan and zoom")
-                    display: root.availableWidth >= 350 && !root.landscape ? AbstractButton.TextBesideIcon : AbstractButton.IconOnly
+                    display: root.availableWidth >= 400 && !root.landscape && (!root.tablet || root.availableWidth >= 960) ? AbstractButton.TextBesideIcon : AbstractButton.IconOnly
                     Layout.preferredWidth: display === AbstractButton.IconOnly ? 48 : Math.min(196, contentItem.implicitWidth + 26)
                     checked: root.pair.linked
                     enabled: root.pair.ready
@@ -218,6 +236,14 @@ Popup {
             text: root.session.error || (root.pair.ready && !root.pair.similarAspect ? qsTranslate("ImageReviewWindow", "Different aspect ratios") : "")
             wrapMode: Text.Wrap
         }
+        ChooseSource {
+            visible: !root.wide && root.needsSource
+            Layout.fillWidth: true
+            Layout.maximumWidth: 420
+            Layout.leftMargin: 12
+            Layout.rightMargin: 12
+            Layout.alignment: Qt.AlignHCenter
+        }
         Item {
             id: panes
             enabled: !filter.visible && !sources.visible && !pairing.visible && !pages.visible
@@ -287,19 +313,16 @@ Popup {
                     id: captionA
                     original: true
                 }
-                ProjectCanvas {
+                ReviewCanvas {
                     id: original
                     y: captionA.height
                     objectName: "reviewOriginal"
-                    width: parent.width
-                    height: Math.max(0, parent.height - y)
                     visible: root.session.hasOriginal
                     sharedView: root.pair.original
                     imageSource: root.session.originalSource
                     labelModel: root.review.labels
                     selectedLabel: root.pair.selectedKey
                     onLabelTapped: key => root.pair.select(key)
-                    onDecodedSizeChanged: Qt.callLater(root.updateSizes)
                 }
             }
             Item {
@@ -311,17 +334,20 @@ Popup {
                     id: captionB
                     original: false
                 }
-                ProjectCanvas {
+                ReviewCanvas {
                     id: result
                     y: captionB.height
                     objectName: "reviewResult"
-                    width: parent.width
-                    height: Math.max(0, parent.height - y)
                     sharedView: root.pair.result
                     visible: root.hasResult
                     imageSource: root.session.resultSource
-                    onDecodedSizeChanged: Qt.callLater(root.updateSizes)
                 }
+            }
+            ChooseSource {
+                objectName: "reviewChooseSourceWide"
+                visible: root.wide && root.needsSource
+                anchors.verticalCenter: parent.verticalCenter
+                x: (root.missingResult ? panes.paneWidth + 1 : 0) + (panes.paneWidth - width) / 2
             }
             Frame {
                 anchors.bottom: panes.bottom
@@ -362,7 +388,7 @@ Popup {
             pair: root.pair
             wide: root.wide
             canSwitch: root.canSwitch
-            visible: canSwitch || hasLabels || choosing || root.session.pageCount > 1 || !root.session.hasBoth
+            visible: canSwitch || hasLabels || choosing || root.session.pageCount > 1
             originalViewport: Qt.size(original.width, original.height)
             originalReady: original.decodedSize.width > 0
             Layout.fillWidth: true
@@ -374,7 +400,6 @@ Popup {
             Layout.preferredHeight: root.landscape ? 48 : 64
             onPin: original => root.pair.originalPinned = original
             onHold: pressed => root.pair.setPeeking(pressed)
-            onSourcesRequested: sources.open()
             onFilterRequested: filter.open()
         }
     }

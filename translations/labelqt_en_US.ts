@@ -1994,10 +1994,6 @@ Last error: %1</translation>
         <translation>Move</translation>
     </message>
     <message>
-        <source>View pending pages</source>
-        <translation>View pending pages</translation>
-    </message>
-    <message>
         <source>Position: %1 / %2
 Original: %3
 Labels: %4</source>
@@ -2050,10 +2046,6 @@ Labels: %4</translation>
         <translation>Clear selected pending operations</translation>
     </message>
     <message>
-        <source>Issues</source>
-        <translation>Issues</translation>
-    </message>
-    <message>
         <source>Match in folder</source>
         <translation>Match in folder</translation>
     </message>
@@ -2066,16 +2058,8 @@ Labels: %4</translation>
         <translation>No matching images selected.</translation>
     </message>
     <message>
-        <source>Pending</source>
-        <translation>Pending</translation>
-    </message>
-    <message>
         <source>Pending operations</source>
         <translation>Pending operations</translation>
-    </message>
-    <message>
-        <source>Pending: %1</source>
-        <translation>Pending: %1</translation>
     </message>
     <message>
         <source>Redo draft edit</source>
@@ -5121,6 +5105,14 @@ Missing images: %2</translation>
 <context>
     <name>ImageReviewPage</name>
     <message>
+        <source>Add result images</source>
+        <translation>Add result images</translation>
+    </message>
+    <message>
+        <source>Add original images</source>
+        <translation>Add original images</translation>
+    </message>
+    <message>
         <source>Hold for result</source>
         <translation>Hold for result</translation>
     </message>
@@ -5174,6 +5166,10 @@ Missing images: %2</translation>
 <context>
     <name>labelqt::services::ImageReviewSession</name>
     <message>
+        <source>Cannot save the image review position.</source>
+        <translation>Cannot save the image review position.</translation>
+    </message>
+    <message>
         <source>Cannot read the image source.</source>
         <translation>Cannot read the image source.</translation>
     </message>
@@ -5216,12 +5212,16 @@ Missing images: %2</translation>
 <context>
     <name>labelqt::mobile::MobileImageReview</name>
     <message>
-        <source>Close the current review before removing this image pack.</source>
-        <translation>Close the current review before removing this image pack.</translation>
+        <source>Clear the image sources before removing this image pack.</source>
+        <translation>Clear the image sources before removing this image pack.</translation>
     </message>
 </context>
 <context>
     <name>ReviewSources</name>
+    <message>
+        <source>Clear sources</source>
+        <translation>Clear sources</translation>
+    </message>
     <message>
         <source>A  Original</source>
         <translation>A  Original</translation>

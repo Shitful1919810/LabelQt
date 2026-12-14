@@ -18,8 +18,7 @@ public:
     ImageRenamePreviewWidget(const labelqt::services::PageManagementDraft& draft, QWidget* parent);
     ~ImageRenamePreviewWidget() override;
 
-    void setTargetImageIndexes(QVector<int> imageIndexes);
-    void updatePreview();
+    void refreshTargets(QVector<int> imageIndexes);
 
 signals:
     void renameQueued(labelqt::services::ProjectImageRenamePlan plan);
@@ -27,6 +26,7 @@ signals:
 
 private:
     void buildUi();
+    void updatePreview();
     labelqt::services::ProjectImageRenameOptions options() const;
 
     const labelqt::services::PageManagementDraft& m_draft;

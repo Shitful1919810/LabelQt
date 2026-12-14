@@ -785,6 +785,8 @@ void MainWindow::createCentralWidget()
         groupBar->setVisible(!searching);
         m_rightSplitter->setVisible(!searching);
         batchBar->setVisible(!searching && m_labelView->selectionModel()->selectedRows().size() > 1);
+        if (!searching)
+            m_labelView->setFocus();
     });
     m_editMenu->addSeparator();
     m_editMenu->addActions(m_searchPanel->actions());
@@ -1183,7 +1185,8 @@ void MainWindow::showImageReview()
         connect(m_imageReview, &ImageReviewWindow::projectPageRequested, this, capturePage);
         connect(&m_projectController, &labelqt::services::ProjectController::storageChanged, m_imageReview,
                 [this] { m_imageReview->setProjectAvailable(!project().images().isEmpty()); });
-        capturePage();
+        commitActiveTextInput();
+        m_imageReview->begin(project(), m_currentImageIndex);
     }
     m_imageReview->show();
     m_imageReview->raise();

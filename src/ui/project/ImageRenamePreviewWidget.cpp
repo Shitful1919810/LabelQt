@@ -118,12 +118,8 @@ ImageRenamePreviewWidget::~ImageRenamePreviewWidget()
         disconnect(child, nullptr, this, nullptr);
 }
 
-void ImageRenamePreviewWidget::setTargetImageIndexes(QVector<int> imageIndexes)
+void ImageRenamePreviewWidget::refreshTargets(QVector<int> imageIndexes)
 {
-    if (m_targetImageIndexes == imageIndexes) {
-        return;
-    }
-
     m_targetImageIndexes = std::move(imageIndexes);
     updatePreview();
 }

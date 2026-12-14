@@ -17,20 +17,18 @@
 #include <QFileInfo>
 #include <QHBoxLayout>
 #include <QHeaderView>
-#include <QIcon>
 #include <QItemSelection>
 #include <QLabel>
 #include <QMenu>
 #include <QMessageBox>
 #include <QPainter>
-#include <QPushButton>
+#include <QScopedValueRollback>
 #include <QSet>
+#include <QShortcut>
 #include <QSignalBlocker>
-#include <QSizePolicy>
 #include <QSlider>
 #include <QSpinBox>
 #include <QSplitter>
-#include <QStyle>
 #include <QStyledItemDelegate>
 #include <QTabWidget>
 #include <QTableView>
@@ -72,7 +70,8 @@ public:
 
 PageOrderDialog::PageOrderDialog(const labelqt::core::Project& project, labelqt::core::AppPreferences preferences,
                                  QWidget* parent, bool enableImageRename, int initialPage)
-    : QDialog(parent), m_project(project), m_preferences(std::move(preferences)), m_enableImageRename(enableImageRename)
+    : QDialog(parent), m_preferences(std::move(preferences)), m_enableImageRename(enableImageRename),
+      m_pageOrderModel(new PageOrderListModel(project, this))
 {
     buildUi(initialPage);
 }
@@ -81,11 +80,11 @@ QVector<int> PageOrderDialog::pageOrder() const
 {
     if (m_orderApplied) {
         QVector<int> identity;
-        for (int i = 0; i < m_pageOrderModel->pageOrder().size(); ++i)
+        for (int i = 0; i < m_pageOrderModel->rowCount(); ++i)
             identity.append(i);
         return identity;
     }
-    return m_pageOrderModel == nullptr ? QVector<int>{} : m_pageOrderModel->pageOrder();
+    return m_pageOrderModel->pageOrder();
 }
 
 bool PageOrderDialog::hasPendingImageRenamePlan() const noexcept
@@ -116,7 +115,6 @@ void PageOrderDialog::buildUi(int initialPage)
     labelqt::ui::configureLargeDialogWindow(*this, QSize(1100, 760));
 
     auto* rootLayout = new QVBoxLayout(this);
-    m_pageOrderModel = new PageOrderListModel(m_project, this);
     auto* header = new QHBoxLayout;
     auto* views = new QButtonGroup(this);
     auto* list = workspaceui::tool(this, "list", tr("List"), true);
@@ -149,16 +147,10 @@ void PageOrderDialog::buildUi(int initialPage)
         undoButton->setEnabled(m_pageOrderModel->undoStack().canUndo());
         redoButton->setEnabled(m_pageOrderModel->undoStack().canRedo());
     });
-    undoButton->setEnabled(false);
-    redoButton->setEnabled(false);
     connect(undoButton, &QToolButton::clicked, this, [this] { m_pageOrderModel->undoStack().undo(); });
     connect(redoButton, &QToolButton::clicked, this, [this] { m_pageOrderModel->undoStack().redo(); });
 
     header->addStretch();
-    m_pageFilter = new QComboBox(this);
-    m_pageFilter->addItems({tr("All pages"), tr("Pending"), tr("Issues")});
-    m_pageFilter->setVisible(m_enableImageRename);
-    header->addWidget(m_pageFilter);
     rootLayout->addLayout(header);
     rootLayout->addWidget(workspaceui::divider(this, Qt::Horizontal));
 
@@ -166,6 +158,13 @@ void PageOrderDialog::buildUi(int initialPage)
     splitter->setChildrenCollapsible(false);
     auto* work = new QStackedWidget(splitter);
     work->addWidget(buildPageViews());
+    auto bindPageKey = [this](const QKeySequence& key, QToolButton* button) {
+        auto* shortcut = new QShortcut(key, m_views, button, &QToolButton::click, Qt::WidgetWithChildrenShortcut);
+        shortcut->setAutoRepeat(false);
+    };
+    bindPageKey(Qt::Key_Delete, m_removePageButton);
+    bindPageKey(m_preferences.undoShortcut(), undoButton);
+    bindPageKey(m_preferences.redoShortcut(), redoButton);
     m_inspector = new QTabWidget(splitter);
     m_inspector->setObjectName("pageInspector");
     m_inspector->setDocumentMode(true);
@@ -186,12 +185,16 @@ void PageOrderDialog::buildUi(int initialPage)
         const bool repair = m_inspector->currentIndex() == 2;
         for (auto* view : {list, grid})
             view->setEnabled(!repair);
-        m_pageFilter->setEnabled(!repair);
         work->setCurrentIndex(repair ? 1 : 0);
-        if (!repair)
-            (m_inspector->currentIndex() == 0 ? grid : list)->setChecked(true);
-        if (repair)
+        if (repair) {
             m_repair->refresh(m_pageOrderModel->sourceIndexForRow(m_pageTable->currentIndex().row()));
+        }
+        else {
+            const bool rename = m_inspector->currentIndex() == 1;
+            m_pageTableColumns->setColumnVisible(PageOrderListModel::RenameStatusColumn, rename);
+            (rename ? list : grid)->setChecked(true);
+            updateImageRenamePreview();
+        }
         updatePageActionButtons();
         updatePreview(m_pageTable->currentIndex());
     };
@@ -209,115 +212,21 @@ void PageOrderDialog::buildUi(int initialPage)
             [this](const QModelIndex& current) { updatePreview(current); });
     connect(m_pageTable->selectionModel(), &QItemSelectionModel::selectionChanged, this, [this]() {
         updatePageActionButtons();
-        updateImageRenamePreview();
+        if (!m_restoringSelection && m_targetScope && m_targetScope->currentIndex() == 0)
+            updateImageRenamePreview();
     });
-    connect(m_pageTable->horizontalHeader(), &QHeaderView::sectionResized, m_pageTableColumns,
-            &ViewportFittedTableColumns::rebalanceFromSectionResize);
-    connect(m_movePageUpButton, &QToolButton::clicked, this, [this]() {
-        if (m_pageOrderModel != nullptr) {
-            m_pageOrderModel->moveSourceIndexes(selectedPageSourceIndexes(), -1);
-        }
-    });
-    connect(m_movePageDownButton, &QToolButton::clicked, this, [this]() {
-        if (m_pageOrderModel != nullptr) {
-            m_pageOrderModel->moveSourceIndexes(selectedPageSourceIndexes(), 1);
-        }
-    });
-    connect(m_removePageButton, &QToolButton::clicked, this, [this]() {
-        const auto sources = selectedPageSourceIndexes();
-        if (sources.isEmpty())
-            return;
-        qsizetype count = 0;
-        for (const int source : sources)
-            count += std::ranges::count_if(m_project.images().at(source).labels,
-                                           [](const auto& label) { return !label.isDeleted(); });
-        const auto prompt = tr("Remove %1 pages and %2 labels from this project? Image files will not be deleted.")
-                                .arg(sources.size())
-                                .arg(count);
-        if (QMessageBox::question(this, windowTitle(), prompt, QMessageBox::Yes | QMessageBox::Cancel,
-                                  QMessageBox::Cancel) == QMessageBox::Yes)
-            m_pageOrderModel->removeSourceIndexes(sources);
-    });
-    connect(m_pageOrderModel, &QAbstractItemModel::modelReset, this, [this]() {
-        if (m_pageTable == nullptr || m_pageOrderModel == nullptr || m_pageOrderModel->rowCount() <= 0) {
-            updatePageActionButtons();
-            return;
-        }
-
-        const QVector<int> movedSourceIndexes = m_pageOrderModel->lastMovedSourceIndexes();
-        if (!movedSourceIndexes.isEmpty()) {
-            QItemSelection selection;
-            for (int sourceIndex : movedSourceIndexes) {
-                const int row = m_pageOrderModel->rowForSourceIndex(sourceIndex);
-                if (row >= 0) {
-                    const QModelIndex index = m_pageOrderModel->index(row, 0);
-                    selection.select(index, index);
-                }
-            }
-            if (!selection.isEmpty()) {
-                m_pageTable->selectionModel()->select(selection,
-                                                      QItemSelectionModel::ClearAndSelect | QItemSelectionModel::Rows);
-                const int currentRow = m_pageOrderModel->rowForSourceIndex(movedSourceIndexes.first());
-                if (currentRow >= 0) {
-                    m_pageTable->selectionModel()->setCurrentIndex(m_pageOrderModel->index(currentRow, 0),
-                                                                   QItemSelectionModel::NoUpdate);
-                }
-                updatePageActionButtons();
-                updateImageRenamePreview();
-                return;
-            }
-        }
-
-        if (!m_pageTable->currentIndex().isValid()) {
-            m_pageTable->setCurrentIndex(m_pageOrderModel->index(0, 0));
-        }
-        updatePageActionButtons();
-        updateImageRenamePreview();
-    });
-    connect(m_pageFilter, &QComboBox::currentIndexChanged, this, [this] {
-        applyPageFilter();
-        updateImageRenamePreview();
-    });
-    if (m_enableImageRename) {
-        auto* pendingMenu = workspaceui::tool(this, "ellipsis", tr("Pending operations"));
-        pendingMenu->setPopupMode(QToolButton::InstantPopup);
-        auto* menu = new QMenu(pendingMenu);
-        menu->addAction(tr("Clear selected pending operations"), this,
-                        [this] { m_pageOrderModel->clearPendingSourceIndexes(selectedPageSourceIndexes()); });
-        menu->addAction(tr("Clear all pending operations"), this,
-                        [this] { m_pageOrderModel->clearPendingRenamePlan(); });
-        menu->addSeparator();
-        auto* assign = menu->addAction(tr("Assign image..."), this, [this] { showRepair(false); });
-        auto* match = menu->addAction(tr("Match in folder..."), this, [this] { showRepair(true); });
-        connect(menu, &QMenu::aboutToShow, this, [this, assign, match] {
-            const auto selected = selectedPageSourceIndexes();
-            const bool missing = std::ranges::any_of(selected, [this](int source) {
-                return !QFileInfo::exists(m_project.images().at(source).path);
-            });
-            assign->setEnabled(missing && selected.size() == 1);
-            match->setEnabled(missing);
-        });
-        pendingMenu->setMenu(menu);
-        header->addWidget(pendingMenu);
-        connect(m_inspector, &QTabWidget::currentChanged, pendingMenu,
-                [pendingMenu](int tab) { pendingMenu->setEnabled(tab != 2); });
-        auto attachMenu = [this, menu](QAbstractItemView* view) {
-            view->setContextMenuPolicy(Qt::CustomContextMenu);
-            connect(view, &QAbstractItemView::customContextMenuRequested, this,
-                    [this, view, menu](const QPoint& point) {
-                        const auto index = view->indexAt(point);
-                        if (index.isValid() && !view->selectionModel()->isSelected(index))
-                            m_pageTable->selectRow(index.row());
-                        menu->popup(view->viewport()->mapToGlobal(point));
-                    });
-        };
-        attachMenu(m_pageTable);
-        attachMenu(m_grid);
-    }
+    connect(m_movePageUpButton, &QToolButton::clicked, this,
+            [this] { m_pageOrderModel->moveSourceIndexes(selectedPageSourceIndexes(), -1); });
+    connect(m_movePageDownButton, &QToolButton::clicked, this,
+            [this] { m_pageOrderModel->moveSourceIndexes(selectedPageSourceIndexes(), 1); });
+    connect(m_removePageButton, &QToolButton::clicked, this, &PageOrderDialog::removeSelectedPages);
+    connect(m_pageOrderModel, &QAbstractItemModel::modelReset, this, &PageOrderDialog::restorePageSelection);
+    if (m_enableImageRename)
+        header->addWidget(buildPageMenu());
 
     auto* footer = new QHBoxLayout;
-    m_pendingCount = new QLabel(this);
-    footer->addWidget(m_pendingCount, 1);
+    m_pageCount = new QLabel(this);
+    footer->addWidget(m_pageCount, 1);
     if (m_pageOrderModel->rowCount() > 0) {
         const int row = std::clamp(initialPage, 0, m_pageOrderModel->rowCount() - 1);
         m_pageTable->setCurrentIndex(m_pageOrderModel->index(row, 0));
@@ -325,8 +234,6 @@ void PageOrderDialog::buildUi(int initialPage)
         QTimer::singleShot(0, m_grid, [grid = m_grid] { grid->scrollTo(grid->currentIndex()); });
     }
     connect(m_pageOrderModel, &PageOrderListModel::draftChanged, this, &PageOrderDialog::refreshDraftUi);
-    updatePageActionButtons();
-    updateImageRenamePreview();
     refreshDraftUi();
 
     auto* buttons = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel, this);
@@ -334,6 +241,72 @@ void PageOrderDialog::buildUi(int initialPage)
     connect(buttons, &QDialogButtonBox::rejected, this, &QDialog::reject);
     footer->addWidget(buttons);
     rootLayout->addLayout(footer);
+}
+
+QToolButton* PageOrderDialog::buildPageMenu()
+{
+    auto* pendingMenu = workspaceui::tool(this, "ellipsis", tr("Pending operations"));
+    pendingMenu->setPopupMode(QToolButton::InstantPopup);
+    auto* menu = new QMenu(pendingMenu);
+    auto* clearSelected = menu->addAction(tr("Clear selected pending operations"), this, [this] {
+        m_pageOrderModel->clearPendingSourceIndexes(selectedPageSourceIndexes());
+    });
+    auto* clearAll = menu->addAction(tr("Clear all pending operations"), this,
+                                     [this] { m_pageOrderModel->clearPendingRenamePlan(); });
+    menu->addSeparator();
+    auto* assign = menu->addAction(tr("Assign image..."), this, [this] { showRepair(false); });
+    auto* match = menu->addAction(tr("Match in folder..."), this, [this] { showRepair(true); });
+    connect(menu, &QMenu::aboutToShow, this, [this, assign, match, clearSelected, clearAll] {
+        const auto selected = selectedPageSourceIndexes();
+        clearAll->setEnabled(hasPendingImageRenamePlan());
+        clearSelected->setEnabled(std::ranges::any_of(
+            selected, [this](int source) { return m_pageOrderModel->draft().pendingItem(source).included; }));
+        const bool missing = std::ranges::any_of(selected, [this](int source) {
+            return !QFileInfo::exists(m_pageOrderModel->draft().project().images().at(source).path);
+        });
+        assign->setEnabled(missing && selected.size() == 1);
+        match->setEnabled(missing);
+    });
+    pendingMenu->setMenu(menu);
+    connect(m_inspector, &QTabWidget::currentChanged, pendingMenu,
+            [pendingMenu](int tab) { pendingMenu->setEnabled(tab != 2); });
+    auto attachMenu = [this, menu](QAbstractItemView* view) {
+        view->setContextMenuPolicy(Qt::CustomContextMenu);
+        connect(view, &QAbstractItemView::customContextMenuRequested, this, [this, view, menu](const QPoint& point) {
+            const auto index = view->indexAt(point);
+            if (index.isValid() && !view->selectionModel()->isSelected(index))
+                m_pageTable->selectRow(index.row());
+            menu->popup(view->viewport()->mapToGlobal(point));
+        });
+    };
+    attachMenu(m_pageTable);
+    attachMenu(m_grid);
+    return pendingMenu;
+}
+
+void PageOrderDialog::configureTableColumns()
+{
+    restoreTableColumnWidths();
+    m_pageTable->setColumnHidden(PageOrderListModel::RenamePreviewColumn, !m_enableImageRename);
+    m_pageTable->setColumnHidden(PageOrderListModel::RenameStatusColumn, true);
+    const auto originalWidth =
+        std::max(minimumPageOrderOriginalIndexColumnWidth,
+                 m_pageTable->horizontalHeader()->sectionSizeHint(PageOrderListModel::OriginalIndexColumn));
+    m_pageTableColumns = new ViewportFittedTableColumns(
+        m_pageTable,
+        {
+            {PageOrderListModel::ImageNameColumn, defaultPageOrderImageNameColumnWidth,
+             minimumPageOrderImageNameColumnWidth, true},
+            {PageOrderListModel::RenamePreviewColumn, defaultPageOrderRenamePreviewColumnWidth,
+             minimumPageOrderRenamePreviewColumnWidth, true},
+            {PageOrderListModel::RenameStatusColumn, defaultPageOrderRenameStatusColumnWidth,
+             minimumPageOrderRenameStatusColumnWidth, true},
+            {PageOrderListModel::OriginalIndexColumn, defaultPageOrderOriginalIndexColumnWidth, originalWidth, false},
+        },
+        this);
+    m_pageTableColumns->fitToViewport();
+    connect(m_pageTable->horizontalHeader(), &QHeaderView::sectionResized, m_pageTableColumns,
+            &ViewportFittedTableColumns::rebalanceFromSectionResize);
 }
 
 QWidget* PageOrderDialog::buildPageViews()
@@ -347,12 +320,8 @@ QWidget* PageOrderDialog::buildPageViews()
     size->setValue(192);
     size->setMaximumWidth(140);
     size->setAccessibleName(tr("Thumbnail size"));
-    auto* count = new QLabel(pageListPanel);
-    auto refreshCount = [this, count] { count->setText(tr("Pages: %1").arg(m_pageOrderModel->rowCount())); };
-    connect(m_pageOrderModel, &QAbstractItemModel::modelReset, count, refreshCount);
-    refreshCount();
-    controls->addWidget(count);
     controls->addStretch();
+    controls->addWidget(new QLabel(tr("Thumbnail size"), pageListPanel));
     controls->addWidget(size);
     auto* panel = new QWidget(pageListPanel);
     panel->setLayout(controls);
@@ -361,36 +330,10 @@ QWidget* PageOrderDialog::buildPageViews()
     m_pageTable = new QTableView(pageListPanel);
     m_pageTable->setModel(m_pageOrderModel);
     m_pageTable->setMinimumWidth(320);
-    m_pageTable->setSelectionBehavior(QAbstractItemView::SelectRows);
-    m_pageTable->setSelectionMode(QAbstractItemView::ExtendedSelection);
-    m_pageTable->setDragEnabled(true);
-    m_pageTable->setAcceptDrops(true);
-    m_pageTable->setDropIndicatorShown(true);
-    m_pageTable->setDragDropMode(QAbstractItemView::InternalMove);
-    m_pageTable->setDefaultDropAction(Qt::MoveAction);
-    m_pageTable->setDragDropOverwriteMode(false);
     m_pageTable->verticalHeader()->setDefaultAlignment(Qt::AlignCenter);
     m_pageTable->setItemDelegateForColumn(PageOrderListModel::RenameStatusColumn,
                                           new RenameStatusDelegate(m_pageTable));
-    restoreTableColumnWidths();
-    m_pageTable->setColumnHidden(PageOrderListModel::RenamePreviewColumn, !m_enableImageRename);
-    m_pageTable->setColumnHidden(PageOrderListModel::RenameStatusColumn, !m_enableImageRename);
-    const auto originalWidth =
-        std::max(minimumPageOrderOriginalIndexColumnWidth,
-                 m_pageTable->horizontalHeader()->sectionSizeHint(PageOrderListModel::OriginalIndexColumn));
-    QVector<ViewportFittedTableColumns::Column> columnSpecs = {
-        {PageOrderListModel::ImageNameColumn, defaultPageOrderImageNameColumnWidth,
-         minimumPageOrderImageNameColumnWidth, true},
-        {PageOrderListModel::OriginalIndexColumn, defaultPageOrderOriginalIndexColumnWidth, originalWidth, false},
-    };
-    if (m_enableImageRename) {
-        columnSpecs.insert(1, {PageOrderListModel::RenameStatusColumn, defaultPageOrderRenameStatusColumnWidth,
-                               minimumPageOrderRenameStatusColumnWidth, true});
-        columnSpecs.insert(1, {PageOrderListModel::RenamePreviewColumn, defaultPageOrderRenamePreviewColumnWidth,
-                               minimumPageOrderRenamePreviewColumnWidth, true});
-    }
-    m_pageTableColumns = new ViewportFittedTableColumns(m_pageTable, std::move(columnSpecs), this);
-    m_pageTableColumns->fitToViewport();
+    configureTableColumns();
     m_pageTable->setShowGrid(false);
     m_pageTable->setAlternatingRowColors(true);
     m_views = new QStackedWidget(pageListPanel);
@@ -398,6 +341,15 @@ QWidget* PageOrderDialog::buildPageViews()
     m_grid = new PageThumbnailView(m_views);
     m_grid->setModel(m_pageOrderModel);
     m_grid->setSelectionModel(m_pageTable->selectionModel());
+    for (QAbstractItemView* view :
+         {static_cast<QAbstractItemView*>(m_grid), static_cast<QAbstractItemView*>(m_pageTable)}) {
+        view->setSelectionBehavior(QAbstractItemView::SelectRows);
+        view->setSelectionMode(QAbstractItemView::ExtendedSelection);
+        view->setDragDropMode(QAbstractItemView::InternalMove);
+        view->setDefaultDropAction(Qt::MoveAction);
+        view->setDragDropOverwriteMode(false);
+        view->setDropIndicatorShown(true);
+    }
     m_views->addWidget(m_grid);
     pageListLayout->addWidget(m_views, 3);
 
@@ -416,7 +368,7 @@ QWidget* PageOrderDialog::buildOrderInspector()
     font.setWeight(QFont::Medium);
     m_pageName->setFont(font);
     layout->addWidget(m_pageName);
-    m_preview = new MergeCandidatePreview(m_preferences, m_project.groups(), order);
+    m_preview = new MergeCandidatePreview(m_preferences, m_pageOrderModel->draft().project().groups(), order);
     m_preview->setMaximumHeight(480);
     layout->addWidget(m_preview, 1);
     m_details = new QLabel(order);
@@ -428,9 +380,9 @@ QWidget* PageOrderDialog::buildOrderInspector()
     m_destination->setAccessibleName(tr("First page after moving"));
     move->addWidget(new QLabel(tr("Move to"), order));
     move->addWidget(m_destination);
-    move->addStretch();
     m_moveToButton = workspaceui::tool(order, "move", tr("Move"), true);
     move->addWidget(m_moveToButton);
+    move->addStretch();
     layout->addLayout(move);
     connect(m_moveToButton, &QToolButton::clicked, this,
             [this] { m_pageOrderModel->moveToRow(selectedPageSourceIndexes(), m_destination->value() - 1); });
@@ -452,9 +404,6 @@ QWidget* PageOrderDialog::buildRenameInspector()
             &PageOrderListModel::setRenamePlan);
     layout->addWidget(m_imageRenameWidget);
     layout->addStretch();
-    auto* pending = new QPushButton(tr("View pending pages"), rename);
-    connect(pending, &QPushButton::clicked, this, [this] { m_pageFilter->setCurrentIndex(1); });
-    layout->addWidget(pending);
     connect(m_targetScope, &QComboBox::currentIndexChanged, this, &PageOrderDialog::updateImageRenamePreview);
     return rename;
 }
@@ -483,10 +432,11 @@ void PageOrderDialog::updatePreview(const QModelIndex& currentIndex)
     if (!m_inspector || m_inspector->currentIndex() != 0)
         return;
     const int sourceIndex = m_pageOrderModel->sourceIndexForRow(currentIndex.row());
-    if (sourceIndex < 0 || !currentIndex.isValid() || m_pageTable->isRowHidden(currentIndex.row())) {
+    if (sourceIndex < 0 || !currentIndex.isValid()) {
         m_preview->clear();
         m_previewSource = -1;
         m_pageName->clear();
+        m_pageName->setToolTip({});
         m_details->clear();
         return;
     }
@@ -509,47 +459,25 @@ void PageOrderDialog::updatePreview(const QModelIndex& currentIndex)
 
 void PageOrderDialog::updateImageRenamePreview()
 {
-    if (m_imageRenameWidget == nullptr) {
+    if (!m_imageRenameWidget || m_inspector->currentIndex() != 1) {
         return;
     }
-    m_imageRenameWidget->setTargetImageIndexes(renameTargetSourceIndexes());
+    m_imageRenameWidget->refreshTargets(renameTargetSourceIndexes());
 }
 
 void PageOrderDialog::updatePageActionButtons()
 {
-    if (m_pageOrderModel == nullptr) {
-        return;
-    }
-
-    const QVector<int> selectedSourceIndexes = selectedPageSourceIndexes();
-    const bool hasSelection = !selectedSourceIndexes.isEmpty();
-    bool canMoveUp = false;
-    bool canMoveDown = false;
-    for (int sourceIndex : selectedSourceIndexes) {
-        const int row = m_pageOrderModel->rowForSourceIndex(sourceIndex);
-        if (row > 0) {
-            canMoveUp = true;
-        }
-        if (row >= 0 && row < m_pageOrderModel->rowCount() - 1) {
-            canMoveDown = true;
-        }
-    }
-
-    const bool repair = m_inspector->currentIndex() == 2;
-    const bool fullList = !repair && m_pageFilter->currentIndex() == 0;
-    m_destination->setRange(
-        1, std::max(1, m_pageOrderModel->rowCount() - static_cast<int>(selectedSourceIndexes.size()) + 1));
-    m_destination->setValue(m_pageTable->currentIndex().row() + 1);
-    m_moveToButton->setEnabled(fullList && hasSelection && selectedSourceIndexes.size() < m_pageOrderModel->rowCount());
-    if (m_movePageUpButton != nullptr) {
-        m_movePageUpButton->setEnabled(fullList && canMoveUp);
-    }
-    if (m_movePageDownButton != nullptr) {
-        m_movePageDownButton->setEnabled(fullList && canMoveDown);
-    }
-    if (m_removePageButton != nullptr) {
-        m_removePageButton->setEnabled(!repair && hasSelection);
-    }
+    const auto selected = m_pageTable->selectionModel()->selectedRows();
+    const int count = static_cast<int>(selected.size());
+    const int rows = m_pageOrderModel->rowCount();
+    const bool active = m_inspector->currentIndex() != 2 && count > 0;
+    const auto [first, last] = std::ranges::minmax_element(selected, {}, &QModelIndex::row);
+    m_destination->setRange(1, std::max(1, rows - count + 1));
+    m_destination->setValue(active ? first->row() + 1 : 1);
+    m_moveToButton->setEnabled(active && count < rows);
+    m_movePageUpButton->setEnabled(active && last->row() >= count);
+    m_movePageDownButton->setEnabled(active && first->row() < rows - count);
+    m_removePageButton->setEnabled(active);
 }
 
 void PageOrderDialog::restoreTableColumnWidths()
@@ -582,61 +510,28 @@ void PageOrderDialog::restoreTableColumnWidths()
 
 void PageOrderDialog::saveTableColumnWidths() const
 {
-    if (m_pageTable != nullptr && m_pageTable->horizontalHeader() != nullptr) {
-        QVector<int> widths;
-        widths.reserve(PageOrderListModel::ColumnCount);
-        for (int column = 0; column < PageOrderListModel::ColumnCount; ++column) {
-            widths.append(m_pageTable->columnWidth(column));
-        }
-        m_sessionStateStore.savePageOrderColumnWidths(widths);
-    }
+    if (!m_enableImageRename)
+        return;
+    const auto previous = m_sessionStateStore.pageOrderColumnWidths(
+        {defaultPageOrderImageNameColumnWidth, defaultPageOrderRenamePreviewColumnWidth,
+         defaultPageOrderRenameStatusColumnWidth, defaultPageOrderOriginalIndexColumnWidth});
+    m_sessionStateStore.savePageOrderColumnWidths(m_pageTableColumns->visibleWidths(previous));
 }
 
 QVector<int> PageOrderDialog::selectedPageSourceIndexes() const
 {
-    QVector<int> sourceIndexes;
-    if (m_pageTable == nullptr || m_pageOrderModel == nullptr || m_pageTable->selectionModel() == nullptr) {
-        return sourceIndexes;
-    }
-
-    const QModelIndexList selectedIndexes = m_pageTable->selectionModel()->selectedIndexes();
-    sourceIndexes.reserve(selectedIndexes.size());
-    for (const QModelIndex& index : selectedIndexes) {
-        if (index.column() != 0 || m_pageTable->isRowHidden(index.row()))
-            continue;
-        const int sourceIndex = m_pageOrderModel->sourceIndexForRow(index.row());
-        if (sourceIndex >= 0) {
-            sourceIndexes.append(sourceIndex);
-        }
-    }
-    return sourceIndexes;
+    auto rows = m_pageTable->selectionModel()->selectedRows();
+    std::ranges::sort(rows, {}, &QModelIndex::row);
+    QVector<int> sources;
+    sources.reserve(rows.size());
+    for (const auto& row : rows)
+        sources.append(m_pageOrderModel->sourceIndexForRow(row.row()));
+    return sources;
 }
 
 QVector<int> PageOrderDialog::renameTargetSourceIndexes() const
 {
-    if (m_pageOrderModel == nullptr) {
-        return {};
-    }
-
-    if (m_targetScope != nullptr && m_targetScope->currentIndex() == 1)
-        return m_pageOrderModel->pageOrder();
-    const QVector<int> selectedSourceIndexes = selectedPageSourceIndexes();
-    if (selectedSourceIndexes.isEmpty())
-        return {};
-
-    QSet<int> selectedSet;
-    selectedSet.reserve(selectedSourceIndexes.size());
-    for (int sourceIndex : selectedSourceIndexes) {
-        selectedSet.insert(sourceIndex);
-    }
-
-    QVector<int> orderedSelection;
-    for (int sourceIndex : m_pageOrderModel->pageOrder()) {
-        if (selectedSet.contains(sourceIndex)) {
-            orderedSelection.append(sourceIndex);
-        }
-    }
-    return orderedSelection;
+    return m_targetScope->currentIndex() == 1 ? m_pageOrderModel->pageOrder() : selectedPageSourceIndexes();
 }
 
 PageOrderDialog::~PageOrderDialog()
@@ -650,42 +545,53 @@ void PageOrderDialog::refreshDraftUi()
 {
     if (m_repair && m_inspector->currentIndex() == 2)
         m_repair->refresh();
-    if (m_imageRenameWidget)
-        m_imageRenameWidget->updatePreview();
-    applyPageFilter();
     updateImageRenamePreview();
-}
-
-void PageOrderDialog::applyPageFilter()
-{
-    if (!m_pageFilter || !m_pageTable)
-        return;
-    int pendingCount = 0;
-    const QSignalBlocker selectionBlocker(m_pageTable->selectionModel());
-    for (int row = 0; row < m_pageOrderModel->rowCount(); ++row) {
-        const int source = m_pageOrderModel->sourceIndexForRow(row);
-        const auto pending = m_pageOrderModel->draft().pendingItem(source);
-        const bool changed = pending.isChanged();
-        const bool issue = !pending.error.isEmpty() ||
-                           (!QFileInfo::exists(m_pageOrderModel->draft().project().images().at(source).path) &&
-                            (!pending.referenceOnly || !QFileInfo::exists(pending.newPath)));
-        if (changed)
-            ++pendingCount;
-        const bool hidden =
-            (m_pageFilter->currentIndex() == 1 && !changed) || (m_pageFilter->currentIndex() == 2 && !issue);
-        m_pageTable->setRowHidden(row, hidden);
-        m_grid->setRowHidden(row, hidden);
-    }
-    for (QAbstractItemView* view :
-         {static_cast<QAbstractItemView*>(m_grid), static_cast<QAbstractItemView*>(m_pageTable)}) {
-        view->setDragEnabled(m_pageFilter->currentIndex() == 0);
-        view->setAcceptDrops(m_pageFilter->currentIndex() == 0);
-    }
+    m_pageCount->setText(tr("Pages: %1").arg(m_pageOrderModel->rowCount()));
     updatePageActionButtons();
     updatePreview(m_pageTable->currentIndex());
-    m_pendingCount->setText(
-        tr("Pages: %1").arg(m_pageOrderModel->rowCount()) +
-        (m_enableImageRename ? QStringLiteral("    ") + tr("Pending: %1").arg(pendingCount) : QString()));
+}
+
+void PageOrderDialog::restorePageSelection()
+{
+    const auto sources = m_pageOrderModel->lastMovedSourceIndexes();
+    if (sources.isEmpty())
+        return;
+    const QSet<int> selected(sources.cbegin(), sources.cend());
+    QItemSelection selection;
+    const auto order = m_pageOrderModel->pageOrder();
+    for (int row = 0; row < order.size(); ++row) {
+        if (!selected.contains(order.at(row)))
+            continue;
+        const int first = row;
+        while (row + 1 < order.size() && selected.contains(order.at(row + 1)))
+            ++row;
+        selection.select(m_pageOrderModel->index(first, 0), m_pageOrderModel->index(row, 0));
+    }
+    if (selection.isEmpty())
+        return;
+
+    // draftChanged refreshes the rename preview once the selection is complete.
+    QScopedValueRollback restoring(m_restoringSelection, true);
+    auto* model = m_pageTable->selectionModel();
+    model->select(selection, QItemSelectionModel::ClearAndSelect | QItemSelectionModel::Rows);
+    model->setCurrentIndex(selection.first().topLeft(), QItemSelectionModel::NoUpdate);
+}
+
+void PageOrderDialog::removeSelectedPages()
+{
+    const auto sources = selectedPageSourceIndexes();
+    if (sources.isEmpty())
+        return;
+    qsizetype count = 0;
+    for (const int source : sources)
+        count += std::ranges::count_if(m_pageOrderModel->draft().project().images().at(source).labels,
+                                       [](const auto& label) { return !label.isDeleted(); });
+    const auto prompt = tr("Remove %1 pages and %2 labels from this project? Image files will not be deleted.")
+                            .arg(sources.size())
+                            .arg(count);
+    if (QMessageBox::question(this, windowTitle(), prompt, QMessageBox::Yes | QMessageBox::Cancel,
+                              QMessageBox::Cancel) == QMessageBox::Yes)
+        m_pageOrderModel->removeSourceIndexes(sources);
 }
 
 void PageOrderDialog::showRepair(bool folder)
@@ -693,7 +599,8 @@ void PageOrderDialog::showRepair(bool folder)
     const auto indexes = selectedPageSourceIndexes();
     if (indexes.isEmpty())
         return;
-    if (!folder && (indexes.size() != 1 || QFileInfo::exists(m_project.images().at(indexes.first()).path))) {
+    if (!folder && (indexes.size() != 1 ||
+                    QFileInfo::exists(m_pageOrderModel->draft().project().images().at(indexes.first()).path))) {
         QMessageBox::information(this, windowTitle(), tr("Select one missing page."));
         return;
     }

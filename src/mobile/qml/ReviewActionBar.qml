@@ -14,7 +14,6 @@ RowLayout {
     signal pin(bool original)
     signal hold(bool pressed)
     signal filterRequested()
-    signal sourcesRequested()
     readonly property bool pinned: pair.originalPinned
     readonly property bool hasLabels: session.hasOriginal && pair.groups.length > 0
     readonly property bool choosing: session.hasOriginal && session.labelSources.length > 1
@@ -63,12 +62,6 @@ RowLayout {
                          : qsTranslate("ImageReviewPage", "Hold for original")
         onPressedChanged: bar.hold(pressed)
         onCanceled: bar.hold(false)
-    }
-    Command {
-        visible: !bar.canSwitch && !bar.hasLabels && !bar.choosing && !bar.session.hasBoth
-        iconName: "folder-open"
-        text: qsTranslate("ReviewSources", "Image sources")
-        onClicked: bar.sourcesRequested()
     }
     Command {
         objectName: "reviewShowLabels"

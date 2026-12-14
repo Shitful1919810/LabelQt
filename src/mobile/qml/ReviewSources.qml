@@ -12,7 +12,14 @@ ScrollDialog {
     parent: Overlay.overlay
     anchors.centerIn: parent
     width: Math.min(safeWidth - 24, 480)
-    title: qsTr("Image sources")
+    property bool missingOnly: false
+    function chooseMissing() {
+        missingOnly = review.session.pageCount > 0;
+        open();
+    }
+    onClosed: missingOnly = false
+    title: !missingOnly ? qsTr("Image sources") : review.session.hasOriginal
+        ? qsTranslate("ImageReviewPage", "Add result images") : qsTranslate("ImageReviewPage", "Add original images")
     modal: true
     standardButtons: Dialog.Close
     onOpened: if (!controller.busy) controller.clearMessage()
@@ -20,7 +27,7 @@ ScrollDialog {
     property string removalTitle
     Label {
         text: root.review.session.summary
-        visible: text.length > 0
+        visible: !root.missingOnly && text.length > 0
         Layout.fillWidth: true
         wrapMode: Text.Wrap
     }
@@ -88,19 +95,30 @@ ScrollDialog {
             }
         }
     }
-    SourcePicker { original: true }
-    SourcePicker { original: false }
+    SourcePicker { original: true; visible: !root.missingOnly || !root.review.session.hasOriginal }
+    SourcePicker { original: false; visible: !root.missingOnly || !root.review.session.hasResult }
     Button {
         Layout.fillWidth: true
-        flat: true
+        icon.source: "qrc:/icons/files.svg"
+        font.bold: root.missingOnly
+        icon.color: palette.highlight
         enabled: !root.busy
         text: qsTr("Import archive")
         onClicked: root.importRequested()
     }
+    Button {
+        objectName: "reviewResetSources"
+        Layout.fillWidth: true
+        flat: true
+        text: qsTr("Clear sources")
+        visible: !root.missingOnly && root.review.session.pageCount > 0
+        enabled: !root.busy && !root.review.session.loading
+        onClicked: root.review.session.resetSources()
+    }
     ComboBox {
         Layout.fillWidth: true
         Layout.preferredWidth: 1
-        visible: count > 0
+        visible: !root.missingOnly && count > 0
         enabled: !root.busy && !root.review.session.loading
         model: root.review.packs
         textRole: "title"

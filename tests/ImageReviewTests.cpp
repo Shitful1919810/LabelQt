@@ -29,6 +29,58 @@ using labelqt::services::ImageReviewPair;
 class ImageReviewTests final : public QObject {
     Q_OBJECT
 private slots:
+    void reopenLastComparison()
+    {
+        QTemporaryDir directory;
+        QStringList paths;
+        QImage page(400, 800, QImage::Format_RGB32);
+        page.fill(Qt::white);
+        for (const auto* name : {"1.png", "2.png"}) {
+            paths.append(directory.filePath(name));
+            QVERIFY(page.save(paths.last()));
+        }
+        QPointF center;
+        qreal scale{};
+        {
+            ImageReviewWindow window({}, nullptr, directory.path());
+            window.begin({}, -1);
+            window.show();
+            window.openImages(true, paths);
+            window.openImages(false, paths);
+            auto* next = window.findChild<QToolButton*>("reviewNextPage");
+            auto* split = window.findChild<QToolButton*>("reviewSplit");
+            auto* swap = window.findChild<QToolButton*>("reviewSwitch");
+            auto* linked = window.findChild<QToolButton*>("reviewLink");
+            auto* a = window.findChild<ImageCanvas*>("reviewOriginal");
+            QVERIFY(next && split && swap && linked && a);
+            QTRY_VERIFY(linked->isEnabled() && next->isEnabled());
+            next->click();
+            QTRY_VERIFY(linked->isEnabled());
+            split->click();
+            swap->click();
+            QTRY_VERIFY(a->isVisible());
+            QCoreApplication::processEvents();
+            const auto anchor = a->viewport()->rect().center() + QPoint(-60, 120);
+            QWheelEvent wheel(anchor, a->viewport()->mapToGlobal(anchor), {}, {0, 360}, Qt::NoButton, Qt::NoModifier,
+                              Qt::NoScrollPhase, false);
+            QApplication::sendEvent(a->viewport(), &wheel);
+            center = a->normalizedViewCenter();
+            scale = a->transform().m11();
+            QVERIFY(window.close());
+        }
+        ImageReviewWindow window({}, nullptr, directory.path());
+        window.begin({}, -1);
+        window.show();
+        auto* list = window.findChild<QListView*>("reviewPages");
+        auto* a = window.findChild<ImageCanvas*>("reviewOriginal");
+        auto* b = window.findChild<ImageCanvas*>("reviewResult");
+        QVERIFY(list && a && b);
+        QTRY_COMPARE(list->currentIndex().row(), 1);
+        QTRY_VERIFY(a->isVisible() && !b->isVisible());
+        QTRY_COMPARE(a->transform().m11(), scale);
+        QTRY_VERIFY(QLineF(a->normalizedViewCenter(), center).length() < 0.005);
+    }
+
     void sidebarAndTheme()
     {
         QTemporaryDir directory;

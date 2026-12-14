@@ -1985,10 +1985,6 @@ Last error: %1</source>
         <translation>移動</translation>
     </message>
     <message>
-        <source>View pending pages</source>
-        <translation>保留中のページを表示</translation>
-    </message>
-    <message>
         <source>Position: %1 / %2
 Original: %3
 Labels: %4</source>
@@ -2041,10 +2037,6 @@ Labels: %4</source>
         <translation>選択ページの保留操作を解除</translation>
     </message>
     <message>
-        <source>Issues</source>
-        <translation>問題あり</translation>
-    </message>
-    <message>
         <source>Match in folder</source>
         <translation>フォルダー内で照合</translation>
     </message>
@@ -2057,16 +2049,8 @@ Labels: %4</source>
         <translation>対応する画像が選択されていません。</translation>
     </message>
     <message>
-        <source>Pending</source>
-        <translation>保留中</translation>
-    </message>
-    <message>
         <source>Pending operations</source>
         <translation>保留操作</translation>
-    </message>
-    <message>
-        <source>Pending: %1</source>
-        <translation>保留中：%1 ページ</translation>
     </message>
     <message>
         <source>Redo draft edit</source>
@@ -5108,6 +5092,14 @@ Missing images: %2</source>
 <context>
     <name>ImageReviewPage</name>
     <message>
+        <source>Add result images</source>
+        <translation>完成画像を追加</translation>
+    </message>
+    <message>
+        <source>Add original images</source>
+        <translation>原画像を追加</translation>
+    </message>
+    <message>
         <source>Hold for result</source>
         <translation>長押しで完成画像</translation>
     </message>
@@ -5161,6 +5153,10 @@ Missing images: %2</source>
 <context>
     <name>labelqt::services::ImageReviewSession</name>
     <message>
+        <source>Cannot save the image review position.</source>
+        <translation>画像校正の表示位置を保存できません。</translation>
+    </message>
+    <message>
         <source>Cannot read the image source.</source>
         <translation>画像ソースを読み取れません。</translation>
     </message>
@@ -5203,12 +5199,16 @@ Missing images: %2</source>
 <context>
     <name>labelqt::mobile::MobileImageReview</name>
     <message>
-        <source>Close the current review before removing this image pack.</source>
-        <translation>現在の画像校正を閉じてから画像パックを削除してください。</translation>
+        <source>Clear the image sources before removing this image pack.</source>
+        <translation>画像ソースをクリアしてから画像パックを削除してください。</translation>
     </message>
 </context>
 <context>
     <name>ReviewSources</name>
+    <message>
+        <source>Clear sources</source>
+        <translation>画像ソースをクリア</translation>
+    </message>
     <message>
         <source>A  Original</source>
         <translation>A  原画像</translation>

@@ -423,6 +423,11 @@ private slots:
         review.removePack(key);
         QVERIFY(!review.session()->error().isEmpty());
         review.clear();
+        QVERIFY(review.begin());
+        QTRY_VERIFY(!review.session()->loading());
+        QVERIFY(review.session()->hasBoth());
+        QVERIFY(review.session()->usesPack(key));
+        review.session()->resetSources();
         review.removePack(key);
         QTRY_VERIFY(!workspace.busy());
         QVERIFY(review.packs().isEmpty());

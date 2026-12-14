@@ -32,6 +32,7 @@
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QListView>
+#include <QMessageBox>
 #include <QPlainTextEdit>
 #include <QPushButton>
 #include <QSettings>
@@ -557,6 +558,69 @@ private slots:
         QVERIFY(!model->draft().pendingItem(0).isChanged());
         QCOMPARE(project.images()[0].name, "missing.jpg");
         QVERIFY(QFileInfo::exists(path));
+    }
+
+    void pageViewsShareSelectionAndDraftShortcuts()
+    {
+        QTemporaryDir dir;
+        const auto project = fixture(dir);
+        const AppPreferences preferences;
+        PageOrderDialog dialog(project, preferences, nullptr, true, 1);
+        dialog.showNormal();
+        QVERIFY(QTest::qWaitForWindowExposed(&dialog));
+        auto* grid = dialog.findChild<QListView*>("pageThumbnailView");
+        auto* table = dialog.findChild<QTableView*>();
+        auto* tabs = dialog.findChild<QTabWidget*>("pageInspector");
+        QVERIFY(grid && table && tabs);
+        QVERIFY(grid->isVisible());
+        QVERIFY(table->isColumnHidden(PageOrderListModel::RenameStatusColumn));
+        const auto remove = [&dialog](QWidget* view, QMessageBox::StandardButton response) {
+            view->setFocus();
+            QTimer::singleShot(0, &dialog, [response] {
+                auto* question = qobject_cast<QMessageBox*>(QApplication::activeModalWidget());
+                QVERIFY(question);
+                question->button(response)->click();
+            });
+            QTest::keyClick(view, Qt::Key_Delete);
+            // The offscreen platform has no window manager to reactivate the parent.
+            dialog.activateWindow();
+            QTRY_VERIFY(view->hasFocus());
+        };
+        remove(grid, QMessageBox::Cancel);
+        QCOMPARE(dialog.pageOrder(), QVector<int>({0, 1, 2}));
+        remove(grid, QMessageBox::Yes);
+        QCOMPARE(dialog.pageOrder(), QVector<int>({0, 2}));
+        QCOMPARE(grid->currentIndex().data(Qt::UserRole).toInt(), 2);
+        QTest::keySequence(grid, preferences.undoShortcut());
+        QCOMPARE(table->selectionModel()->selectedRows(), QModelIndexList{table->model()->index(1, 0)});
+
+        tabs->setCurrentIndex(1);
+        QVERIFY(table->isVisible());
+        QVERIFY(!table->isColumnHidden(PageOrderListModel::RenameStatusColumn));
+        table->setFocus();
+        QTest::keySequence(table, preferences.redoShortcut());
+        QCOMPARE(dialog.pageOrder(), QVector<int>({0, 2}));
+        auto* pattern = tabs->currentWidget()->findChild<QPlainTextEdit*>();
+        auto* queue = tabs->currentWidget()->findChild<QPushButton*>();
+        QVERIFY(pattern && queue);
+        pattern->setFocus();
+        pattern->setPlainText("coverX");
+        QTest::keyClick(pattern, Qt::Key_End);
+        QTest::keyClick(pattern, Qt::Key_Left);
+        QTest::keyClick(pattern, Qt::Key_Delete);
+        QCOMPARE(pattern->toPlainText(), "cover");
+        QCOMPARE(dialog.pageOrder().size(), 2);
+        QVERIFY(queue->isEnabled());
+        table->selectAll();
+        remove(table, QMessageBox::Yes);
+        QVERIFY(dialog.pageOrder().isEmpty());
+        pattern->setPlainText("p{index}");
+        QVERIFY(!queue->isEnabled());
+        QTest::keySequence(table, preferences.undoShortcut());
+        QCOMPARE(table->selectionModel()->selectedRows().size(), 2);
+        QVERIFY(queue->isEnabled());
+        for (const auto& image : project.images())
+            QVERIFY(QFileInfo::exists(image.path));
     }
 
     void pageDialogKeepsDraftOnRejectedCommit()

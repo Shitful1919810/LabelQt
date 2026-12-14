@@ -7,6 +7,7 @@
 #include <QHBoxLayout>
 #include <QListWidget>
 #include <QMenu>
+#include <QPointer>
 #include <QToolBar>
 #include <QToolButton>
 #include <QVBoxLayout>
@@ -159,7 +160,15 @@ QWidget* WorkspaceShell::buildWorkspace(QWidget* editor, const Commands& c)
     tools->addAction(c.compare);
     row->addWidget(tools);
     auto* scripts = workspaceui::tool(workspace, "blocks", tr("Scripts"), true);
-    scripts->setMenu(c.scripts);
+    scripts->setObjectName("workspaceScripts");
+    // A menu bar and a tool button need separate popup windows, but share the live commands.
+    auto* popup = new QMenu(scripts);
+    connect(popup, &QMenu::aboutToShow, popup, [popup, source = QPointer<QMenu>(c.scripts)] {
+        popup->clear();
+        if (source)
+            popup->addActions(source->actions());
+    });
+    scripts->setMenu(popup);
     scripts->setPopupMode(QToolButton::InstantPopup);
     row->addWidget(scripts);
     auto* prefs = workspaceui::tool(workspace, "settings", c.preferences->iconText());

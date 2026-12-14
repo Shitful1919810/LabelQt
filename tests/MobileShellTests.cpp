@@ -65,8 +65,21 @@ class MobileShellTests : public QObject {
         QVERIFY(setInsets({0, 36, 0, 24}));
         QTRY_VERIFY(back->mapToScene({0, 0}).y() >= 36);
         QTRY_COMPARE(popup->property("bottomPadding").toInt(), 24);
+        auto* chooseResult = popup->findChild<QQuickItem*>("reviewChooseSource");
+        QVERIFY(chooseResult && chooseResult->isVisible());
+        if (!screenshots.isEmpty())
+            QVERIFY(window->grabWindow().save(QDir(screenshots).filePath("review-invite.png")));
+        auto* sources = popup->findChild<QObject*>("reviewSources");
+        QVERIFY(sources);
+        QVERIFY(QMetaObject::invokeMethod(chooseResult, "click"));
+        QTRY_VERIFY(sources->property("opened").toBool());
+        QTRY_VERIFY(chooser->isVisible());
+        if (!screenshots.isEmpty())
+            QVERIFY(window->grabWindow().save(QDir(screenshots).filePath("review-invite-options.png")));
+        QVERIFY(!popup->findChild<QQuickItem*>("reviewOriginalWorkspace")->isVisible());
         QVERIFY(chooser->setProperty("currentIndex", 0));
         QVERIFY(QMetaObject::invokeMethod(chooser, "activated", Q_ARG(int, 0)));
+        QTRY_VERIFY(!sources->property("visible").toBool());
         QTRY_VERIFY(pair->ready());
         QVERIFY(pair->linked());
         QVERIFY(!a->isVisible() && b->isVisible());
@@ -99,7 +112,6 @@ class MobileShellTests : public QObject {
         QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier, centre(currentRow));
         QTRY_VERIFY(!pages->property("visible").toBool());
         QCOMPARE(pair->result()->zoom(), 2.0);
-        auto* sources = popup->findChild<QObject*>("reviewSources");
         auto* originalTitle = popup->findChild<QQuickItem*>("reviewOriginalTitle");
         QVERIFY(sources && originalTitle);
         QVERIFY(QMetaObject::invokeMethod(sources, "open"));
@@ -177,12 +189,13 @@ class MobileShellTests : public QObject {
         QVERIFY(window->setProperty("canvasTool", 0));
         QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier, markerCenter);
         QTRY_COMPARE(pair->row(), 0);
-        for (const auto size : {QSize(320, 640), QSize(1080, 800), QSize(800, 320)}) {
+        for (const auto size : {QSize(320, 640), QSize(760, 540), QSize(1080, 800), QSize(800, 320)}) {
             window->resize(size);
-            QTRY_VERIFY(a->isVisible() && b->isVisible() == (size.width() >= 840));
+            const bool wide = size.width() >= 720 && size.height() - 60 >= 410;
+            QTRY_VERIFY(a->isVisible() && b->isVisible() == wide);
             QTRY_VERIFY(a->height() >= 160);
             QCOMPARE(pair->original()->center(), QPointF(0.3, 0.25));
-            if (size.width() >= 840) {
+            if (wide) {
                 auto* split = popup->findChild<QQuickItem*>("reviewSplit");
                 QVERIFY(split && split->isVisible());
                 QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier, centre(split));
@@ -198,6 +211,16 @@ class MobileShellTests : public QObject {
             }
         }
         window->resize(320, 640);
+        imageReview.session()->setSideBySide(false);
+        QVERIFY(QMetaObject::invokeMethod(popup, "close"));
+        QTRY_VERIFY(!popup->property("visible").toBool());
+        QVERIFY(QMetaObject::invokeMethod(reviewAction, "triggered"));
+        QTRY_VERIFY(popup->property("opened").toBool());
+        QTRY_VERIFY(pair->ready());
+        QTRY_COMPARE(pair->original()->zoom(), 2.0);
+        QCOMPARE(pair->original()->center(), QPointF(0.3, 0.25));
+        QVERIFY(pair->originalPinned());
+        QVERIFY(!imageReview.session()->sideBySide());
         auto* pairing = popup->findChild<QObject*>("reviewPairing");
         auto* choices = popup->findChild<QQuickItem*>("reviewCandidates");
         QVERIFY(pairing && choices);
@@ -626,6 +649,9 @@ private slots:
         QVERIFY(shareButton && shareButton->isVisible() && sheet);
         QVERIFY(QMetaObject::invokeMethod(shareButton, "click"));
         QTRY_VERIFY(sheet->property("opened").toBool());
+        QVERIFY(!window->findChild<QObject*>("shareGroupsAction"));
+        QVERIFY(window->findChild<QObject*>("shareZipAction"));
+        QVERIFY(window->findChild<QObject*>("sharePdfAction"));
         if (!screenshotDirectory.isEmpty())
             QVERIFY(window->grabWindow().save(QDir(screenshotDirectory).filePath("share-sheet.png")));
         QVERIFY(QMetaObject::invokeMethod(sheet, "close"));
@@ -697,6 +723,13 @@ private slots:
         QVERIFY(QMetaObject::invokeMethod(reviewButton, "clicked"));
         QCOMPARE(window->property("panel").toInt(), 3);
         QVERIFY(!searchInput->isVisible());
+        auto* inspect = window->findChild<QQuickItem*>("inspectionImageReview");
+        QTRY_VERIFY(inspect && inspect->isVisible() && inspect->isEnabled());
+        QVERIFY(QMetaObject::invokeMethod(inspect, "click"));
+        QTRY_VERIFY(emptyReview->property("opened").toBool());
+        QVERIFY(QMetaObject::invokeMethod(emptyReview, "close"));
+        QTRY_VERIFY(!emptyReview->property("visible").toBool());
+        QCOMPARE(window->property("panel").toInt(), 3);
         auto* noteDialog = window->findChild<QObject*>("reviewNoteDialog");
         auto* noteText = window->findChild<QQuickItem*>("reviewNoteText");
         auto* noteScope = window->findChild<QQuickItem*>("noteTargetScope");
@@ -759,6 +792,8 @@ private slots:
         QTRY_VERIFY(!noteDialog->property("visible").toBool());
         window->setProperty("panel", 0);
 
+        QVERIFY(QMetaObject::invokeMethod(shareButton, "click"));
+        QTRY_VERIFY(sheet->property("opened").toBool());
         auto* pdfAction = window->findChild<QObject*>("sharePdfAction");
         auto* pdfDialog = window->findChild<QObject*>("sharePdfDialog");
         auto* pdfName = window->findChild<QQuickItem*>("reportFileName");
@@ -819,6 +854,8 @@ private slots:
                 QCOMPARE(document.selectedLabel(), selected);
             }
         }
+        QVERIFY(QMetaObject::invokeMethod(shareButton, "click"));
+        QTRY_VERIFY(sheet->property("opened").toBool());
         auto* shareAction = window->findChild<QObject*>(QStringLiteral("shareZipAction"));
         auto* shareDialog = window->findChild<QObject*>(QStringLiteral("shareZipDialog"));
         auto* shareName = window->findChild<QQuickItem*>(QStringLiteral("shareZipName"));

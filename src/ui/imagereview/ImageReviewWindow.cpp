@@ -13,6 +13,8 @@
 #include "ui/widgets/GroupFilterComboBox.h"
 
 #include "core/RuntimePaths.h"
+#include "services/transfer/TransferSupport.h"
+#include <QApplication>
 #include <QCheckBox>
 #include <QComboBox>
 #include <QEvent>
@@ -23,10 +25,12 @@
 #include <QPushButton>
 #include <QToolButton>
 #include <QVBoxLayout>
+#include <algorithm>
 #include <utility>
 
 using labelqt::services::ImageReviewPair;
 using labelqt::services::ImageReviewSession;
+using labelqt::services::ReviewOrigin;
 using labelqt::services::ReviewSource;
 
 namespace {
@@ -35,10 +39,44 @@ QString draftFolder()
     const auto root = labelqt::core::userDataDirectory();
     return root.isEmpty() ? QString{} : QDir(root).filePath("image-review");
 }
+
+ImageReviewSession::Loader desktopLoader(const ReviewOrigin& origin, bool original)
+{
+    if (origin.items.isEmpty() || !std::ranges::all_of(origin.items, [](const QString& path) {
+            return QFileInfo(path).isAbsolute() && !path.startsWith(':');
+        }))
+        return {};
+    switch (origin.kind) {
+    case ReviewOrigin::Directory:
+        return
+            [dir = origin.key(), original](const auto& stop) { return ReviewSource::directory(dir, stop, original); };
+    case ReviewOrigin::Files:
+        return [paths = origin.items](const auto& stop) { return ReviewSource::files(paths, stop); };
+#ifdef LABELQT_DESKTOP_ARCHIVES
+    case ReviewOrigin::Archive:
+        return [path = origin.key(), original](const auto& stop) {
+            return labelqt::services::ReviewArchive::open(path, stop, original);
+        };
+#endif
+    case ReviewOrigin::Project:
+        return [path = origin.key()](const auto& stop) -> ReviewSource::Result {
+            return ReviewSource::project(labelqt::services::transfer::readProject(path, {}), 0, stop);
+        };
+    default:
+        return {};
+    }
+}
+
+ImageReviewSession::Loader snapshot(const labelqt::core::Project& project, int index)
+{
+    return [project, index](const auto& stop) { return ReviewSource::project(project, index, stop); };
+}
 } // namespace
 
-ImageReviewWindow::ImageReviewWindow(const labelqt::core::AppPreferences& preferences, QWidget* parent)
-    : QDialog(parent), m_session(draftFolder()), m_pair(*m_session.pair()), m_styles(preferences.groupStyles())
+ImageReviewWindow::ImageReviewWindow(const labelqt::core::AppPreferences& preferences, QWidget* parent,
+                                     const QString& storage)
+    : QDialog(parent), m_session(storage.isNull() ? draftFolder() : storage), m_pair(*m_session.pair()),
+      m_styles(preferences.groupStyles())
 {
     setWindowTitle(tr("Image review"));
     labelqt::ui::configureLargeDialogWindow(*this, {1260, 800}, false);
@@ -76,6 +114,10 @@ ImageReviewWindow::ImageReviewWindow(const labelqt::core::AppPreferences& prefer
         load(m_a, m_session.page(true));
         load(m_b, m_session.page(false));
     });
+    connect(qApp, &QCoreApplication::aboutToQuit, this, [this] {
+        if (isVisible() && m_remember)
+            m_session.checkpoint();
+    });
     setProjectAvailable(false);
     updatePanes();
     refreshLabels();
@@ -111,7 +153,10 @@ void ImageReviewWindow::setupToolbar(QVBoxLayout* layout)
     m_split = add("columns-2", tr("Side by side"), true);
     m_split->setObjectName("reviewSplit");
     m_split->setCheckable(true);
-    m_split->setChecked(true);
+    m_split->setChecked(m_session.sideBySide());
+    connect(&m_session, &ImageReviewSession::sideBySideChanged, this,
+            [this] { m_split->setChecked(m_session.sideBySide()); });
+    connect(m_split, &QToolButton::toggled, &m_session, &ImageReviewSession::setSideBySide);
     connect(m_split, &QToolButton::toggled, this, [this] {
         m_comparison->cancelHold();
         updatePanes();
@@ -340,7 +385,7 @@ ImageReviewWindow::Pane& ImageReviewWindow::primaryPane()
 
 void ImageReviewWindow::updatePanes()
 {
-    const bool split = m_split->isChecked();
+    const bool split = m_split->isChecked() || !m_session.hasBoth();
     auto& primary = primaryPane();
     m_a.panel->setVisible(split || &primary == &m_a);
     m_b.panel->setVisible(split || &primary == &m_b);
@@ -405,8 +450,8 @@ void ImageReviewWindow::chooseImage(bool original, Input input)
         const auto dir = QFileDialog::getExistingDirectory(this, title, folder);
         if (!dir.isEmpty()) {
             store.saveLastFileDialogPath(scope, dir);
-            m_session.load(original,
-                           [dir, original](const auto& stop) { return ReviewSource::directory(dir, stop, original); });
+            const ReviewOrigin origin{ReviewOrigin::Directory, {dir}};
+            m_session.load(original, desktopLoader(origin, original), origin);
         }
         return;
     }
@@ -432,15 +477,41 @@ void ImageReviewWindow::chooseImage(bool original, Input input)
 #ifdef LABELQT_DESKTOP_ARCHIVES
 void ImageReviewWindow::openArchive(bool original, const QString& path)
 {
-    m_session.load(original, [path, original](const auto& stop) {
-        return labelqt::services::ReviewArchive::open(path, stop, original);
-    });
+    const ReviewOrigin origin{ReviewOrigin::Archive, {path}};
+    m_session.load(original, desktopLoader(origin, original), origin);
 }
 #endif
 
 void ImageReviewWindow::openImages(bool original, const QStringList& paths)
 {
-    m_session.load(original, [paths](const auto& stop) { return ReviewSource::files(paths, stop); });
+    if (!paths.isEmpty()) {
+        const ReviewOrigin origin{ReviewOrigin::Files, paths};
+        m_session.load(original, desktopLoader(origin, original), origin);
+    }
+}
+
+void ImageReviewWindow::begin(const labelqt::core::Project& project, int index)
+{
+    m_remember = true;
+    const bool active = index >= 0 && index < project.images().size();
+    setProjectAvailable(active);
+    const auto context = active ? project.filePath() : QString{};
+    const auto resolve = [&](const ReviewOrigin& origin, bool original) {
+        if (active && origin.kind == ReviewOrigin::Project && origin.key() == context)
+            return snapshot(project, index);
+        return desktopLoader(origin, original);
+    };
+    if ((!active || !context.isEmpty()) && m_session.resume(context, resolve))
+        return;
+    if (active)
+        setProject(project, index);
+}
+
+void ImageReviewWindow::hideEvent(QHideEvent* event)
+{
+    if (m_remember)
+        m_session.checkpoint();
+    QDialog::hideEvent(event);
 }
 
 void ImageReviewWindow::setProjectAvailable(bool available)
@@ -451,7 +522,9 @@ void ImageReviewWindow::setProjectAvailable(bool available)
 void ImageReviewWindow::setProject(const labelqt::core::Project& project, int index)
 {
     setProjectAvailable(true);
-    m_session.load(true, [project, index](const auto& stop) { return ReviewSource::project(project, index, stop); });
+    const auto path = project.filePath();
+    m_session.load(true, snapshot(project, index),
+                   path.isEmpty() ? ReviewOrigin{} : ReviewOrigin{ReviewOrigin::Project, {path}});
 }
 
 void ImageReviewWindow::load(Pane& pane, const labelqt::services::ReviewPage* page)

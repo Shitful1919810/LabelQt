@@ -6,10 +6,16 @@ import QtQuick.Controls 6.8
 Item {
     id: root
 
+    enum Drag { Idle, Pending, Marker, PageTurn, Pan }
+
     property url imageSource
     property var labelModel: null
     property string selectedLabel: ""
     property int toolMode: 0
+    property int pageIndex: -1
+    property int pageCount: 0
+    property bool swipeEnabled: false
+    signal pageRequested(int index)
     // Paired views own their pose outside the canvas; the editor keeps its own fit-to-window pose.
     property QtObject sharedView: null
     readonly property size decodedSize: view.ready ? view.previewSize : Qt.size(0, 0)
@@ -158,7 +164,9 @@ Item {
     }
 
     function cancelDrag() {
-        view.dragKind = 0;
+        rebound.stop();
+        view.pull = 0;
+        view.dragKind = ProjectCanvas.Idle;
         view.moveKey = "";
     }
 
@@ -182,7 +190,7 @@ Item {
             return;
         view.dragStart = point;
         view.dragCenter = Qt.point(view.centerX, view.centerY);
-        view.dragKind = 1;
+        view.dragKind = ProjectCanvas.Pending;
         if (sharedView || toolMode !== 2 || selectedLabel.length === 0)
             return;
         const hits = hitMarkers(point);
@@ -195,17 +203,42 @@ Item {
             view.moveStart = Qt.point(marker.positionX, marker.positionY);
             view.movePreview = view.moveStart;
             view.moveKey = marker.labelKey;
-            view.dragKind = 2;
+            view.dragKind = ProjectCanvas.Marker;
             return;
         }
     }
 
+    // Decide once at drag start. A pan that reaches the edge is still a pan.
+    function pageStep(dx, dy) {
+        if (!swipeEnabled || toolMode !== 0 || pageIndex < 0 || Math.abs(dx) <= 1.5 * Math.abs(dy))
+            return 0;
+        const half = Math.min(0.5, width / (2 * view.imageWidth));
+        const start = view.dragCenter.x;
+        if (dx > 0 && start <= half + 0.001 && pageIndex > 0)
+            return -1;
+        if (dx < 0 && start >= 1 - half - 0.001 && pageIndex + 1 < pageCount)
+            return 1;
+        return 0;
+    }
+
     function updateDrag(point) {
-        if (!view.ready || view.dragKind === 0)
+        if (!view.ready || view.dragKind === ProjectCanvas.Idle)
             return;
-        const dx = (point.x - view.dragStart.x) / view.imageWidth;
-        const dy = (point.y - view.dragStart.y) / view.imageHeight;
-        if (view.dragKind === 2) {
+        const x = point.x - view.dragStart.x;
+        const y = point.y - view.dragStart.y;
+        if (view.dragKind === ProjectCanvas.Pending) {
+            if (Math.hypot(x, y) < 8)
+                return;
+            view.step = pageStep(x, y);
+            view.dragKind = view.step ? ProjectCanvas.PageTurn : ProjectCanvas.Pan;
+        }
+        if (view.dragKind === ProjectCanvas.PageTurn) {
+            view.pull = -view.step * clamp(-view.step * x, 0, width * 0.8);
+            return;
+        }
+        const dx = x / view.imageWidth;
+        const dy = y / view.imageHeight;
+        if (view.dragKind === ProjectCanvas.Marker) {
             view.movePreview = Qt.point(clamp(view.moveStart.x + dx, 0, 1), clamp(view.moveStart.y + dy, 0, 1));
         } else {
             moveView(Qt.point(view.dragCenter.x - dx, view.dragCenter.y - dy));
@@ -214,10 +247,25 @@ Item {
 
     function finishDrag(point) {
         updateDrag(point);
+        if (view.dragKind === ProjectCanvas.PageTurn) {
+            const next = pageIndex + view.step;
+            const turn = view.armed && !view.blockEdits && view.ready && swipeEnabled && toolMode === 0;
+            view.dragKind = ProjectCanvas.Idle;
+            if (turn) {
+                cancelDrag();
+                pageRequested(next);
+            } else {
+                rebound.start();
+            }
+            return;
+        }
         const key = view.moveKey;
         const destination = view.movePreview;
         const marker = markerForKey(key);
-        const commit = view.dragKind === 2 && !view.blockEdits && view.ready && toolMode === 2 && selectedLabel === key && marker && marker.positionX === view.moveStart.x && marker.positionY === view.moveStart.y && (Math.abs(destination.x - view.moveStart.x) > 0.000001 || Math.abs(destination.y - view.moveStart.y) > 0.000001);
+        const commit = view.dragKind === ProjectCanvas.Marker && !view.blockEdits && view.ready && toolMode === 2
+            && selectedLabel === key && marker && marker.positionX === view.moveStart.x
+            && marker.positionY === view.moveStart.y && (Math.abs(destination.x - view.moveStart.x) > 0.000001
+                || Math.abs(destination.y - view.moveStart.y) > 0.000001);
         // Clear before emitting: the receiver may synchronously reset/delete the model.
         cancelDrag();
         if (commit)
@@ -245,6 +293,9 @@ Item {
     }
 
     onImageSourceChanged: resetView()
+    onPageIndexChanged: cancelInteraction()
+    onPageCountChanged: cancelInteraction()
+    onSwipeEnabledChanged: cancelInteraction()
     onLabelModelChanged: cancelInteraction()
     onSelectedLabelChanged: {
         cancelFocusRequest();
@@ -287,7 +338,11 @@ Item {
         readonly property real centerX: root.sharedView ? root.sharedView.center.x : localCenter.x
         readonly property real centerY: root.sharedView ? root.sharedView.center.y : localCenter.y
         property bool blockEdits: true
-        property int dragKind: 0 // 0 idle, 1 pan, 2 uncommitted marker preview
+        property int dragKind: ProjectCanvas.Idle
+        property int step: 0
+        property real pull: 0
+        readonly property real threshold: root.clamp(root.width * 0.22, 56, 120)
+        readonly property bool armed: Math.abs(pull) >= threshold
         property point dragStart
         property point dragCenter
         property string moveKey: ""
@@ -314,7 +369,7 @@ Item {
         id: page
         objectName: "projectCanvasImage"
 
-        x: root.width / 2 - view.centerX * view.imageWidth
+        x: root.width / 2 - view.centerX * view.imageWidth + view.pull
         y: root.height / 2 - view.centerY * view.imageHeight
         width: view.imageWidth
         height: view.imageHeight
@@ -367,7 +422,7 @@ Item {
         required property color markerColor
         required property bool markerSquare
         readonly property bool selected: labelKey === root.selectedLabel
-        readonly property bool previewing: view.moveKey === labelKey && view.dragKind === 2
+        readonly property bool previewing: view.moveKey === labelKey && view.dragKind === ProjectCanvas.Marker
         readonly property point location: previewing ? view.movePreview : Qt.point(positionX, positionY)
 
         objectName: "projectMarker_" + labelKey
@@ -427,6 +482,34 @@ Item {
         }
     }
 
+    NumberAnimation {
+        id: rebound
+        target: view
+        property: "pull"
+        to: 0
+        duration: 130
+        easing.type: Easing.OutCubic
+    }
+
+    // Only the current image moves; do not decode a second full preview during a gesture.
+    Rectangle {
+        z: 3
+        visible: view.pull !== 0
+        anchors.verticalCenter: parent.verticalCenter
+        x: view.step > 0 ? root.width - width - 8 : 8
+        width: 44
+        height: 44
+        radius: 22
+        opacity: Math.min(1, Math.abs(view.pull) / view.threshold)
+        color: view.armed ? colors.highlight : colors.window
+        Label {
+            anchors.centerIn: parent
+            color: view.armed ? colors.highlightedText : colors.windowText
+            font.bold: true
+            text: root.pageIndex + 1 + view.step
+        }
+    }
+
     // One set of handlers owns all canvas gestures, including presses over markers.
     TapHandler {
         id: tap
@@ -434,8 +517,10 @@ Item {
         acceptedButtons: Qt.LeftButton
         gesturePolicy: TapHandler.DragThreshold
         onGrabChanged: (transition, point) => {
-            if (transition === PointerDevice.GrabPassive && point.state === EventPoint.Pressed && view.pinchPoints.length === 0 && !pinch.active)
+            if (transition === PointerDevice.GrabPassive && point.state === EventPoint.Pressed && view.pinchPoints.length === 0 && !pinch.active) {
+                root.cancelDrag();
                 view.blockEdits = false;
+            }
         }
         onTapped: (point, button) => root.tapAt(root.mapFromItem(null, point.scenePosition))
         onDoubleTapped: (point, button) => {
@@ -460,7 +545,7 @@ Item {
                 // Inactivity also means an extra finger arrived, not necessarily release.
                 // Only the Released/UngrabExclusive path below may commit an edit.
                 Qt.callLater(function () {
-                    if (!drag.active)
+                    if (!drag.active && view.dragKind !== ProjectCanvas.Idle)
                         root.cancelDrag();
                 });
             }

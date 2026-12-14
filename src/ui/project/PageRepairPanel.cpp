@@ -50,7 +50,6 @@ PageRepairPanel::PageRepairPanel(PageOrderListModel* pages, QWidget* parent)
     center->addLayout(header);
     m_tiles = new PageThumbnailView(this);
     m_tiles->setObjectName("repairCandidates");
-    m_tiles->setDragDropMode(QAbstractItemView::NoDragDrop);
     m_tiles->setSelectionMode(QAbstractItemView::SingleSelection);
     m_candidates = new QStandardItemModel(this);
     m_tiles->setModel(m_candidates);

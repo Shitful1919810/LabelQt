@@ -33,6 +33,11 @@ ApplicationWindow {
         if (wide || panel === 0) canvas.revealSelected()
     }
 
+    function goToPage(index) {
+        if (index >= 0 && index < pagePicker.count && finishEditing())
+            mobileDocument.setPage(index)
+    }
+
     function changePanel(destination) {
         if (!finishEditing()) return
         window.contentItem.forceActiveFocus()
@@ -80,6 +85,16 @@ ApplicationWindow {
     }
 
     Action {
+        id: reviewCommand
+        text: qsTranslate("ImageReviewWindow", "Image review")
+        enabled: !workspaceController.busy && (!mobileDocument.opened || mobileDocument.pageIndex >= 0)
+        onTriggered: {
+            if (mobileDocument.opened && !window.finishEditing()) return
+            Qt.inputMethod.hide()
+            if (mobileImageReview.begin()) imageReview.open()
+        }
+    }
+    Action {
         id: zipCommand
         text: qsTr("Share ZIP")
         enabled: mobileDocument.opened && !workspaceController.busy
@@ -115,17 +130,18 @@ ApplicationWindow {
         objectName: "pageNavigation"
         parent: window.wide ? tabletPages : phonePages
         anchors.fill: parent
-        IconButton { iconName: "chevron-left"; text: qsTr("Previous page"); enabled: mobileDocument.pageIndex > 0; onClicked: if (window.finishEditing()) mobileDocument.setPage(mobileDocument.pageIndex - 1) }
+        IconButton { iconName: "chevron-left"; text: qsTr("Previous page"); enabled: mobileDocument.pageIndex > 0; onClicked: window.goToPage(mobileDocument.pageIndex - 1) }
         ComboBox {
+            id: pagePicker
             Layout.fillWidth: true
             model: mobileDocument.pageNames
             flat: true
             displayText: currentIndex < 0 ? "" : (currentIndex + 1) + " / " + count + (window.wide ? "" : "    " + currentText)
             Layout.maximumHeight: 48
             currentIndex: mobileDocument.pageIndex
-            onActivated: if (window.finishEditing()) mobileDocument.setPage(currentIndex)
+            onActivated: window.goToPage(currentIndex)
         }
-        IconButton { iconName: "chevron-right"; text: qsTr("Next page"); enabled: mobileDocument.pageIndex + 1 < mobileDocument.pageNames.length; onClicked: if (window.finishEditing()) mobileDocument.setPage(mobileDocument.pageIndex + 1) }
+        IconButton { iconName: "chevron-right"; text: qsTr("Next page"); enabled: mobileDocument.pageIndex + 1 < pagePicker.count; onClicked: window.goToPage(mobileDocument.pageIndex + 1) }
     }
     WorkspaceNavigation {
         id: dock
@@ -170,11 +186,11 @@ ApplicationWindow {
                 objectName: "homeImageReview"
                 visible: !mobileDocument.opened
                 iconName: "columns-2"
-                text: qsTranslate("ImageReviewWindow", "Image review")
+                text: reviewCommand.text
                 display: AbstractButton.TextBesideIcon
                 implicitWidth: Math.min(150, implicitContentWidth + 24)
-                enabled: !workspaceController.busy
-                onClicked: if (mobileImageReview.begin()) imageReview.open()
+                enabled: reviewCommand.enabled
+                onClicked: reviewCommand.trigger()
             }
             Item {
                 id: tabletPages
@@ -214,7 +230,7 @@ ApplicationWindow {
             }
             IconButton {
                 iconName: "share-2"
-                visible: mobileDocument.opened && !window.editingText && window.width >= 320
+                visible: mobileDocument.opened && !window.editingText
                 text: qsTr("Share")
                 enabled: !workspaceController.busy
                 objectName: "openShare"
@@ -229,34 +245,17 @@ ApplicationWindow {
                     objectName: "projectActionsMenu"
                     MenuItem { text: qsTr("Save"); visible: mobileDocument.opened; height: visible ? implicitHeight : 0; enabled: mobileDocument.opened; onTriggered: if (window.finishEditing()) mobileDocument.save() }
                     MenuItem {
-                        objectName: "shareZipAction"
-                        action: zipCommand
-                        visible: mobileDocument.opened
-                        height: visible ? implicitHeight : 0
-                    }
-                    MenuItem { text: qsTr("Groups"); visible: mobileDocument.opened; height: visible ? implicitHeight : 0; enabled: mobileDocument.opened; onTriggered: groupsDialog.open() }
-                    MenuItem {
                         objectName: "imageReviewAction"
-                        text: qsTranslate("ImageReviewWindow", "Image review")
+                        text: reviewCommand.text
                         visible: mobileDocument.opened
-                        enabled: visible && mobileDocument.pageIndex >= 0 && !workspaceController.busy
+                        enabled: visible && reviewCommand.enabled
                         height: visible ? implicitHeight : 0
-                        onTriggered: {
-                            if (!window.finishEditing()) return
-                            Qt.inputMethod.hide()
-                            if (mobileImageReview.begin()) imageReview.open()
-                        }
+                        onTriggered: reviewCommand.trigger()
                     }
                     MenuItem {
                         objectName: "shareLastExportAction"
                         action: previousExportCommand
                         visible: workspaceController.lastExport.length > 0
-                        height: visible ? implicitHeight : 0
-                    }
-                    MenuItem {
-                        objectName: "sharePdfAction"
-                        action: pdfCommand
-                        visible: mobileDocument.opened
                         height: visible ? implicitHeight : 0
                     }
                     MenuItem { objectName: "aboutAction"; text: qsTr("About"); onTriggered: aboutDialog.open() }
@@ -340,6 +339,10 @@ ApplicationWindow {
                     Layout.fillHeight: true
                     Layout.minimumHeight: 0
                     imageSource: mobileDocument.imageSource
+                    pageIndex: mobileDocument.pageIndex
+                    pageCount: pagePicker.count
+                    swipeEnabled: !window.compactEditor && !workspaceController.busy
+                    onPageRequested: index => window.goToPage(index)
                     labelModel: mobileDocument.labels
                     selectedLabel: mobileDocument.selectedLabel
                     toolMode: window.panel >= 2 ? 0 : window.canvasTool
@@ -425,6 +428,8 @@ ApplicationWindow {
                 InspectionPanel {
                     visible: mobileDocument.opened && window.panel >= 2
                     reviewing: window.panel === 3
+                    imageReviewEnabled: reviewCommand.enabled
+                    onImageReviewRequested: reviewCommand.trigger()
                     canExport: pdfCommand.enabled
                     onPdfRequested: pdfCommand.trigger()
                     Layout.fillWidth: true
@@ -508,8 +513,8 @@ ApplicationWindow {
                 command.trigger()
             }
         }
-        ShareOption { command: zipCommand; icon.source: "qrc:/icons/files.svg" }
-        ShareOption { command: pdfCommand; icon.source: "qrc:/icons/file-text.svg" }
+        ShareOption { objectName: "shareZipAction"; command: zipCommand; icon.source: "qrc:/icons/files.svg" }
+        ShareOption { objectName: "sharePdfAction"; command: pdfCommand; icon.source: "qrc:/icons/file-text.svg" }
         ShareOption { command: previousExportCommand; visible: command.enabled; icon.source: "qrc:/icons/history.svg" }
     }
     Drawer {

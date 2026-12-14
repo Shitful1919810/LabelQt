@@ -54,7 +54,8 @@ private:
     void replace(bool all);
     QVector<labelqt::services::LabelTextReplacement>
     previewReplacements(const labelqt::services::ProjectTextSearchResult& result, const QString& replacement);
-    void showSearch();
+    void keyPressEvent(QKeyEvent* event) override;
+    void setSearchMode(bool searching);
     Callbacks m_callbacks;
     QAction* m_findAction;
     QAction* m_nextAction;

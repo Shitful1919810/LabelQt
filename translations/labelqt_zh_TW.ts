@@ -1985,10 +1985,6 @@ Last error: %1</source>
         <translation>移動</translation>
     </message>
     <message>
-        <source>View pending pages</source>
-        <translation>檢視待處理頁</translation>
-    </message>
-    <message>
         <source>Position: %1 / %2
 Original: %3
 Labels: %4</source>
@@ -2041,10 +2037,6 @@ Labels: %4</source>
         <translation>清除所選頁面的待處理操作</translation>
     </message>
     <message>
-        <source>Issues</source>
-        <translation>有問題</translation>
-    </message>
-    <message>
         <source>Match in folder</source>
         <translation>在資料夾中比對</translation>
     </message>
@@ -2057,16 +2049,8 @@ Labels: %4</source>
         <translation>未選擇相符的圖片。</translation>
     </message>
     <message>
-        <source>Pending</source>
-        <translation>待處理</translation>
-    </message>
-    <message>
         <source>Pending operations</source>
         <translation>待處理操作</translation>
-    </message>
-    <message>
-        <source>Pending: %1</source>
-        <translation>待處理：%1 頁</translation>
     </message>
     <message>
         <source>Redo draft edit</source>
@@ -5108,6 +5092,14 @@ Missing images: %2</source>
 <context>
     <name>ImageReviewPage</name>
     <message>
+        <source>Add result images</source>
+        <translation>新增成圖</translation>
+    </message>
+    <message>
+        <source>Add original images</source>
+        <translation>新增原圖</translation>
+    </message>
+    <message>
         <source>Hold for result</source>
         <translation>按住看成圖</translation>
     </message>
@@ -5161,6 +5153,10 @@ Missing images: %2</source>
 <context>
     <name>labelqt::services::ImageReviewSession</name>
     <message>
+        <source>Cannot save the image review position.</source>
+        <translation>無法儲存圖校位置。</translation>
+    </message>
+    <message>
         <source>Cannot read the image source.</source>
         <translation>無法讀取圖源。</translation>
     </message>
@@ -5203,12 +5199,16 @@ Missing images: %2</source>
 <context>
     <name>labelqt::mobile::MobileImageReview</name>
     <message>
-        <source>Close the current review before removing this image pack.</source>
-        <translation>請先關閉目前圖校再移除此圖包。</translation>
+        <source>Clear the image sources before removing this image pack.</source>
+        <translation>請先清空圖源，再移除此圖包。</translation>
     </message>
 </context>
 <context>
     <name>ReviewSources</name>
+    <message>
+        <source>Clear sources</source>
+        <translation>清空圖源</translation>
+    </message>
     <message>
         <source>A  Original</source>
         <translation>A  原圖</translation>

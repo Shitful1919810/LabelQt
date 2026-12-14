@@ -1,7 +1,6 @@
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
-import QtQuick.Controls.Material
 
 ColumnLayout {
     id: root
@@ -144,18 +143,10 @@ ColumnLayout {
             }
         }
     }
-    Button {
+    PrimaryButton {
         objectName: "importWorkspaceButton"
         text: qsTranslate("Main", "Import archive or TXT")
         icon.source: "qrc:/icons/folder-open.svg"
-        id: importButton
-        background: Rectangle {
-            implicitHeight: 48
-            radius: 8
-            color: importButton.Material.theme === Material.Dark ? "#6ec4ff" : "#006eb3"
-            opacity: !importButton.enabled ? 0.4 : importButton.down ? 0.8 : 1
-        }
-        Material.foreground: Material.theme === Material.Dark ? "#08243a" : "white"
         Layout.minimumHeight: 52
         Layout.fillWidth: true
         enabled: !root.busy

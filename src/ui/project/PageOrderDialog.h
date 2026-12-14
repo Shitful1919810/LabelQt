@@ -46,6 +46,8 @@ private:
     QWidget* buildOrderInspector();
     QWidget* buildRenameInspector();
     QWidget* buildPageViews();
+    QToolButton* buildPageMenu();
+    void configureTableColumns();
     void showRepair(bool folder);
     void acceptRequested();
     void updatePreview(const QModelIndex& currentIndex);
@@ -56,9 +58,9 @@ private:
     QVector<int> selectedPageSourceIndexes() const;
     QVector<int> renameTargetSourceIndexes() const;
     void refreshDraftUi();
-    void applyPageFilter();
+    void restorePageSelection();
+    void removeSelectedPages();
 
-    const labelqt::core::Project& m_project;
     labelqt::core::AppPreferences m_preferences;
     bool m_enableImageRename{false};
     labelqt::services::SessionStateStore m_sessionStateStore;
@@ -81,8 +83,8 @@ private:
     QToolButton* m_removePageButton{nullptr};
     ImageRenamePreviewWidget* m_imageRenameWidget{nullptr};
     std::function<bool(const labelqt::services::ProjectImageRenamePlan&)> m_pendingImageRenameHandler;
-    QComboBox* m_pageFilter{nullptr};
     QComboBox* m_targetScope{nullptr};
-    QLabel* m_pendingCount{nullptr};
+    QLabel* m_pageCount{nullptr};
+    bool m_restoringSelection{false};
     bool m_orderApplied{false};
 };

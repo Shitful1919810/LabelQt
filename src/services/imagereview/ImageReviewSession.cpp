@@ -11,7 +11,10 @@ namespace labelqt::services {
 using core::MatchBasis;
 using core::ReviewMapping;
 
-ImageReviewSession::ImageReviewSession(QString storage) : m_storage(std::move(storage)) {}
+ImageReviewSession::ImageReviewSession(QString storage) : m_storage(std::move(storage))
+{
+    connect(&m_pair, &ImageReviewPair::linkChanged, this, &ImageReviewSession::restoreView);
+}
 ImageReviewSession::~ImageReviewSession()
 {
     if (m_loadingA)
@@ -22,6 +25,7 @@ ImageReviewSession::~ImageReviewSession()
 
 void ImageReviewSession::cancel()
 {
+    m_restoring.reset();
     for (auto* flag : {&m_loadingA, &m_loadingB})
         if (*flag) {
             (*flag)->store(true);
@@ -33,6 +37,7 @@ void ImageReviewSession::cancel()
 void ImageReviewSession::clear()
 {
     cancel();
+    m_pendingView.reset();
     m_pair.setOriginalPinned(false);
     m_a = {};
     m_b = {};
@@ -48,7 +53,89 @@ void ImageReviewSession::showError(QString error)
     emit stateChanged();
 }
 
-void ImageReviewSession::load(bool original, Loader loader)
+void ImageReviewSession::setSideBySide(bool split)
+{
+    if (m_split == split)
+        return;
+    m_split = split;
+    emit sideBySideChanged();
+}
+
+void ImageReviewSession::resetSources()
+{
+    clear();
+    ReviewBookmark::forget(m_storage);
+}
+
+void ImageReviewSession::checkpoint()
+{
+    if (loading() || m_index < 0 || m_pendingView || m_storage.isEmpty())
+        return;
+    if ((!m_a.pages.isEmpty() && !m_a.origin.kind) || (!m_b.pages.isEmpty() && !m_b.origin.kind))
+        return;
+    const auto side = [this](bool original) {
+        const auto* view = original ? m_pair.original() : m_pair.result();
+        const auto* p = page(original);
+        return ReviewBookmark::Side{(original ? m_a : m_b).origin, p ? p->name : QString{},
+                                    p && m_pair.hasImage(original) ? p->digest : QByteArray{}, view->center(),
+                                    view->zoom()};
+    };
+    ReviewBookmark bookmark;
+    bookmark.context = m_context;
+    bookmark.original = side(true);
+    bookmark.result = side(false);
+    bookmark.split = m_split;
+    bookmark.pinned = m_pair.originalPinned();
+    bookmark.linked = m_pair.linked();
+    if (m_record && m_b.singleFile) {
+        bookmark.singleSourceKey = m_record->key();
+        bookmark.singleAnchor = m_b.initial;
+    }
+    if (!bookmark.write(m_storage))
+        showError(tr("Cannot save the image review position."));
+}
+
+bool ImageReviewSession::resume(const QString& context, const Resolver& resolve)
+{
+    clear();
+    m_context = context;
+    const auto saved = ReviewBookmark::read(m_storage);
+    if (!saved || !resolve ||
+        (!context.isEmpty() && saved->context != context && saved->original.origin.key() != context))
+        return false;
+    auto a = saved->original.origin.kind ? resolve(saved->original.origin, true) : Loader{};
+    auto b = saved->result.origin.kind ? resolve(saved->result.origin, false) : Loader{};
+    if (!a && !b)
+        return false;
+    if (context.isEmpty())
+        m_context = saved->context;
+    setSideBySide(saved->split);
+    m_restoring.emplace();
+    m_restoring->bookmark = *saved;
+    if ((saved->original.origin.kind && !a) || (saved->result.origin.kind && !b))
+        m_restoring->error = tr("Cannot read the image source.");
+    if (a)
+        startLoad(true, std::move(a), saved->original.origin);
+    if (b)
+        startLoad(false, std::move(b), saved->result.origin);
+    emit stateChanged();
+    return true;
+}
+
+void ImageReviewSession::load(bool original, Loader loader, ReviewOrigin origin)
+{
+    if (!loader) {
+        showError(tr("Cannot read the image source."));
+        return;
+    }
+    if (m_restoring)
+        cancel();
+    m_pendingView.reset();
+    startLoad(original, std::move(loader), std::move(origin));
+    emit stateChanged();
+}
+
+void ImageReviewSession::startLoad(bool original, Loader loader, ReviewOrigin origin)
 {
     auto& active = original ? m_loadingA : m_loadingB;
     if (active)
@@ -56,16 +143,15 @@ void ImageReviewSession::load(bool original, Loader loader)
     const auto flag = std::make_shared<std::atomic_bool>(false);
     active = flag;
     auto* job = new QFutureWatcher<ReviewSource::Result>(this);
-    connect(job, &QFutureWatcherBase::finished, this, [this, job, flag, original] {
+    connect(job, &QFutureWatcherBase::finished, this, [this, job, flag, original, origin = std::move(origin)] {
         job->deleteLater();
         if (flag->load())
             return;
         (original ? m_loadingA : m_loadingB).reset();
         auto source = job->result();
-        if (!source)
-            showError(source.error());
-        else
-            setSource(original, std::move(*source));
+        if (source)
+            source->origin = origin;
+        finishLoad(original, std::move(source));
     });
     job->setFuture(QtConcurrent::run([flag, loader = std::move(loader)]() -> ReviewSource::Result {
         try {
@@ -75,11 +161,62 @@ void ImageReviewSession::load(bool original, Loader loader)
             return std::unexpected(tr("Cannot read the image source."));
         }
     }));
-    emit stateChanged();
+}
+
+void ImageReviewSession::finishLoad(bool original, ReviewSource::Result source)
+{
+    if (!m_restoring) {
+        if (source)
+            setSource(original, std::move(*source));
+        else
+            showError(source.error());
+        return;
+    }
+    // Publish the pair together, independent of which worker happened to finish first.
+    if (source)
+        (original ? m_restoring->a : m_restoring->b) = std::move(*source);
+    else
+        m_restoring->error = source.error();
+    if (loading())
+        return;
+    auto restored = std::move(*m_restoring);
+    m_restoring.reset();
+    m_a = std::move(restored.a);
+    m_b = std::move(restored.b);
+    m_b.layers.clear();
+    m_error = std::move(restored.error);
+    m_labelSource = m_a.layers.size() == 1 ? 0 : -1;
+    m_pair.setOriginalPinned(restored.bookmark.pinned);
+    rebuild(m_a.initial, &restored.bookmark);
+    emit labelSourceChanged();
+}
+
+void ImageReviewSession::restoreView()
+{
+    if (!m_pendingView)
+        return;
+    const bool a = m_pendingView->original.matches(page(true));
+    const bool b = m_pendingView->result.matches(page(false));
+    // Wait for both decoders, even when only one image is unchanged: the last
+    // setImageSizes() may otherwise re-link the pair and overwrite the other pose.
+    if ((!originalSource().isEmpty() && !m_pair.hasImage(true)) ||
+        (!resultSource().isEmpty() && !m_pair.hasImage(false)))
+        return;
+    const auto saved = std::exchange(m_pendingView, std::nullopt);
+    if (!a && !b)
+        return;
+    m_pair.setLinked(false);
+    if (a)
+        m_pair.original()->moveTo(saved->original.center, saved->original.zoom);
+    if (b)
+        m_pair.result()->moveTo(saved->result.center, saved->result.zoom);
+    m_pair.setLinked(a && b && saved->linked);
 }
 
 void ImageReviewSession::setSource(bool original, ReviewSource source)
 {
+    if (m_restoring)
+        cancel();
     auto& active = original ? m_loadingA : m_loadingB;
     if (active) {
         active->store(true);
@@ -102,19 +239,25 @@ void ImageReviewSession::setSource(bool original, ReviewSource source)
         emit labelSourceChanged();
 }
 
-void ImageReviewSession::rebuild(int index)
+void ImageReviewSession::rebuild(int index, const ReviewBookmark* bookmark)
 {
     m_history.clear();
     m_record.reset();
     m_draft.clear();
     m_rows = core::matchReviewPages(m_a.names(), m_b.names());
     if (hasBoth()) {
-        // Manually selecting one result against a multi-page project targets its current page.
-        if (m_b.singleFile && m_b.pages.size() == 1 && m_rows.last().a < 0)
-            m_rows = core::pairReviewPages(m_rows, index, 0);
         m_record.emplace(m_a, m_b);
+        const auto key = m_record->key();
+        // A single, differently named result targets the page where the user picked it.
+        if (m_b.singleFile && m_b.pages.size() == 1 && m_rows.last().a < 0) {
+            m_b.initial = index;
+            if (bookmark)
+                m_b.initial = bookmark->singleSourceKey == key ? bookmark->singleAnchor : -1;
+            if (m_b.initial >= 0 && m_b.initial < m_a.pages.size())
+                m_rows = core::pairReviewPages(m_rows, m_b.initial, 0);
+        }
         if (!m_storage.isEmpty() && QDir().mkpath(m_storage)) {
-            m_draft = QDir(m_storage).filePath(m_record->key() + ".labelqt-qc.json");
+            m_draft = QDir(m_storage).filePath(key + ".labelqt-qc.json");
             if (QFileInfo::exists(m_draft)) {
                 if (auto saved = m_record->read(m_draft))
                     m_rows = std::move(*saved);
@@ -123,7 +266,24 @@ void ImageReviewSession::rebuild(int index)
             }
         }
     }
+    // Select by image identity, never an old row number after a folder has changed.
+    if (bookmark) {
+        const bool byOriginal = !bookmark->original.name.isEmpty() && !m_a.pages.isEmpty();
+        const auto& pages = byOriginal ? m_a.pages : m_b.pages;
+        const auto& name = byOriginal ? bookmark->original.name : bookmark->result.name;
+        const auto it = std::ranges::find(pages, name, &ReviewPage::name);
+        if (it != pages.end()) {
+            const auto target = it - pages.begin();
+            const auto row = std::ranges::find(m_rows, target, byOriginal ? &core::ReviewRow::a : &core::ReviewRow::b);
+            if (row != m_rows.end())
+                index = static_cast<int>(row - m_rows.begin());
+        }
+    }
     apply(m_rows, index);
+    if (bookmark) {
+        m_pendingView = *bookmark;
+        restoreView();
+    }
 }
 
 QString ImageReviewSession::describe(const core::ReviewRow& row) const
@@ -168,6 +328,7 @@ void ImageReviewSession::navigate(int row)
         return;
     if (row >= m_rows.size())
         return;
+    m_pendingView.reset();
     m_index = row;
     m_pair.setImageSizes({}, {}, {});
     updateLabels();

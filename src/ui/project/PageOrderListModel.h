@@ -7,6 +7,7 @@
 
 #include <QAbstractTableModel>
 #include <QHash>
+#include <QUuid>
 #include <QVector>
 
 class PageOrderListModel final : public QAbstractTableModel {
@@ -28,7 +29,6 @@ public:
     labelqt::core::ImageEntry previewImage(int sourceIndex) const;
     int sourceIndexForRow(int row) const;
     int rowForSourceIndex(int sourceIndex) const;
-    void refreshAllRows();
     void setRenamePlan(const labelqt::services::ProjectImageRenamePlan& plan);
     void setPendingRenamePlan(const labelqt::services::ProjectImageRenamePlan& plan);
     void clearPendingRenamePlan();
@@ -54,12 +54,15 @@ signals:
     void draftChanged();
 
 private:
-    void resetOrder(QVector<int> order, QVector<int> selectedSourceIndexes);
-    void restoreDraft(labelqt::services::PageManagementDraft::State state);
-    void rememberChange(labelqt::services::PageManagementDraft::State before);
+    using DraftState = labelqt::services::PageManagementDraft::State;
+    void refreshAllRows();
+    void resetOrder(QVector<int> order, QVector<int> selection, QVector<int> undoSelection = {});
+    void restoreDraft(const DraftState& state, const QVector<int>& selection);
+    void rememberChange(const DraftState& before, const QVector<int>& undoSelection = {});
 
     labelqt::services::PageManagementDraft m_draft;
     labelqt::core::UndoStack m_undo;
     QVector<int> m_lastMovedSourceIndexes;
+    QUuid m_orderId{QUuid::createUuid()};
     QHash<int, labelqt::services::ProjectImageRenameItem> m_renameItemsBySourceIndex;
 };

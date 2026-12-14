@@ -64,6 +64,12 @@ int main(int argc, char* argv[])
     QObject::connect(&workspace, &labelqt::mobile::MobileWorkspaceController::exportReady, &files,
                      &labelqt::platform::AndroidFileBridge::shareFile);
 #endif
+    auto* session = imageReview.session();
+    QObject::connect(&app, &QGuiApplication::applicationStateChanged, session, [session](Qt::ApplicationState state) {
+        if (state != Qt::ApplicationActive)
+            session->checkpoint();
+    });
+    QObject::connect(&app, &QCoreApplication::aboutToQuit, session, &labelqt::services::ImageReviewSession::checkpoint);
     QObject::connect(&app, &QGuiApplication::applicationStateChanged, &document,
                      [&document](Qt::ApplicationState state) {
                          if (state != Qt::ApplicationActive) {

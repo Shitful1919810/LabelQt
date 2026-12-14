@@ -6,20 +6,19 @@
 #include "ui/MainWindow.h"
 #include "ui/MainWindowShortcutController.h"
 #include "ui/WorkspaceShell.h"
-#include "ui/canvas/CanvasLabelItems.h"
 #include "ui/canvas/CanvasBottomBar.h"
-#include "ui/search/ProjectSearchPanel.h"
-#include <QSlider>
-#include <QLabel>
+#include "ui/canvas/CanvasLabelItems.h"
 #include "ui/canvas/ImagePageViewController.h"
 #include "ui/imagereview/ImageReviewWindow.h"
 #include "ui/labeltable/LabelEditDelegates.h"
 #include "ui/labeltable/LabelSelectionController.h"
 #include "ui/labeltable/LabelTableView.h"
+#include "ui/labeltable/ViewportFittedTableColumns.h"
 #include "ui/project/PageSelectorComboBox.h"
 #include "ui/proofread/ProofreadChangeTableModel.h"
 #include "ui/proofread/ProofreadingController.h"
 #include "ui/proofread/ReviewStatusDelegate.h"
+#include "ui/search/ProjectSearchPanel.h"
 #include "ui/widgets/GroupFilterComboBox.h"
 #include <QAbstractItemModelTester>
 #include <QAction>
@@ -27,10 +26,13 @@
 #include <QElapsedTimer>
 #include <QFile>
 #include <QFileDialog>
+#include <QHeaderView>
 #include <QImage>
 #include <QKeyEvent>
-#include <QMessageBox>
+#include <QLabel>
 #include <QLineEdit>
+#include <QMenu>
+#include <QMessageBox>
 #include <QPainter>
 #include <QPlainTextEdit>
 #include <QPushButton>
@@ -38,12 +40,15 @@
 #include <QSemaphore>
 #include <QSettings>
 #include <QSignalSpy>
+#include <QSlider>
 #include <QStandardItemModel>
 #include <QStyleOptionViewItem>
+#include <QTableView>
 #include <QTemporaryDir>
 #include <QTest>
 #include <QThreadPool>
 #include <QTimer>
+#include <QToolButton>
 #include <QWidget>
 
 #include <memory>
@@ -199,6 +204,55 @@ private slots:
         QCOMPARE(bar->zoomSlider()->value(), canvas->zoomPercent());
     }
 
+    void tableWidthsFollowVisibleNeighbors()
+    {
+        QStandardItemModel model(1, 4);
+        QTableView table;
+        table.setModel(&model);
+        table.setColumnHidden(3, true);
+        ViewportFittedTableColumns columns(
+            &table, {{0, 340, 160, true}, {1, 300, 160, true}, {2, 300, 100, true}, {3, 80, 60, false}});
+        auto* header = table.horizontalHeader();
+        connect(header, &QHeaderView::sectionResized, &columns,
+                &ViewportFittedTableColumns::rebalanceFromSectionResize);
+        table.resize(660, 200);
+        table.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&table));
+        columns.fitToViewport();
+        QCOMPARE(header->length(), table.viewport()->width());
+        QCOMPARE(columns.visibleWidths({0, 0, 0, 95}).at(3), 95);
+        columns.setColumnVisible(3, true);
+        columns.setColumnVisible(1, false);
+        QCOMPARE(header->length(), table.viewport()->width());
+        const int before = table.columnWidth(2);
+        table.setColumnWidth(0, table.columnWidth(0) - 25);
+        QCOMPARE(table.columnWidth(2), before + 25);
+        columns.setColumnVisible(1, true);
+        table.resize(340, 200);
+        columns.fitToViewport();
+        QCOMPARE(header->length(), table.viewport()->width());
+        table.setColumnWidth(1, 210);
+        QCOMPARE(header->length(), table.viewport()->width());
+    }
+
+    void scriptsPopupSharesCommandsButNotItsAnchor()
+    {
+        MainWindow window;
+        auto* button = window.findChild<QToolButton*>("workspaceScripts");
+        QPointer<QAction> refresh = window.findChild<QAction*>("automationRefreshAction");
+        QVERIFY(button && refresh);
+        auto* menu = qobject_cast<QMenu*>(refresh->parent());
+        auto* popup = button->menu();
+        QVERIFY(menu && popup && menu != popup);
+        emit popup->aboutToShow();
+        QCOMPARE(popup->actions(), menu->actions());
+        refresh->trigger();
+        QTRY_VERIFY(!refresh);
+        emit popup->aboutToShow();
+        QCOMPARE(popup->actions(), menu->actions());
+        QCOMPARE(window.findChildren<QAction*>("automationRefreshAction").size(), 1);
+    }
+
     void workspaceSwitchesOnlyPresentation()
     {
         QTemporaryDir directory;
@@ -225,10 +279,25 @@ private slots:
         QVERIFY(bar->zoomSlider()->width() <= 150);
         auto* search = window.findChild<ProjectSearchPanel*>();
         QVERIFY(search);
-        search->findAction()->trigger();
-        QVERIFY(search->isVisible());
+        auto* find = search->findAction();
+        find->trigger();
+        QVERIFY(search->isVisible() && find->isChecked());
+        find->trigger();
+        QVERIFY(!search->isVisible() && !find->isChecked());
+        search->actions().at(1)->trigger();
+        QVERIFY(search->isVisible() && find->isChecked());
+        auto* query = search->findChild<QPlainTextEdit*>();
+        QVERIFY(query);
+        QTest::keyClick(query, Qt::Key_Escape);
+        QVERIFY(!search->isVisible() && !find->isChecked());
+        find->trigger();
+        auto* closeSearch = search->findChild<QToolButton*>("closeSearch");
+        QVERIFY(closeSearch);
+        closeSearch->click();
+        QVERIFY(!search->isVisible() && !find->isChecked());
+        find->trigger();
         edit->trigger();
-        QVERIFY(!search->isVisible());
+        QVERIFY(!search->isVisible() && !find->isChecked());
         auto* table = window.findChild<LabelTableView*>();
         table->selectRow(0);
         const auto title = window.windowTitle();

@@ -4,6 +4,8 @@
 #include <utility>
 
 namespace labelqt::mobile {
+using services::ImageReviewSession;
+using services::ReviewOrigin;
 using services::ReviewSource;
 
 MobileImageReview::MobileImageReview(MobileDocument& document, MobileWorkspaceController& workspace,
@@ -18,45 +20,67 @@ MobileImageReview::MobileImageReview(MobileDocument& document, MobileWorkspaceCo
     connect(&workspace, &MobileWorkspaceController::packsChanged, this, &MobileImageReview::refreshPacks);
 }
 
-void MobileImageReview::captureProject()
-{
-    const auto& project = std::as_const(m_document.controller()).project();
-    const int index = m_document.pageIndex();
-    if (index >= 0 && index < project.images().size())
-        m_session.load(true, [project, index, title = m_document.title()](const auto& stop) {
-            auto source = ReviewSource::project(project, index, stop);
-            if (source)
-                source->title = title;
-            return source;
-        });
-}
-
 bool MobileImageReview::begin()
 {
     if (m_workspace.busy())
         return false;
-    clear();
     refreshPacks();
-    captureProject();
+    const auto& entries = m_workspace.workspaces()->entries();
+    const auto& project = std::as_const(m_document.controller()).project();
+    const auto it = std::ranges::find(entries, project.filePath(), &services::WorkspaceInfo::projectPath);
+    const bool active = m_document.opened() && m_document.pageIndex() >= 0;
+    const auto context = active && it != entries.end() ? it->id : QString{};
+    if (active && context.isEmpty()) {
+        // An in-memory project without a workspace cannot be reopened by a stored key.
+        m_session.clear();
+        m_session.load(true, [project, index = m_document.pageIndex()](const auto& stop) {
+            return ReviewSource::project(project, index, stop);
+        });
+    }
+    else if (!m_session.resume(context,
+                               [this](const auto& origin, bool original) { return loader(origin, original); }) &&
+             active) {
+        chooseWorkspace(context, true);
+    }
     return true;
 }
 
 void MobileImageReview::clear()
 {
+    m_session.checkpoint();
     m_session.clear();
 }
 
-void MobileImageReview::chooseWorkspace(const QString& key, bool original)
+// Resolve only private inventory keys on the owner thread. Workers never borrow a live document or model.
+ImageReviewSession::Loader MobileImageReview::loader(const ReviewOrigin& origin, bool original)
 {
-    const auto& entries = m_workspace.workspaces()->entries();
-    const auto it = std::ranges::find(entries, key, &services::WorkspaceInfo::id);
-    if (it == entries.end() || m_workspace.busy())
-        return;
-    if (original && m_document.opened() && it->projectPath == m_document.controller().project().filePath()) {
-        captureProject();
-        return;
+    if (origin.kind == ReviewOrigin::Pack) {
+        const auto it = std::ranges::find(m_packs, origin.key(), &services::ReviewPack::key);
+        if (it == m_packs.end())
+            return {};
+        return [pack = *it, original](const auto& stop) {
+            auto source = ReviewSource::directory(pack.directory, stop, original);
+            if (source)
+                source->title = pack.title;
+            return source;
+        };
     }
-    m_session.load(original, [workspace = *it](const auto& stop) -> ReviewSource::Result {
+    if (origin.kind != ReviewOrigin::Workspace)
+        return {};
+    const auto& entries = m_workspace.workspaces()->entries();
+    const auto it = std::ranges::find(entries, origin.key(), &services::WorkspaceInfo::id);
+    if (it == entries.end())
+        return {};
+    const auto& current = std::as_const(m_document.controller()).project();
+    if (original && m_document.opened() && it->projectPath == current.filePath()) {
+        return [project = current, index = m_document.pageIndex(), title = m_document.title()](const auto& stop) {
+            auto source = ReviewSource::project(project, index, stop);
+            if (source)
+                source->title = title;
+            return source;
+        };
+    }
+    return [workspace = *it](const auto& stop) -> ReviewSource::Result {
         auto project = services::ProjectTransferService::reviewProject(workspace);
         if (!project)
             return std::unexpected(project.error());
@@ -64,7 +88,20 @@ void MobileImageReview::chooseWorkspace(const QString& key, bool original)
         if (source)
             source->title = workspace.title;
         return source;
-    });
+    };
+}
+
+void MobileImageReview::choose(ReviewOrigin origin, bool original)
+{
+    if (m_workspace.busy())
+        return;
+    if (auto load = loader(origin, original))
+        m_session.load(original, std::move(load), std::move(origin));
+}
+
+void MobileImageReview::chooseWorkspace(const QString& key, bool original)
+{
+    choose({ReviewOrigin::Workspace, {key}}, original);
 }
 
 void MobileImageReview::refreshPacks()
@@ -83,17 +120,7 @@ QVariantList MobileImageReview::packs() const
 
 void MobileImageReview::choosePack(const QString& key, bool original)
 {
-    const auto it = std::ranges::find(m_packs, key, &services::ReviewPack::key);
-    if (it == m_packs.end() || m_workspace.busy())
-        return;
-    m_session.load(original, [pack = *it, original](const auto& stop) {
-        auto source = ReviewSource::directory(pack.directory, stop, original);
-        if (source) {
-            source->title = pack.title;
-            source->packKey = pack.key;
-        }
-        return source;
-    });
+    choose({ReviewOrigin::Pack, {key}}, original);
 }
 
 void MobileImageReview::removePack(const QString& key)
@@ -101,6 +128,6 @@ void MobileImageReview::removePack(const QString& key)
     if (!m_session.loading() && !m_session.usesPack(key))
         m_workspace.removeReviewPack(key);
     else
-        m_session.showError(tr("Close the current review before removing this image pack."));
+        m_session.showError(tr("Clear the image sources before removing this image pack."));
 }
 } // namespace labelqt::mobile

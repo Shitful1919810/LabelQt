@@ -637,12 +637,8 @@ void ProofreadChangesDialog::saveTableColumnWidths() const
         return;
     }
 
-    QVector<int> widths;
-    widths.reserve(m_filterModel->columnCount());
-    for (int column = 0; column < m_filterModel->columnCount(); ++column) {
-        widths.append(m_table->columnWidth(column));
-    }
-    m_sessionStateStore.saveProofreadingChangesColumnWidths(widths);
+    const auto previous = m_sessionStateStore.proofreadingChangesColumnWidths(defaultColumnWidths());
+    m_sessionStateStore.saveProofreadingChangesColumnWidths(m_tableColumns->visibleWidths(previous));
 }
 
 void ProofreadChangesDialog::exportReport(bool pdf)

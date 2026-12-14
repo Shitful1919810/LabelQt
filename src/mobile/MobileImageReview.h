@@ -36,7 +36,8 @@ signals:
 
 private:
     void refreshPacks();
-    void captureProject();
+    services::ImageReviewSession::Loader loader(const services::ReviewOrigin& origin, bool original);
+    void choose(services::ReviewOrigin origin, bool original);
     MobileDocument& m_document;
     MobileWorkspaceController& m_workspace;
     services::ImageReviewSession m_session;

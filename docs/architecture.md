@@ -176,10 +176,10 @@ src/ui/widgets            可复用小控件、主题、对话框窗口标志等
 
 - `MainWindow`：菜单、主布局、信号连接、状态栏提示和控制器编排。它可以调用服务，但不应该新增文件格式、脚本解析、标签编辑规则或图片加载状态机。
 - `ImageCanvas`：左侧图像预览、标签标记绘制、悬停气泡、选区模式、缩放/拖动视图，以及点击/拖动标签标记时发出的用户意图信号。它不直接修改 `Project`。悬停气泡使用鼠标透明的顶层 tooltip 窗口显示，允许跨过画布边界但不能拦截右侧标签表格或滚动条的鼠标事件。手动缩放后窗口尺寸变化时，应以当前视口中心对应的 scene 点作为锚点，resize 后把它恢复到新的视口中心，避免布局变化造成视觉焦点跳动。
-- `WorkspaceShell`：无工程时显示首页，有工程时显示桌面命令栏和原有分割器。复用菜单的 QAction 和最近工程打开流程；失效记录仅在用户明确移出或成功重新定位后清理；编辑与校对入口只切换展示，不创建、完成或修改轮次。
+- `WorkspaceShell`：无工程时显示首页，有工程时显示桌面命令栏和原有分割器。脚本按钮和自动化菜单共用命令，分别持有弹窗；查找面板与工具栏通过同一个可勾选 QAction 同步。复用最近工程打开流程；失效记录仅在用户明确移出或成功重新定位后清理；编辑与校对入口只切换展示，不创建、完成或修改轮次。
 - `WorkspaceTools`：桌面共用的主题图标、按钮、分隔线和省略标题；不接触工程状态。
 - `CanvasBottomBar`：提供画布上方的模式和分组控件，以及底部的翻页、文件名与缩放控件。每个值只有一个控件，宽度由布局和最小内容尺寸推导。
-- `PageThumbnailView` 与表格共用 `PageOrderListModel` 和选择模型。缩略图按可见需求串行解码，复用受限预览加载器；排序、待应用目标及撤销仍只有一份草稿。
+- `PageThumbnailView` 与表格共用 `PageOrderListModel` 和选择模型。视图只负责将指针位置换算成插入行；模型校验拖动所属的页序版本，统一处理联动选区、移动与移除。缩略图按可见需求串行解码，复用受限预览加载器；排序、待应用目标及撤销仍只有一份草稿。
 - `CanvasLabelItems`：标签标记与气泡等 `QGraphicsItem` 绘制细节。
 - `CanvasLabelTextEditController` / `CanvasLabelTextEditor`：双击标签标记后出现的临时文本编辑框生命周期。
 - `ImagePageViewController`：当前页图片显示协调。缓存命中、异步加载 request id、过期结果丢弃、相邻页预加载和延迟恢复视图都属于它。
@@ -359,6 +359,7 @@ LabelQt 会把自身需要随工程流转的内部元数据写入 LabelPlus comm
 - `ReviewInventory` 按实际图片自然排序，跳过 `_history` 和 Finder 资源；通过 `LabelPlusDocument::readFromBytes` 解析候选 TXT。只按 TXT 相对路径在已扫描清单中唯一查找，不按文件主名猜、不打开 TXT 提供的图片路径。每个有效译稿是独立标签层，切换时不换图、不改变配页记录。只有 A 持有标签。
 - `ReviewArchive` 复用 `TransferArchive` 路径和展开预算。桌面仅保留临时图片，`ReviewPage` 与异步预览共持临时目录；Android 额外保存提供标签的 TXT。图校不把归档导入主工程，也不会写回归档。
 - `ImageReviewSession` 管理取消标记、页序、当前行与独立 `UndoStack`；配页持久化失败不前进。`ReviewRecord` 只在本机已绑定清单中解析 ID，校验完整覆盖、重复项和版本。保存使用记录锁、原始字节摘要与原子写入，另存不覆盖。
+- `ReviewBookmark` 在 `image-review/last-view.json` 原子覆盖最近一次阅读位置，独立于可交换的配页记录。桌面只记录原始文件、目录、归档或工程路径，移动端只记工作区和图包键。恢复时由平台解析为只读加载任务，活动工程优先使用值快照。两侧任务一起发布，重新配页后按页名定位；解码完成后仅对摘要一致的图片还原视口。导航、手动换源和关闭取消迟到的恢复，不修改正在编辑的工程。
 - 会话的 `ReviewPageList` 为两端提供同一份只读页名、配页说明、配对和可读状态。只在配页清单变化时重建，翻页只改选中行。桌面 `ReviewPageSidebar` 和移动 `ReviewPageList.qml` 不从翻译文本推断状态，配页不产生审阅结论。
 - 桌面 `MainWindow` 只负责单实例入口和显式取工程快照。`ImageReviewWindow` 每侧至多一个后台解码和一个待替换路径，
   使用 `ImagePageCache::previewLoader` 在后台校验与解码。`ReviewCanvas` 复用只读 `ImageCanvas` 的手势和标记，

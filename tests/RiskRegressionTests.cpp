@@ -87,7 +87,7 @@ private slots:
         auto project = sample(dir.filePath("project.txt"));
         LabelPlusDocument::saveToFile(project, project.filePath());
         const auto original = bytes(project.filePath());
-        project.images().append({"page.png", {}, {}});
+        project.images().append(labelqt::core::ImageEntry{"page.png", {}, {}});
         QVERIFY_EXCEPTION_THROWN(LabelPlusDocument::saveToFile(project, project.filePath()), std::runtime_error);
         QCOMPARE(bytes(project.filePath()), original);
         const QString legacy = "1,0\n-\ngroup\n-\n\n>>>>>>>>[page.png]<<<<<<<<\n\n>>>>>>>>[page.png]<<<<<<<<\n";

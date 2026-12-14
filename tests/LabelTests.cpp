@@ -578,7 +578,7 @@ private slots:
     {
         labelqt::core::Project project;
         project.setGroups({QStringLiteral("dialogue")});
-        project.images().append({QStringLiteral("001.png"), {}, {}});
+        project.images().append(labelqt::core::ImageEntry{QStringLiteral("001.png"), {}, {}});
         labelqt::core::UndoStack undoStack;
         labelqt::services::LabelEditController controller(project, undoStack, testCommandTexts());
 
@@ -868,11 +868,15 @@ private slots:
         QVERIFY(model.dropMimeData(firstMove.get(), Qt::MoveAction, 5, 0, {}));
         QCOMPARE(model.pageOrder(), QVector<int>({0, 3, 4, 1, 2, 5}));
         QCOMPARE(model.lastMovedSourceIndexes(), QVector<int>({1, 2}));
+        QVERIFY(!model.dropMimeData(firstMove.get(), Qt::MoveAction, 0, 0, {}));
+        PageOrderListModel other(project);
+        std::unique_ptr<QMimeData> foreign(other.mimeData({other.index(0, 0)}));
+        QVERIFY(!model.dropMimeData(foreign.get(), Qt::MoveAction, 3, 0, {}));
 
-        std::unique_ptr<QMimeData> secondMove(model.mimeData({model.index(3, PageOrderListModel::ImageNameColumn),
+        std::unique_ptr<QMimeData> secondMove(model.mimeData({model.index(3, PageOrderListModel::OriginalIndexColumn),
                                                               model.index(4, PageOrderListModel::ImageNameColumn)}));
         QVERIFY(secondMove != nullptr);
-        QVERIFY(model.dropMimeData(secondMove.get(), Qt::MoveAction, 0, 0, {}));
+        QVERIFY(model.dropMimeData(secondMove.get(), Qt::MoveAction, 0, PageOrderListModel::OriginalIndexColumn, {}));
         QCOMPARE(model.pageOrder(), QVector<int>({1, 2, 0, 3, 4, 5}));
 
         QVector<int> sortedOrder = model.pageOrder();
@@ -1932,8 +1936,8 @@ private slots:
         }
 
         labelqt::core::Project project;
-        project.images().append({QStringLiteral("a.png"), firstPath, {}});
-        project.images().append({QStringLiteral("b.png"), secondPath, {}});
+        project.images().append(labelqt::core::ImageEntry{QStringLiteral("a.png"), firstPath, {}});
+        project.images().append(labelqt::core::ImageEntry{QStringLiteral("b.png"), secondPath, {}});
         const auto plan = labelqt::services::ProjectImageRenameService::createPlan(
             project, imageRenameOptions(QStringLiteral("page_{index}"), 1));
         QVERIFY(plan.isValid());

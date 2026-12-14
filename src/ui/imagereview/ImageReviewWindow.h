@@ -19,17 +19,20 @@ class GroupFilterComboBox;
 class ImageReviewWindow final : public QDialog {
     Q_OBJECT
 public:
-    explicit ImageReviewWindow(const labelqt::core::AppPreferences& preferences, QWidget* parent = nullptr);
+    explicit ImageReviewWindow(const labelqt::core::AppPreferences& preferences, QWidget* parent = nullptr,
+                               const QString& storage = {});
     ~ImageReviewWindow() override;
     void openImages(bool original, const QStringList& paths);
 #ifdef LABELQT_DESKTOP_ARCHIVES
     void openArchive(bool original, const QString& path);
 #endif
+    void begin(const labelqt::core::Project& project, int index);
     void setProjectAvailable(bool available);
     void setHoldShortcut(const QKeySequence& shortcut);
     void setProject(const labelqt::core::Project& project, int index);
 
 protected:
+    void hideEvent(QHideEvent* event) override;
     void resizeEvent(QResizeEvent* event) override;
 
 signals:
@@ -63,6 +66,7 @@ private:
     labelqt::services::ImageReviewSession m_session;
     labelqt::services::ImageReviewPair& m_pair;
     const QVector<labelqt::core::LabelGroupStyle> m_styles;
+    bool m_remember{};
     Pane m_a, m_b;
     ReviewPageSidebar* m_sidebar;
     QToolButton *m_pages, *m_split, *m_linked, *m_fit, *m_previous, *m_next;

@@ -84,6 +84,7 @@ set_source_files_properties(qml/ReviewPairing.qml PROPERTIES QT_RESOURCE_ALIAS R
 set_source_files_properties(qml/ReviewPageList.qml PROPERTIES QT_RESOURCE_ALIAS ReviewPageList.qml)
 set_source_files_properties(qml/ReviewActionBar.qml PROPERTIES QT_RESOURCE_ALIAS ReviewActionBar.qml)
 set_source_files_properties(qml/ImageReviewPage.qml PROPERTIES QT_RESOURCE_ALIAS ImageReviewPage.qml)
+set_source_files_properties(qml/PrimaryButton.qml PROPERTIES QT_RESOURCE_ALIAS PrimaryButton.qml)
 set_source_files_properties(qml/IconButton.qml PROPERTIES QT_RESOURCE_ALIAS IconButton.qml)
 set_source_files_properties(qml/SubmitDialog.qml PROPERTIES QT_RESOURCE_ALIAS SubmitDialog.qml)
 set_source_files_properties(qml/ScrollDialog.qml PROPERTIES QT_RESOURCE_ALIAS ScrollDialog.qml)
@@ -98,7 +99,7 @@ set_source_files_properties(qml/LabelList.qml PROPERTIES QT_RESOURCE_ALIAS Label
 labelqt_add_icons(LabelQtMobilePresentation)
 qt_add_qml_module(LabelQtMobile
     URI LabelQt.Mobile VERSION 1.0
-    QML_FILES qml/Main.qml qml/ProjectCanvas.qml qml/IconButton.qml qml/SubmitDialog.qml qml/WorkspaceBrowser.qml
+    QML_FILES qml/Main.qml qml/ProjectCanvas.qml qml/IconButton.qml qml/PrimaryButton.qml qml/SubmitDialog.qml qml/WorkspaceBrowser.qml
         qml/ImageReviewPage.qml qml/ReviewPageList.qml qml/ReviewActionBar.qml
         qml/WorkspaceNavigation.qml qml/LabelList.qml qml/LabelEditor.qml
         qml/IncomingFileDialog.qml

@@ -26,8 +26,7 @@
 - `LabelEditor.qml` 是图片和标签页共用的编辑区，处理输入法组合与草稿；定位、切组和切换标签由主界面统一协调提交。
 - `LabelList.qml` 与标记使用同一可见投影；上一条/下一条用 `selectedRow` 找相邻行，再从
   `MobileLabelModel.keyAt()` 获取稳定 ID。不得把可见行号直接传给工程编辑服务。
-- `InspectionPanel.qml` 保持查找条件和轮次状态独立；变更按需计算。分享面板、菜单和校对入口复用
-  同一组 Action，禁止绕过导出中的互斥或对话框校验。
+- `InspectionPanel.qml` 保持查找条件和轮次状态独立；变更按需计算。首页、更多菜单和校对页共用图校 Action。分享面板提供 ZIP、PDF 和可用时的再次分享，分组操作在标签页。PDF 也可由校对页触发同一个 Action，禁止绕过导出中的互斥或对话框校验。
 - 宿主测试必须区分单栏上下边界与双栏左右边界，覆盖键盘收起后焦点残留、极短横屏、隐藏组和分享重试。
 
 ## 职责边界
@@ -47,11 +46,18 @@
 | `MobileImageReview` / `ImageReviewPage.qml` | 工程快照、按工作区 ID 或图包摘要选源、配页与临时对照 | 修改活动工程、以列表行号绑定图源、复用文本校对轮次 |
 | `src/mobile/qml` | 呈现、手势、坐标转换、发出命令 | 工程结构修改、业务撤销、磁盘事务 |
 | `src/platform/android`、`android/` | Intent、授权流、JNI、FileProvider | 工程解析、编辑、校对或归档规则 |
+| `DisplayRefreshController` | 当前 Activity 的窗口刷新率提示、显示器变更监听、调试对照 | 工程状态、Qt 渲染调度、强制切换分辨率或系统模式 |
+
+刷新率控制只由 `LabelQtActivity` 在 `onResume` / `onPause` 启停，在 Android 主线程管理窗口和监听器。
+只考虑当前分辨率，API 34 之前只请求设备列出的可用值；没有合适的高刷档时保留系统选择。
+不覆盖其他组件设置的窗口模式，不访问 Qt 私有 Surface，不加 QML 定时刷新。测试策略和日志仅对可调试 APK 生效。
 
 构建保持 `LabelQtShared`、`LabelQtDesktop` 与移动目标的边界。
 图校用 `ImageReviewPair` 协调视口与可见标签，逐条定位时传入 A 栏实时尺寸，在保持倍率和同步视野的前提下限制空白。图校复用 `ProjectCanvas.qml` 手势与独立的 `MobileLabelModel`。
+浏览时画布在手势开始处判定平移或翻页。只在对应边界起手、横向占优、有相邻页时允许翻页；松手后发出目标页码，编辑器走与页码框相同的提交检查，图校只导航当前配对。移动标记、添加、捏合、按住对照、切后台及取消抓取不得触发翻页。拖动期间不解码相邻页。
+
 同步的是归一化中心与相对栏宽倍率，不做像素配准。单图模式以当前可见视口重新开启同步，取消同步后适宽仅重置当前侧；
-双栏与桌面保持一致，以 A 为同步基准。手机单图，平板宽屏可切换单双栏。`ReviewActionBar.qml` 只发出固定、按住、筛选等操作，
+双栏与桌面保持一致，以 A 为同步基准。图校安全区内至少 720 × 410 逻辑像素时可切换单双栏；缩窄仅改变布局，不覆盖双栏偏好。`ReviewActionBar.qml` 只发出固定、按住、筛选等操作，
 由 `ImageReviewPage.qml` 管理布局和取消手势，`ImageReviewPair` 统一管理常显面和临时反转。底栏依据常显面布局，不因按住而重排；临时查看 B 不清除 A 的选中标签。底栏不得纵向扩展挤掉画布。`ReviewPageList.qml` 使用共享 `ReviewPageList` 模型，
 只在选择不同页时导航；配对与审阅通过是不同状态。两端图标和授权文件统一位于 `resources/lucide/`，由 CMake 嵌入 `:/icons/`。
 全屏图校层在 `Overlay.overlay` 上，四边显式读取父项的 `SafeArea.margins`，
@@ -66,7 +72,7 @@
 取消只释放私有 inbox 副本，图包导入不打开工程或改变 A/B。图源选择由 `ReviewSources.qml` 明确触发。
 从图包选择 A 时用 `ReviewInventory` 重建只读标签层；多份译稿由 `ImageReviewSession` 管理，QML 不解析 TXT。
 选择 B 时不加载标签。普通“翻译工程”导入仍要求至多一个 TXT，不能套用图校的容错规则。
-`image-review/` 下的配页记录不属于工作区、清理缓存或分享白名单。
+`image-review/` 下的配页记录与 `last-view.json` 不属于工作区、清理缓存或分享白名单。关闭图校及应用退到后台时保存最近一次视图。恢复只通过重新枚举的工作区 ID 和图包键取源，不信任记录里的路径；先清空图源才能删除在用图包。
 
 优先复用已有服务，确有跨前端规则才抽取共享层；不创建隐藏 Widgets 来复用 UI 控制器，
 不把所有移动逻辑塞入 `Main.qml` 或单个控制器。
@@ -205,11 +211,12 @@ ctest --preset mobile-host-debug
 python scripts/devtool.py check --mode all --preset linux-debug
 ```
 
-APK 的环境变量、`android-arm64-debug` 命令与安装方法见 [构建说明](android-build.md)。
+APK 的环境变量、`android-arm64-debug` / `android-arm64-relwithdebinfo` 命令与真机帧率基准见 [构建说明](android-build.md)。
 修改 QML、资源或 JNI 后需重建 APK，不能只提供旧包。修改文档不必重新打包。
 
 | 修改范围 | 必查回归 |
 | --- | --- |
+| 刷新率 | 60 Hz 和高刷屏、旋转与换屏、返回前台、系统省电、同包 system/auto 对照；区分系统报告和应用实际呈现 |
 | 编辑、选择、分组 | 文本/位置撤销重做、筛选后新增、撤销分组、桌面编辑与自动化 |
 | 模型、触控、布局 | 模型测试、选中不重建、重叠选择、双指结束、拖动中切页、窄屏及键盘 |
 | 校对与批注 | 开始/结束/替换轮次、页面/标签批注、正文后续修改、迟到 diff、桌面读取 |

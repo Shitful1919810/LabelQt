@@ -23,6 +23,7 @@ set(LABELQT_SERVICE_SOURCES
     services/imagereview/ReviewInventory.cpp
     services/transfer/TransferSupport.cpp
     services/imagereview/ReviewRecord.cpp
+    services/imagereview/ReviewBookmark.cpp
     services/imagereview/ImageReviewSession.cpp
     services/imagereview/ImageReviewSession.h
     services/imagereview/ReviewPageList.cpp

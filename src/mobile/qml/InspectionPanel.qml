@@ -16,6 +16,8 @@ ColumnLayout {
     property bool reviewing: false
     property bool canExport: false
     signal pdfRequested()
+    property bool imageReviewEnabled: false
+    signal imageReviewRequested()
     readonly property bool hasRound: review.roundState === "active" || review.roundState === "completed"
     function refreshChanges() {
         if (visible && reviewing && hasRound && resultsTab.currentIndex === 0 && !review.busy && finishEditing())
@@ -157,21 +159,45 @@ ColumnLayout {
                     }
                 }
             }
-            RowLayout {
+            GridLayout {
+                id: reviewActions
                 visible: root.reviewing
                 Layout.fillWidth: true
+                readonly property bool compact: width < roundButton.implicitWidth + noteButton.implicitWidth
+                    + reviewButton.implicitWidth + (root.hasRound ? 48 : 0) + 3 * columnSpacing
+                columns: compact ? 2 : 4
+                rowSpacing: 0
                 Button {
+                    id: roundButton
+                    Layout.minimumWidth: 0
                     text: root.review.roundState === "active" ? qsTranslate("Main", "Finish review") : qsTranslate("Main", "Start review")
                     Layout.fillWidth: true
                     enabled: !root.review.busy && root.review.roundState !== "invalid"
                     onClicked: root.roundRequested()
                 }
                 Button {
+                    id: noteButton
+                    Layout.fillWidth: reviewActions.compact
+                    Layout.minimumWidth: 0
                     text: qsTr("Add note")
                     enabled: root.review.roundState === "active"
                     onClicked: root.noteRequested()
                 }
+                Button {
+                    id: reviewButton
+                    objectName: "inspectionImageReview"
+                    Layout.fillWidth: reviewActions.compact
+                    Layout.minimumWidth: 0
+                    Layout.columnSpan: reviewActions.compact && !root.hasRound ? 2 : 1
+                    text: qsTranslate("ImageReviewWindow", "Image review")
+                    icon.source: "qrc:/icons/columns-2.svg"
+                    icon.width: 18
+                    icon.height: 18
+                    enabled: root.imageReviewEnabled
+                    onClicked: root.imageReviewRequested()
+                }
                 IconButton {
+                    Layout.alignment: Qt.AlignHCenter
                     visible: root.hasRound
                     enabled: root.canExport
                     text: qsTranslate("Main", "Share proofreading PDF")

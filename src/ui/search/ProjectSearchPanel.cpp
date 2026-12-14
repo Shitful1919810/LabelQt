@@ -9,6 +9,7 @@
 #include <QDialogButtonBox>
 #include <QHBoxLayout>
 #include <QHeaderView>
+#include <QKeyEvent>
 #include <QLabel>
 #include <QMessageBox>
 #include <QPainter>
@@ -236,7 +237,8 @@ ProjectSearchPanel::ProjectSearchPanel(Callbacks callbacks, QWidget* shortcutOwn
     m_previousAction = new QAction(tr("Previous search match"), this);
     for (auto* action : actions())
         shortcutOwner->addAction(action);
-    connect(m_findAction, &QAction::triggered, this, &ProjectSearchPanel::showSearch);
+    m_findAction->setCheckable(true);
+    connect(m_findAction, &QAction::toggled, this, &ProjectSearchPanel::setSearchMode);
     connect(m_nextAction, &QAction::triggered, this, [this] { step(1); });
     connect(m_previousAction, &QAction::triggered, this, [this] { step(-1); });
     hide();
@@ -263,24 +265,37 @@ void ProjectSearchPanel::setPreferences(const labelqt::core::AppPreferences& pre
                                       ? QKeySequence{}
                                       : preferences.previousSearchMatchShortcut());
 }
-void ProjectSearchPanel::closeSearch()
+void ProjectSearchPanel::keyPressEvent(QKeyEvent* event)
 {
-    if (isHidden())
+    if (event->key() == Qt::Key_Escape && event->modifiers() == Qt::NoModifier) {
+        closeSearch();
+        event->accept();
         return;
-    hide();
-    m_timer->stop();
-    m_callbacks.clearHighlight();
-    emit searchModeChanged(false);
+    }
+    QWidget::keyPressEvent(event);
 }
 
-void ProjectSearchPanel::showSearch()
+void ProjectSearchPanel::closeSearch()
 {
-    m_callbacks.commitEditor();
-    emit searchModeChanged(true);
-    show();
-    search();
-    m_query->setFocus();
+    m_findAction->setChecked(false);
 }
+
+void ProjectSearchPanel::setSearchMode(bool searching)
+{
+    if (searching)
+        m_callbacks.commitEditor();
+    else {
+        m_timer->stop();
+        m_callbacks.clearHighlight();
+    }
+    setVisible(searching);
+    emit searchModeChanged(searching);
+    if (searching) {
+        search();
+        m_query->setFocus();
+    }
+}
+
 void ProjectSearchPanel::invalidate()
 {
     m_callbacks.clearHighlight();
@@ -354,8 +369,7 @@ void ProjectSearchPanel::navigate(int row)
 }
 void ProjectSearchPanel::step(int delta)
 {
-    if (!isVisible())
-        showSearch();
+    m_findAction->setChecked(true);
     if (m_timer->isActive())
         search();
     const int count = m_model->rowCount();

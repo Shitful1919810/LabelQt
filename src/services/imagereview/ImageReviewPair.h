@@ -65,6 +65,10 @@ public:
     {
         return m_linked;
     }
+    bool hasImage(bool original) const
+    {
+        return !(original ? m_a : m_b).isEmpty();
+    }
     bool ready() const
     {
         return !m_a.isEmpty() && !m_b.isEmpty();
