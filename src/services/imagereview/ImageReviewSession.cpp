@@ -13,6 +13,7 @@ using core::ReviewMapping;
 
 ImageReviewSession::ImageReviewSession(QString storage) : m_storage(std::move(storage))
 {
+    connect(&m_pair, &ImageReviewPair::viewportAdjusted, this, [this] { m_pendingView.reset(); });
     connect(&m_pair, &ImageReviewPair::linkChanged, this, &ImageReviewSession::restoreView);
 }
 ImageReviewSession::~ImageReviewSession()
@@ -241,8 +242,7 @@ void ImageReviewSession::restoreView()
         return;
     const bool a = m_pendingView->original.matches(page(true));
     const bool b = m_pendingView->result.matches(page(false));
-    // Wait for both decoders, even when only one image is unchanged: the last
-    // setImageSizes() may otherwise re-link the pair and overwrite the other pose.
+    // Restore both sides together, unless a newer interaction already superseded the bookmark.
     if ((!originalSource().isEmpty() && !m_pair.hasImage(true)) ||
         (!resultSource().isEmpty() && !m_pair.hasImage(false)))
         return;

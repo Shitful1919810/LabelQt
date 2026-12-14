@@ -205,8 +205,7 @@ void ReviewFeedback::locate()
     auto* pair = m_session.pair();
     if (!m_locating || !pair->hasImage(false))
         return;
-    // The second decoder can re-link the views and reset B to A's newly fitted pose.
-    m_locating = m_session.hasOriginal() && !pair->hasImage(true);
+    m_locating = false;
     pair->result()->moveTo(m_draft.region.center(), pair->result()->zoom());
 }
 

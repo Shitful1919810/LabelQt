@@ -607,8 +607,40 @@ private slots:
         QTRY_COMPARE(tapped.count(), 1);
     }
 
+    void linkedReviewPanYieldsToNewerPose()
+    {
+        labelqt::services::ImageReviewPair pair;
+        pair.setImageSizes({2400, 3600}, {1200, 1800}, {640, 480});
+        QVERIFY(m_host->canvas->setProperty("sharedView", QVariant::fromValue<QObject*>(pair.original())));
+        const auto detach =
+            qScopeGuard([&] { m_host->canvas->setProperty("sharedView", QVariant::fromValue<QObject*>(nullptr)); });
+        auto touch = QTest::touchEvent(&m_host->window, m_touchDevice, false);
+        touch.press(0, {300, 220}).commit();
+        QTest::qWait(frameDelay);
+        touch.move(0, {300, 180}).commit();
+        QTest::qWait(frameDelay);
+        touch.move(0, {300, 140}).commit();
+        QTRY_VERIFY(pair.result()->center().y() > .3);
+        pair.result()->moveTo({.5, .75}, 2.);
+        touch.move(0, {300, 137}).commit();
+        touch.release(0, {300, 137}).commit();
+        QTest::qWait(frameDelay);
+        QCOMPARE(pair.original()->zoom(), 2.);
+        QCOMPARE(pair.original()->center(), QPointF(.5, .75));
+        mouseDrag({300, 220}, {0, 60});
+        QVERIFY(pair.original()->center().y() < .75);
+    }
+
+    void linkedReviewPinchKeepsPoseOnRelease_data()
+    {
+        QTest::addColumn<bool>("externalMove");
+        QTest::newRow("release") << false;
+        QTest::newRow("competing-pane") << true;
+    }
+
     void linkedReviewPinchKeepsPoseOnRelease()
     {
+        QFETCH(bool, externalMove);
         labelqt::services::ImageReviewPair pair;
         pair.setImageSizes({2400, 3600}, {1200, 1800}, {640, 480});
         QVERIFY(m_host->canvas->setProperty("sharedView", QVariant::fromValue<QObject*>(pair.original())));
@@ -621,6 +653,13 @@ private slots:
         QTest::qWait(frameDelay);
         touch.move(0, {140, 120}).move(1, {480, 270}).commit();
         QTRY_VERIFY(pair.result()->zoom() > 1.1);
+        if (externalMove) {
+            pair.result()->moveTo({.6, .7}, 2.4);
+            touch.move(0, {120, 110}).move(1, {500, 280}).commit();
+            QTest::qWait(frameDelay);
+            QCOMPARE(pair.result()->center(), QPointF(.6, .7));
+            QCOMPARE(pair.result()->zoom(), 2.4);
+        }
         const auto center = pair.result()->center();
         const auto zoom = pair.result()->zoom();
         touch.release(0, {140, 120}).stationary(1).commit();

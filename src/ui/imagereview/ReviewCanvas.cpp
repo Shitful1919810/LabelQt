@@ -5,9 +5,59 @@
 #include <QWheelEvent>
 #include <cmath>
 
-ReviewCanvas::ReviewCanvas(labelqt::services::ReviewViewport& view, QWidget* parent) : ImageCanvas(parent), m_view(view)
+void ReviewPanGesture::begin(ReviewCanvas* canvas, const QMouseEvent& event)
+{
+    m_lastGlobal = event.globalPosition();
+    m_button = event.button();
+    transferTo(canvas);
+}
+
+void ReviewPanGesture::transferTo(ReviewCanvas* canvas)
+{
+    if (m_button == Qt::NoButton || m_target == canvas)
+        return;
+    auto previous = m_target;
+    m_target = canvas;
+    if (previous)
+        previous->updatePointer();
+    if (m_target)
+        m_target->updatePointer();
+}
+
+bool ReviewPanGesture::move(const QMouseEvent& event)
+{
+    if (!m_target)
+        return false;
+    if (!(event.buttons() & m_button)) {
+        cancel();
+        return false;
+    }
+    const auto delta = m_lastGlobal - event.globalPosition();
+    m_lastGlobal = event.globalPosition();
+    m_target->panBy(delta);
+    return true;
+}
+
+bool ReviewPanGesture::release(Qt::MouseButton button)
+{
+    if (button != m_button)
+        return false;
+    cancel();
+    return true;
+}
+
+void ReviewPanGesture::cancel()
+{
+    transferTo(nullptr);
+    m_button = Qt::NoButton;
+}
+
+ReviewCanvas::ReviewCanvas(labelqt::services::ReviewViewport& view, ReviewPanGesture& pan, QWidget* parent)
+    : ImageCanvas(parent), m_pan(pan), m_view(view)
 {
     setReadOnly(true);
+    setDragMode(QGraphicsView::NoDrag);
+    updatePointer();
     setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
     setVerticalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
     setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Ignored);
@@ -33,6 +83,7 @@ void ReviewCanvas::projectView()
 
 void ReviewCanvas::resizeEvent(QResizeEvent* event)
 {
+    cancelRegion();
     // The pair owns resize anchoring. Never schedule an editor resize restore on top of it.
     QGraphicsView::resizeEvent(event);
     projectView();
@@ -41,36 +92,36 @@ void ReviewCanvas::resizeEvent(QResizeEvent* event)
 void ReviewCanvas::mouseMoveEvent(QMouseEvent* event)
 {
     if (m_origin) {
+        if (!(event->buttons() & Qt::LeftButton)) {
+            cancelRegion();
+            return;
+        }
         m_end = normalized(event->pos());
         viewport()->update();
         return;
     }
-    const auto before = scrollPosition();
-    ImageCanvas::mouseMoveEvent(event);
-    syncPan(before);
+    if (!m_pan.move(*event))
+        ImageCanvas::mouseMoveEvent(event);
 }
 
 void ReviewCanvas::keyPressEvent(QKeyEvent* event)
 {
-    const auto before = scrollPosition();
+    const auto position = [this] { return QPoint(horizontalScrollBar()->value(), verticalScrollBar()->value()); };
+    const auto before = position();
     ImageCanvas::keyPressEvent(event);
-    syncPan(before);
-}
-
-QPoint ReviewCanvas::scrollPosition() const
-{
-    return {horizontalScrollBar()->value(), verticalScrollBar()->value()};
-}
-
-void ReviewCanvas::syncPan(QPoint before)
-{
-    // Only consume user-driven deltas. Resize and centerOn also scroll, but must never feed back into the pair.
-    const auto delta = scrollPosition() - before;
-    if (!m_size.isEmpty() && !delta.isNull()) {
-        const auto size = m_size * transform().m11();
-        m_view.moveTo(m_view.center() + QPointF(delta.x() / size.width(), delta.y() / size.height()), m_view.zoom());
+    const auto delta = position() - before;
+    if (!delta.isNull()) {
+        panBy(delta);
+        // Restore the projected position even when the continuous centre was already at its limit.
         projectView();
     }
+}
+
+void ReviewCanvas::panBy(QPointF delta)
+{
+    const auto size = m_size * transform().m11();
+    if (!size.isEmpty() && !delta.isNull())
+        m_view.moveTo(m_view.center() + QPointF(delta.x() / size.width(), delta.y() / size.height()), m_view.zoom());
 }
 
 void ReviewCanvas::wheelEvent(QWheelEvent* event)
@@ -89,8 +140,8 @@ void ReviewCanvas::setAnnotations(const QVariantList& issues, bool marking)
 {
     m_marking = marking;
     if (!marking)
-        m_origin.reset();
-    viewport()->setCursor(marking ? Qt::CrossCursor : Qt::OpenHandCursor);
+        cancelRegion();
+    updatePointer();
     m_marks.clear();
     for (const auto& item : issues) {
         const auto data = item.toMap();
@@ -160,15 +211,47 @@ void ReviewCanvas::mousePressEvent(QMouseEvent* event)
                 return;
             }
     }
+    if (!m_size.isEmpty() && (event->button() == Qt::LeftButton || event->button() == Qt::MiddleButton)) {
+        setFocus(Qt::MouseFocusReason);
+        hideHoveredLabelToolTip();
+        m_pan.begin(this, *event);
+        event->accept();
+        return;
+    }
     ImageCanvas::mousePressEvent(event);
 }
+
+void ReviewCanvas::mouseDoubleClickEvent(QMouseEvent* event)
+{
+    mousePressEvent(event);
+}
+
+void ReviewCanvas::updatePointer()
+{
+    viewport()->setCursor(m_pan.activeOn(this) ? Qt::ClosedHandCursor
+                          : m_marking          ? Qt::CrossCursor
+                                               : Qt::OpenHandCursor);
+}
+
+void ReviewCanvas::cancelRegion()
+{
+    if (m_origin) {
+        m_origin.reset();
+        viewport()->update();
+    }
+}
+
 void ReviewCanvas::hideEvent(QHideEvent* event)
 {
-    m_origin.reset();
+    cancelRegion();
     ImageCanvas::hideEvent(event);
 }
 void ReviewCanvas::mouseReleaseEvent(QMouseEvent* event)
 {
+    if (m_pan.release(event->button())) {
+        event->accept();
+        return;
+    }
     if (event->button() == Qt::LeftButton && m_marking) {
         if (m_origin && !m_size.isEmpty()) {
             auto rect = QRectF(*m_origin, normalized(event->pos())).normalized();

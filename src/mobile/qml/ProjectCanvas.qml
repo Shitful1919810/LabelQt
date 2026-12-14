@@ -90,9 +90,23 @@ Item {
         moveView(Qt.point(marker.positionX, marker.positionY), view.keepInBounds);
     }
 
+    // ReviewViewport emits changed synchronously. An update from the other pane or
+    // a navigation command invalidates this gesture's original pan/pinch anchor.
+    function setSharedPose(center, zoom, offset = null) {
+        view.writingPose = true;
+        try {
+            if (offset === null)
+                sharedView.moveTo(center, zoom);
+            else
+                sharedView.zoomAt(center, offset, zoom, Qt.size(view.imageWidth, view.imageHeight));
+        } finally {
+            view.writingPose = false;
+        }
+    }
+
     function moveView(center, constrain = true) {
         if (sharedView) {
-            sharedView.moveTo(center, view.zoom);
+            setSharedPose(center, view.zoom);
             return;
         }
         view.localCenter = center;
@@ -313,7 +327,7 @@ Item {
         const anchor = fixedAnchor || normalized(point);
         const offset = Qt.point(point.x - width / 2, point.y - height / 2);
         if (sharedView) {
-            sharedView.zoomAt(anchor, offset, zoom, Qt.size(view.imageWidth, view.imageHeight));
+            setSharedPose(anchor, zoom, offset);
             return;
         }
         view.localZoom = clamp(zoom, 1, 8);
@@ -371,6 +385,7 @@ Item {
         readonly property real zoom: root.sharedView ? root.sharedView.zoom : localZoom
         readonly property real centerX: root.sharedView ? root.sharedView.center.x : localCenter.x
         readonly property real centerY: root.sharedView ? root.sharedView.center.y : localCenter.y
+        property bool writingPose: false
         property bool blockEdits: true
         property int dragKind: ProjectCanvas.Idle
         property int step: 0
@@ -655,6 +670,14 @@ Item {
             const delta = event.angleDelta.y !== 0 ? event.angleDelta.y : event.pixelDelta.y;
             root.zoomAt(Qt.point(event.x, event.y), view.zoom * Math.pow(1.0015, delta));
             event.accepted = true;
+        }
+    }
+
+    Connections {
+        target: root.sharedView
+        function onChanged() {
+            if (!view.writingPose && view.interactive && (tap.pressed || drag.active || pinch.active || view.dragKind !== ProjectCanvas.Idle))
+                root.cancelInteraction();
         }
     }
 

@@ -46,6 +46,24 @@ private slots:
         QVERIFY(!pair->originalOnTop());
     }
 
+    void lateDecoderPreservesExistingView()
+    {
+        services::ImageReviewPair pair;
+        const QSizeF size{400, 800}, pane{320, 480};
+        for (bool original : {true, false}) {
+            pair.setImageSizes({}, {}, pane);
+            pair.setImageSizes(original ? size : QSizeF{}, original ? QSizeF{} : size, pane);
+            auto* first = original ? pair.original() : pair.result();
+            first->moveTo({.6, .7}, 2.4);
+            pair.setImageSizes(size, size, pane);
+            QVERIFY(pair.linked());
+            for (auto* view : {pair.original(), pair.result()}) {
+                QCOMPARE(view->zoom(), 2.4);
+                QCOMPARE(view->center(), QPointF(.6, .7));
+            }
+        }
+    }
+
     void resumeRestoresOnlyTheSamePageAfterBothPreviewsAreReady()
     {
         using namespace services;
@@ -94,6 +112,14 @@ private slots:
         QCOMPARE(pair->original()->center(), QPointF(0.2, 0.3));
         QCOMPARE(pair->result()->zoom(), 3.0);
         QCOMPARE(pair->result()->center(), QPointF(0.7, 0.8));
+
+        QVERIFY(restored.resume("book", resolve));
+        QTRY_VERIFY(!restored.loading());
+        pair->setImageSizes({}, {100, 200}, {100, 100});
+        pair->result()->moveTo({.6, .7}, 2.4);
+        pair->setImageSizes({100, 200}, {100, 200}, {100, 100});
+        QCOMPARE(pair->result()->zoom(), 2.4);
+        QCOMPARE(pair->result()->center(), QPointF(.6, .7));
 
         QVERIFY(restored.resume("book", resolve));
         QTRY_VERIFY(!restored.loading());

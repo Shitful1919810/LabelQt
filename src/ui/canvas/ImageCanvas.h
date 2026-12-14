@@ -90,7 +90,9 @@ signals:
     void imageCopiedToClipboard();
 
 protected:
+    bool event(QEvent* event) override;
     void updateScenePadding();
+    void hideHoveredLabelToolTip();
     void scrollContentsBy(int dx, int dy) override;
     void keyPressEvent(QKeyEvent* event) override;
     void mousePressEvent(QMouseEvent* event) override;
@@ -120,7 +122,6 @@ private:
     int displayNumberForLabel(int index) const;
     QString displayTextForLabel(int index) const;
     void updateHoveredLabelToolTip(const QPoint& viewportPosition, const QPoint& globalPosition);
-    void hideHoveredLabelToolTip();
     void setHoveredLabelIndex(int index);
     labelqt::core::LabelGroupStyle styleForGroup(const QString& group) const;
     QPointF normalizedPositionFromScene(QPointF scenePosition) const;
@@ -132,8 +133,9 @@ private:
     void clearSelection();
     void updateCursorForInteractionMode();
     void resetPointerInteraction();
-    QVector<QPointF> movingLabelPositionsForViewportPosition(QPoint viewportPosition) const;
-    void previewMovingLabels(QPoint viewportPosition);
+    void validateMarkerPress(const QVector<labelqt::core::Label>& labels);
+    QPointF markerDragDelta(QPoint viewportPosition) const;
+    QPointF displayedPosition(int index) const;
 
     QGraphicsScene m_scene;
     QGraphicsPixmapItem* m_pixmapItem{nullptr};
@@ -164,12 +166,9 @@ private:
     PointerInteractionState m_pointerState{PointerInteractionState::Idle};
     int m_pendingLabelSelectIndex{-1};
     int m_hoveredLabelIndex{-1};
-    int m_movingLabelIndex{-1};
-    int m_pendingLabelMoveIndex{-1};
     Qt::KeyboardModifiers m_pendingLabelSelectModifiers{Qt::NoModifier};
     QVector<int> m_movingLabelIndexes;
-    QVector<QPointF> m_movingLabelStartPositions;
-    QPointF m_movingLabelAnchorStartPosition;
+    QPointF m_dragDelta;
     std::optional<QPointF> m_wheelZoomSceneAnchor;
     QPointF m_wheelZoomGlobalAnchor;
     std::optional<QPointF> m_resizeSceneCenterAnchor;

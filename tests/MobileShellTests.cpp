@@ -95,6 +95,21 @@ class MobileShellTests : public QObject {
         auto* mark = popup->findChild<QQuickItem*>("reviewMark");
         auto* panel = popup->findChild<QObject*>("reviewIssuesPanel");
         QVERIFY(mark && panel && mark->isVisible());
+        const auto start = centre(b);
+        pair->result()->moveTo({.6, .6}, 2.4);
+        QTest::mousePress(window, Qt::LeftButton, Qt::NoModifier, start);
+        QTest::mouseMove(window, start + QPoint(0, -24), 35);
+        QTest::mouseMove(window, start + QPoint(0, -54), 35);
+        QTRY_VERIFY(pair->result()->center().y() > .61);
+        QVERIFY(QMetaObject::invokeMethod(panel, "showList"));
+        QTRY_VERIFY(panel->property("opened").toBool());
+        const auto beforePanel = pair->result()->center();
+        QTest::mouseMove(window, start + QPoint(0, -112), 35);
+        QTest::mouseRelease(window, Qt::LeftButton, Qt::NoModifier, start + QPoint(0, -112));
+        QCOMPARE(pair->result()->center(), beforePanel);
+        QVERIFY(QMetaObject::invokeMethod(panel, "close"));
+        QTRY_VERIFY(!panel->property("visible").toBool());
+        QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier, centre(fit));
         QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier, centre(mark));
         QTRY_VERIFY(feedback->marking());
         QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier, centre(b));
@@ -138,6 +153,7 @@ class MobileShellTests : public QObject {
         candidate->pages[0].digest = QByteArray(32, 'z');
         QVERIFY(intake->stage(*candidate));
         QTRY_VERIFY(revision->property("opened").toBool());
+        QVERIFY(!b->isEnabled());
         for (const auto size : {QSize(320, 640), QSize(800, 320), QSize(1080, 800)}) {
             window->resize(size);
             QTest::qWait(100);

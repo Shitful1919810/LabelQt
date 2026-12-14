@@ -139,6 +139,7 @@ void ImageCanvas::setReadOnly(bool readOnly)
 
     m_readOnly = readOnly;
     resetPointerInteraction();
+    rebuildLabelItems();
 }
 
 bool ImageCanvas::isReadOnly() const noexcept
@@ -262,9 +263,22 @@ void ImageCanvas::showSceneMessage(const QString& message)
     resetTransform();
 }
 
+void ImageCanvas::validateMarkerPress(const QVector<labelqt::core::Label>& labels)
+{
+    // A drag is atomic. Never reinterpret a captured index after a reorder, undo or filter change.
+    const auto valid = [&](int i) {
+        return i >= 0 && i < labels.size() && i < m_labels.size() && isLabelVisible(labels.at(i)) &&
+               labels.at(i).id() == m_labels.at(i).id() && labels.at(i).position() == m_labels.at(i).position();
+    };
+    if ((m_pendingLabelSelectIndex >= 0 && !valid(m_pendingLabelSelectIndex)) ||
+        !std::ranges::all_of(m_movingLabelIndexes, valid))
+        resetPointerInteraction();
+}
+
 void ImageCanvas::setLabels(const QVector<labelqt::core::Label>& labels)
 {
     hideHoveredLabelToolTip();
+    validateMarkerPress(labels);
     m_labels = labels;
     for (auto it = m_selectedLabels.begin(); it != m_selectedLabels.end();) {
         if (*it < 0 || *it >= m_labels.size()) {
@@ -294,6 +308,7 @@ void ImageCanvas::setGroups(QStringList groups)
 void ImageCanvas::setVisibleGroups(QStringList groups)
 {
     m_visibleGroups = QSet<QString>(groups.cbegin(), groups.cend());
+    validateMarkerPress(m_labels);
     hideHoveredLabelToolTip();
     rebuildLabelItems();
 }
@@ -363,7 +378,7 @@ void ImageCanvas::centerOnLabel(int index)
     }
 
     const QRectF rect = m_pixmapItem->boundingRect();
-    const QPointF position = m_labels.at(index).position();
+    const QPointF position = displayedPosition(index);
     centerOn(rect.left() + position.x() * rect.width(), rect.top() + position.y() * rect.height());
 }
 
@@ -374,7 +389,7 @@ QPoint ImageCanvas::globalPositionForLabel(int index) const
     }
 
     const QRectF rect = m_pixmapItem->boundingRect();
-    const QPointF position = m_labels.at(index).position();
+    const QPointF position = displayedPosition(index);
     const QPoint viewportPosition =
         mapFromScene(rect.left() + position.x() * rect.width(), rect.top() + position.y() * rect.height());
     return viewport()->mapToGlobal(viewportPosition);
@@ -481,8 +496,29 @@ void ImageCanvas::keyPressEvent(QKeyEvent* event)
     QGraphicsView::keyPressEvent(event);
 }
 
+bool ImageCanvas::event(QEvent* event)
+{
+    if (event->type() == QEvent::WindowDeactivate || event->type() == QEvent::Hide) {
+        const bool moving = m_pointerState == PointerInteractionState::MovingLabel;
+        const bool panning = m_pointerState == PointerInteractionState::MiddleButtonPanning;
+        if (m_pointerState == PointerInteractionState::SelectingRegion)
+            clearSelection();
+        resetPointerInteraction();
+        if (moving)
+            rebuildLabelItems();
+        if (panning)
+            updateCursorForInteractionMode();
+    }
+    return QGraphicsView::event(event);
+}
+
 void ImageCanvas::mousePressEvent(QMouseEvent* event)
 {
+    // A second mouse button must not take over a drag or delete its target.
+    if (m_pointerState != PointerInteractionState::Idle && (event->buttons() & ~event->button())) {
+        event->accept();
+        return;
+    }
     if (event->button() == Qt::MiddleButton) {
         setFocus();
         resetPointerInteraction();
@@ -526,7 +562,14 @@ void ImageCanvas::mousePressEvent(QMouseEvent* event)
             m_labelSelectPressPosition = event->pos();
             if (!m_readOnly && hasMoveLabelModifiers(event->modifiers())) {
                 m_pointerState = PointerInteractionState::PendingLabelMove;
-                m_pendingLabelMoveIndex = labelIndex;
+                if (m_selectedLabels.contains(labelIndex)) {
+                    m_movingLabelIndexes = m_selectedLabels.values();
+                    std::ranges::sort(m_movingLabelIndexes);
+                    validateMarkerPress(m_labels);
+                }
+                else {
+                    m_movingLabelIndexes = {labelIndex};
+                }
                 event->accept();
                 return;
             }
@@ -575,6 +618,11 @@ void ImageCanvas::mouseDoubleClickEvent(QMouseEvent* event)
 void ImageCanvas::mouseMoveEvent(QMouseEvent* event)
 {
     if (m_pointerState == PointerInteractionState::MiddleButtonPanning) {
+        if (!(event->buttons() & Qt::MiddleButton)) {
+            resetPointerInteraction();
+            updateCursorForInteractionMode();
+            return;
+        }
         const QPoint delta = event->pos() - m_lastMiddlePanPosition;
         horizontalScrollBar()->setValue(horizontalScrollBar()->value() - delta.x());
         verticalScrollBar()->setValue(verticalScrollBar()->value() - delta.y());
@@ -591,51 +639,25 @@ void ImageCanvas::mouseMoveEvent(QMouseEvent* event)
         return;
     }
 
-    if (!m_readOnly && m_pointerState == PointerInteractionState::MovingLabel && m_pixmapItem != nullptr &&
-        !m_movingLabelIndexes.isEmpty() && m_movingLabelIndexes.size() == m_movingLabelStartPositions.size()) {
-        previewMovingLabels(event->pos());
-        event->accept();
-        return;
-    }
-
-    if (!m_readOnly && m_pointerState == PointerInteractionState::PendingLabelMove &&
-        (event->pos() - m_labelSelectPressPosition).manhattanLength() >= QApplication::startDragDistance()) {
-        m_pointerState = PointerInteractionState::MovingLabel;
-        m_movingLabelIndex = m_pendingLabelMoveIndex;
-        m_pendingLabelMoveIndex = -1;
-        m_pendingLabelSelectIndex = -1;
-        m_pendingLabelSelectModifiers = Qt::NoModifier;
-        const bool movingSelectedLabel = m_selectedLabels.contains(m_movingLabelIndex);
-        if (!movingSelectedLabel) {
-            emit labelSelected(m_movingLabelIndex);
-        }
-        m_movingLabelIndexes =
-            movingSelectedLabel ? QVector<int>(m_selectedLabels.cbegin(), m_selectedLabels.cend())
-                                : QVector<int>{m_movingLabelIndex};
-        std::sort(m_movingLabelIndexes.begin(), m_movingLabelIndexes.end());
-        m_movingLabelIndexes.erase(std::unique(m_movingLabelIndexes.begin(), m_movingLabelIndexes.end()),
-                                   m_movingLabelIndexes.end());
-        m_movingLabelStartPositions.clear();
-        m_movingLabelStartPositions.reserve(m_movingLabelIndexes.size());
-        for (int labelIndex : std::as_const(m_movingLabelIndexes)) {
-            if (labelIndex >= 0 && labelIndex < m_labels.size()) {
-                m_movingLabelStartPositions.append(m_labels.at(labelIndex).position());
-            }
-        }
-        if (m_movingLabelStartPositions.size() != m_movingLabelIndexes.size()) {
+    if (m_pointerState == PointerInteractionState::PendingLabelMove ||
+        m_pointerState == PointerInteractionState::MovingLabel) {
+        hideHoveredLabelToolTip();
+        if (!(event->buttons() & Qt::LeftButton)) {
             resetPointerInteraction();
-            event->accept();
+            rebuildLabelItems();
             return;
         }
-        if (m_movingLabelIndex >= 0 && m_movingLabelIndex < m_labels.size()) {
-            m_movingLabelAnchorStartPosition = m_labels.at(m_movingLabelIndex).position();
+        if (m_pointerState == PointerInteractionState::PendingLabelMove &&
+            (event->pos() - m_labelSelectPressPosition).manhattanLength() >= QApplication::startDragDistance()) {
+            m_pointerState = PointerInteractionState::MovingLabel;
+            if (!m_selectedLabels.contains(m_pendingLabelSelectIndex))
+                emit labelSelected(m_pendingLabelSelectIndex);
         }
-        hideHoveredLabelToolTip();
-        event->accept();
-        return;
-    }
-    if (m_pointerState == PointerInteractionState::PendingLabelMove) {
-        hideHoveredLabelToolTip();
+        // Selection can synchronously refresh the page and invalidate the captured labels.
+        if (m_pointerState == PointerInteractionState::MovingLabel) {
+            m_dragDelta = markerDragDelta(event->pos());
+            rebuildLabelItems();
+        }
         event->accept();
         return;
     }
@@ -653,7 +675,6 @@ void ImageCanvas::mouseMoveEvent(QMouseEvent* event)
         m_pointerState = PointerInteractionState::Idle;
         m_pendingLabelSelectIndex = -1;
         m_pendingLabelSelectModifiers = Qt::NoModifier;
-        m_pendingLabelMoveIndex = -1;
     }
 
     QGraphicsView::mouseMoveEvent(event);
@@ -675,68 +696,57 @@ void ImageCanvas::mouseReleaseEvent(QMouseEvent* event)
         return;
     }
 
-    if (m_interactionMode == InteractionMode::Selection && event->button() == Qt::LeftButton &&
-        m_pointerState == PointerInteractionState::SelectingRegion) {
+    if (event->button() != Qt::LeftButton || m_pointerState == PointerInteractionState::MiddleButtonPanning) {
+        QGraphicsView::mouseReleaseEvent(event);
+        return;
+    }
+
+    if (m_pointerState == PointerInteractionState::SelectingRegion) {
         finishSelection(event->pos());
         event->accept();
         return;
     }
 
-    if (!m_readOnly && event->button() == Qt::LeftButton && m_pointerState == PointerInteractionState::MovingLabel) {
-        const QVector<int> labelIndexes = m_movingLabelIndexes;
-        QVector<QPointF> normalizedPositions;
-        normalizedPositions.reserve(labelIndexes.size());
-        m_pointerState = PointerInteractionState::Idle;
-        m_movingLabelIndex = -1;
-        if (m_pixmapItem != nullptr && !labelIndexes.isEmpty() &&
-            labelIndexes.size() == m_movingLabelStartPositions.size()) {
-            normalizedPositions = movingLabelPositionsForViewportPosition(event->pos());
-            for (int i = 0; i < labelIndexes.size() && i < normalizedPositions.size(); ++i) {
-                const int labelIndex = labelIndexes.at(i);
-                if (labelIndex < 0 || labelIndex >= m_labels.size()) {
-                    continue;
-                }
-                m_labels[labelIndex].setPosition(normalizedPositions.at(i));
-                normalizedPositions[i] = m_labels.at(labelIndex).position();
-            }
-            rebuildLabelItems();
-            if (labelIndexes.size() == normalizedPositions.size()) {
-                if (labelIndexes.size() == 1) {
-                    emit labelMoveRequested(labelIndexes.first(), normalizedPositions.first());
-                }
-                else {
-                    emit labelsMoveRequested(labelIndexes, normalizedPositions);
-                }
-            }
-        }
-        m_movingLabelIndexes.clear();
-        m_movingLabelStartPositions.clear();
+    if (m_pointerState == PointerInteractionState::MovingLabel) {
+        const auto indexes = m_movingLabelIndexes;
+        const auto delta = markerDragDelta(event->pos());
+        QVector<QPointF> positions;
+        positions.reserve(indexes.size());
+        for (const int index : indexes)
+            positions.append(clampedNormalizedPosition(m_labels.at(index).position() + delta));
+
+        resetPointerInteraction();
+        rebuildLabelItems();
         event->accept();
+        if (indexes.size() == 1)
+            emit labelMoveRequested(indexes.first(), positions.first());
+        else
+            emit labelsMoveRequested(indexes, positions);
         return;
     }
 
     const bool shouldCreateLabel =
-        !m_readOnly && event->button() == Qt::LeftButton &&
-        m_pointerState == PointerInteractionState::PendingLabelCreate &&
+        !m_readOnly && m_pointerState == PointerInteractionState::PendingLabelCreate &&
         (event->pos() - m_labelCreatePressPosition).manhattanLength() < QApplication::startDragDistance() &&
         m_pixmapItem != nullptr && m_pixmapItem->contains(mapToScene(event->pos()));
     const bool shouldClearLabelSelection =
-        event->button() == Qt::LeftButton && m_pointerState == PointerInteractionState::PendingEmptyClick &&
+        m_pointerState == PointerInteractionState::PendingEmptyClick &&
         (event->pos() - m_emptyClickPressPosition).manhattanLength() < QApplication::startDragDistance() &&
         m_selectedLabels.size() >= 2;
     const bool shouldSelectLabel =
-        event->button() == Qt::LeftButton &&
         (m_pointerState == PointerInteractionState::PendingLabelSelect ||
          m_pointerState == PointerInteractionState::PendingLabelMove) &&
         (event->pos() - m_labelSelectPressPosition).manhattanLength() < QApplication::startDragDistance() &&
         m_pendingLabelSelectIndex >= 0 && m_pendingLabelSelectIndex < m_labels.size();
     const bool shouldForwardReleaseToView = m_pointerState != PointerInteractionState::PendingLabelMove;
 
-    m_pointerState = PointerInteractionState::Idle;
-    m_pendingLabelMoveIndex = -1;
-    if (shouldForwardReleaseToView) {
+    const auto index = m_pendingLabelSelectIndex;
+    const auto modifiers = m_pendingLabelSelectModifiers;
+    resetPointerInteraction();
+    if (shouldForwardReleaseToView)
         QGraphicsView::mouseReleaseEvent(event);
-    }
+    else
+        event->accept();
 
     if (shouldClearLabelSelection) {
         emit emptyAreaClicked();
@@ -744,13 +754,8 @@ void ImageCanvas::mouseReleaseEvent(QMouseEvent* event)
     else if (shouldCreateLabel) {
         emit labelCreateRequested(normalizedPositionFromScene(mapToScene(event->pos())));
     }
-    if (shouldSelectLabel) {
-        emit labelClicked(m_pendingLabelSelectIndex, m_pendingLabelSelectModifiers);
-    }
-    m_pendingLabelSelectIndex = -1;
-    m_pendingLabelSelectModifiers = Qt::NoModifier;
-    if (!shouldForwardReleaseToView) {
-        event->accept();
+    else if (shouldSelectLabel) {
+        emit labelClicked(index, modifiers);
     }
 }
 
@@ -829,7 +834,7 @@ void ImageCanvas::rebuildLabelItems()
         const int displayNumber = row + 1;
         const labelqt::core::LabelGroupStyle style = styleForGroup(m_labels.at(i).group());
         auto* marker = new CanvasLabelMarkerItem(i, displayNumber, m_selectedLabels.contains(i), style);
-        const QPointF position = m_labels.at(i).position();
+        const QPointF position = displayedPosition(i);
         marker->setPos(rect.left() + position.x() * rect.width(), rect.top() + position.y() * rect.height());
         m_scene.addItem(marker);
         m_labelItems.append(marker);
@@ -1212,45 +1217,24 @@ void ImageCanvas::resetPointerInteraction()
 {
     m_pointerState = PointerInteractionState::Idle;
     m_pendingLabelSelectIndex = -1;
-    m_pendingLabelMoveIndex = -1;
-    m_movingLabelIndex = -1;
     m_pendingLabelSelectModifiers = Qt::NoModifier;
     m_movingLabelIndexes.clear();
-    m_movingLabelStartPositions.clear();
-    m_movingLabelAnchorStartPosition = {};
+    m_dragDelta = {};
 }
 
-QVector<QPointF> ImageCanvas::movingLabelPositionsForViewportPosition(QPoint viewportPosition) const
+QPointF ImageCanvas::markerDragDelta(QPoint viewportPosition) const
 {
-    QVector<QPointF> positions;
-    if (m_pixmapItem == nullptr || m_movingLabelIndexes.size() != m_movingLabelStartPositions.size()) {
-        return positions;
-    }
-
-    const QPointF anchorPosition = normalizedPositionFromScene(mapToScene(viewportPosition));
-    const QPointF delta = anchorPosition - m_movingLabelAnchorStartPosition;
-    positions.reserve(m_movingLabelStartPositions.size());
-    for (const QPointF& startPosition : m_movingLabelStartPositions) {
-        positions.append(clampedNormalizedPosition(startPosition + delta));
-    }
-    return positions;
+    return normalizedPositionFromScene(mapToScene(viewportPosition)) -
+           m_labels.at(m_pendingLabelSelectIndex).position();
 }
 
-void ImageCanvas::previewMovingLabels(QPoint viewportPosition)
+QPointF ImageCanvas::displayedPosition(int index) const
 {
-    const QVector<QPointF> positions = movingLabelPositionsForViewportPosition(viewportPosition);
-    if (positions.size() != m_movingLabelIndexes.size()) {
-        return;
-    }
-
-    for (int i = 0; i < m_movingLabelIndexes.size(); ++i) {
-        const int labelIndex = m_movingLabelIndexes.at(i);
-        if (labelIndex < 0 || labelIndex >= m_labels.size()) {
-            continue;
-        }
-        m_labels[labelIndex].setPosition(positions.at(i));
-    }
-    rebuildLabelItems();
+    const auto position = m_labels.at(index).position();
+    if (m_pointerState == PointerInteractionState::MovingLabel &&
+        std::ranges::binary_search(m_movingLabelIndexes, index))
+        return clampedNormalizedPosition(position + m_dragDelta);
+    return position;
 }
 
 labelqt::core::LabelGroupStyle ImageCanvas::styleForGroup(const QString& group) const

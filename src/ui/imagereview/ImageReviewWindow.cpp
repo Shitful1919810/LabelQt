@@ -1,5 +1,4 @@
 #include "ImageReviewWindow.h"
-#include "ReviewCanvas.h"
 #include "ReviewComparisonBar.h"
 #include "ReviewIntakeDialog.h"
 #include "ReviewIssuePanel.h"
@@ -142,6 +141,7 @@ ImageReviewWindow::ImageReviewWindow(const labelqt::core::AppPreferences& prefer
         m_a.canvas->setGroups(m_pair.groups());
     });
     connect(&m_session, &ImageReviewSession::currentChanged, this, [this] {
+        m_pan.cancel();
         m_comparison->cancelHold();
         updatePanes();
         load(m_a, m_session.page(true));
@@ -378,7 +378,7 @@ void ImageReviewWindow::setupPane(QHBoxLayout* panes, Pane& pane, const labelqt:
             m_a.canvas->setLabels(m_pair.labels());
         });
     }
-    pane.canvas = new ReviewCanvas(original ? *m_pair.original() : *m_pair.result(), pane.panel);
+    pane.canvas = new ReviewCanvas(original ? *m_pair.original() : *m_pair.result(), m_pan, pane.panel);
     pane.canvas->setObjectName(original ? "reviewOriginal" : "reviewResult");
     pane.canvas->setPreferences(preferences);
     column->addWidget(pane.canvas, 1);
@@ -500,6 +500,8 @@ bool ImageReviewWindow::eventFilter(QObject* watched, QEvent* event)
     const auto type = event->type();
     if ((watched == this && (type == QEvent::WindowDeactivate || type == QEvent::Hide)) ||
         (type == QEvent::FocusOut && static_cast<QFocusEvent*>(event)->reason() == Qt::PopupFocusReason)) {
+        m_pan.cancel();
+        m_b.canvas->cancelRegion();
         m_comparison->cancelHold();
         return false;
     }
@@ -542,6 +544,8 @@ void ImageReviewWindow::updatePanes()
 {
     const bool split = m_split->isChecked() || !m_session.hasBoth();
     auto& primary = primaryPane();
+    if (!split)
+        m_pan.transferTo(primary.canvas);
     m_a.panel->setVisible(split || &primary == &m_a);
     m_b.panel->setVisible(split || &primary == &m_b);
     m_comparison->setVisible(!split && m_session.hasOriginal() && m_session.hasResult());

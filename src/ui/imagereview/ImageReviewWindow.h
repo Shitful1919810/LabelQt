@@ -1,12 +1,12 @@
 #pragma once
 
+#include "ReviewCanvas.h"
 #include "ReviewPreviewLoader.h"
 #include "core/AppPreferences.h"
 #include "core/Project.h"
 #include "services/imagereview/ImageReviewSession.h"
 #include <QDialog>
 
-class ReviewCanvas;
 class ReviewIssuePanel;
 class ReviewComparisonBar;
 class QCheckBox;
@@ -70,6 +70,7 @@ private:
     labelqt::services::ImageReviewPair& m_pair;
     const QVector<labelqt::core::LabelGroupStyle> m_styles;
     bool m_remember{};
+    ReviewPanGesture m_pan;
     Pane m_a, m_b;
     ReviewPageSidebar* m_sidebar;
     ReviewIssuePanel* m_issues;

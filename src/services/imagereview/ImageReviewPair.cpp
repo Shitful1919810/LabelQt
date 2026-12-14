@@ -1,6 +1,7 @@
 #include "ImageReviewPair.h"
 #include "services/label/LabelVisibility.h"
 
+#include <QScopedValueRollback>
 #include <algorithm>
 #include <cmath>
 #include <utility>
@@ -44,7 +45,13 @@ void ReviewViewport::fitWidth(QSizeF image, QSizeF pane)
 ImageReviewPair::ImageReviewPair()
 {
     for (auto* view : {&m_original, &m_result})
-        connect(view, &ReviewViewport::changed, this, [this, view] { syncFrom(*view); });
+        connect(view, &ReviewViewport::changed, this, [this, view] {
+            if (m_updatingViews)
+                return;
+            QScopedValueRollback updating(m_updatingViews, true);
+            syncFrom(*view);
+            emit viewportAdjusted();
+        });
 }
 
 void ImageReviewPair::syncFrom(const ReviewViewport& source)
@@ -87,15 +94,19 @@ void ImageReviewPair::setImageSizes(QSizeF a, QSizeF b, QSizeF pane)
     if (m_a == a && m_b == b)
         return;
     setPeeking(false);
-    m_linked = false;
-    if (m_a != a)
-        m_original.fitWidth(a, pane);
-    if (m_b != b)
-        m_result.fitWidth(b, pane);
-    m_a = a;
-    m_b = b;
-    m_linked = similarAspect();
-    syncFrom(m_original);
+    {
+        QScopedValueRollback initializing(m_updatingViews, true);
+        // Keep the side already on screen authoritative when the other decoder finishes.
+        const bool keepResult = m_b == b && !b.isEmpty();
+        if (m_a != a)
+            m_original.fitWidth(a, pane);
+        if (m_b != b)
+            m_result.fitWidth(b, pane);
+        m_a = a;
+        m_b = b;
+        m_linked = similarAspect();
+        syncFrom(keepResult ? m_result : m_original);
+    }
     emit linkChanged();
 }
 

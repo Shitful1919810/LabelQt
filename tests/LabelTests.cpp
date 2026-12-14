@@ -1126,6 +1126,32 @@ private slots:
         QVERIFY(movedPosition.x() > 0.5);
     }
 
+    void imageCanvasMultiDragRequiresEveryTarget()
+    {
+        ImageCanvas canvas;
+        QVector<Label> labels{Label(QStringLiteral("first"), QStringLiteral("框内"), {0.3, 0.5}),
+                              Label(QStringLiteral("second"), QStringLiteral("框内"), {0.7, 0.5})};
+        QVERIFY(showCanvasWithLabels(canvas, labels));
+        canvas.setSelectedLabels({0, 1});
+        auto* viewport = canvas.viewport();
+        const auto start = viewport->mapFromGlobal(canvas.globalPositionForLabel(0));
+        const auto end = start + QPoint(QApplication::startDragDistance() + 30, 0);
+        QSignalSpy single(&canvas, &ImageCanvas::labelMoveRequested);
+        QSignalSpy batch(&canvas, &ImageCanvas::labelsMoveRequested);
+
+        QTest::mousePress(viewport, Qt::LeftButton, Qt::ControlModifier, start);
+        QTest::mouseMove(viewport, end);
+        labels[1].setText(QStringLiteral("updated"));
+        canvas.setLabels(labels);
+        QCOMPARE(viewport->mapFromGlobal(canvas.globalPositionForLabel(0)), end);
+        labels[1].setDeleted(true);
+        canvas.setLabels(labels);
+        QCOMPARE(viewport->mapFromGlobal(canvas.globalPositionForLabel(0)), start);
+        QTest::mouseRelease(viewport, Qt::LeftButton, Qt::ControlModifier, end);
+        QVERIFY(single.isEmpty());
+        QVERIFY(batch.isEmpty());
+    }
+
     void imageCanvasCtrlDragMarkerWorksThroughSelectedTextBubble()
     {
         ImageCanvas canvas;

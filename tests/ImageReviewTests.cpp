@@ -366,6 +366,115 @@ private slots:
         QCOMPARE(list->currentIndex().row(), 1);
     }
 
+    void deactivationCancelsIssueRegion()
+    {
+        QTemporaryDir directory;
+        auto path = directory.filePath("one.png");
+        QImage page(400, 800, QImage::Format_RGB32);
+        page.fill(Qt::white);
+        QVERIFY(page.save(path));
+        ImageReviewWindow w({}, nullptr, directory.path());
+        w.show();
+        w.openImages(true, {path});
+        w.openImages(false, {path});
+        auto* c = w.findChild<ReviewCanvas*>("reviewResult");
+        auto* mark = w.findChild<QToolButton*>("reviewMark");
+        QVERIFY(c && mark);
+        QTRY_VERIFY(mark->isEnabled());
+        mark->click();
+        QSignalSpy sel(c, &ReviewCanvas::selected);
+        auto* v = c->viewport();
+        auto p = v->rect().center();
+        QTest::mousePress(v, Qt::LeftButton, Qt::NoModifier, p);
+        QTest::mouseMove(v, p + QPoint(18, 18));
+        QEvent event(QEvent::WindowDeactivate);
+        QApplication::sendEvent(&w, &event);
+        QTest::mouseRelease(v, Qt::LeftButton, Qt::NoModifier, p + QPoint(118, 118));
+        QCOMPARE(sel.size(), 0);
+        QTest::mouseClick(v, Qt::LeftButton, Qt::NoModifier, p);
+        QCOMPARE(sel.size(), 1);
+    }
+    void dragWhileComparing_data()
+    {
+        QTest::addColumn<Qt::MouseButton>("button");
+        QTest::addColumn<bool>("redirect");
+        QTest::newRow("left-redirect") << Qt::LeftButton << true;
+        QTest::newRow("middle-redirect") << Qt::MiddleButton << true;
+        QTest::newRow("left-grab") << Qt::LeftButton << false;
+        QTest::newRow("middle-grab") << Qt::MiddleButton << false;
+    }
+
+    void dragWhileComparing()
+    {
+        QFETCH(Qt::MouseButton, button);
+        QFETCH(bool, redirect);
+        QTemporaryDir directory;
+        const auto path = directory.filePath("page.png");
+        QImage page(400, 800, QImage::Format_RGB32);
+        page.fill(Qt::white);
+        QVERIFY(page.save(path));
+        ImageReviewWindow window({}, nullptr, directory.path());
+        window.show();
+        window.openImages(true, {path});
+        window.openImages(false, {path});
+        auto* a = window.findChild<ReviewCanvas*>("reviewOriginal");
+        auto* b = window.findChild<ReviewCanvas*>("reviewResult");
+        auto* split = window.findChild<QToolButton*>("reviewSplit");
+        auto* link = window.findChild<QToolButton*>("reviewLink");
+        QVERIFY(a && b && split && link);
+        QTRY_VERIFY(link->isChecked());
+        split->click();
+        QTRY_VERIFY(b->isVisible() && !a->isVisible());
+        QCoreApplication::processEvents();
+        const auto start = b->viewport()->rect().center();
+        const auto anchor = b->mapToScene(start);
+        auto pointer = b->viewport()->mapToGlobal(start);
+        // Hiding the pressed widget can redirect moves and the release to the other viewport.
+        auto send = [&](ReviewCanvas* canvas, QEvent::Type type, Qt::MouseButtons held) {
+            auto* target = canvas->viewport();
+            QMouseEvent event(type, target->mapFromGlobal(pointer), pointer,
+                              type == QEvent::MouseMove ? Qt::NoButton : button, held, Qt::NoModifier);
+            QApplication::sendEvent(target, &event);
+        };
+        send(b, QEvent::MouseButtonPress, button);
+        for (int step = 0; step < 8; ++step) {
+            auto* visible = step % 2 ? a : b;
+            QVERIFY(visible->isVisible());
+            pointer += QPoint(-13, -9);
+            send(redirect ? visible : b, QEvent::MouseMove, button);
+            const auto mapped = visible->viewport()->mapToGlobal(visible->mapFromScene(anchor));
+            QVERIFY2((mapped - pointer).manhattanLength() <= 2, "The grabbed image point left the cursor");
+            if (step == 7)
+                break;
+            if (visible == b)
+                QTest::keyPress(&window, Qt::Key_Space);
+            else
+                QTest::keyRelease(&window, Qt::Key_Space);
+            QCoreApplication::processEvents();
+        }
+        send(redirect ? a : b, QEvent::MouseButtonRelease, Qt::NoButton);
+        QTest::keyRelease(&window, Qt::Key_Space);
+        QCoreApplication::processEvents();
+        const auto end = b->normalizedViewCenter();
+        pointer += QPoint(100, 50);
+        send(b, QEvent::MouseMove, Qt::NoButton);
+        QCOMPARE(b->normalizedViewCenter(), end);
+
+        // Independent views keep their own centres, even under the original mouse grab.
+        link->click();
+        send(b, QEvent::MouseButtonPress, button);
+        QTest::keyPress(&window, Qt::Key_Space);
+        QCoreApplication::processEvents();
+        const auto previous = a->normalizedViewCenter();
+        pointer += QPoint(30, 20);
+        send(redirect ? a : b, QEvent::MouseMove, button);
+        QVERIFY(a->normalizedViewCenter() != previous);
+        QTest::keyRelease(&window, Qt::Key_Space);
+        QCoreApplication::processEvents();
+        send(b, QEvent::MouseButtonRelease, Qt::NoButton);
+        QCOMPARE(b->normalizedViewCenter(), end);
+    }
+
     void singlePaneComparison()
     {
         QTemporaryDir directory;

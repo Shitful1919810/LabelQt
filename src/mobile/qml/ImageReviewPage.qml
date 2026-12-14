@@ -279,6 +279,7 @@ Popup {
         Item {
             id: panes
             enabled: !filter.visible && !sources.visible && !pairing.visible && !pages.visible
+                     && !issues.visible && !intake.visible
             Layout.fillWidth: true
             Layout.fillHeight: true
             Layout.preferredHeight: 1

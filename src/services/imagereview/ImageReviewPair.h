@@ -128,6 +128,7 @@ public:
 
 signals:
     void linkChanged();
+    void viewportAdjusted();
     void comparisonChanged();
     void groupsChanged();
     void labelsChanged();
@@ -140,6 +141,7 @@ private:
     ReviewViewport m_result;
     QSizeF m_a, m_b;
     bool m_linked{false};
+    bool m_updatingViews{};
     bool m_originalPinned{false};
     bool m_peeking{false};
     QVector<core::Label> m_labels;

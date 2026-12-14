@@ -57,6 +57,14 @@ class UiInteractionTests : public QObject {
     Q_OBJECT
     QTemporaryDir m_settings;
 
+    static bool hasMarkers(const ImageCanvas* canvas)
+    {
+        for (auto* item : canvas->scene()->items())
+            if (dynamic_cast<CanvasLabelMarkerItem*>(item))
+                return true;
+        return false;
+    }
+
     static QString createProject(const QTemporaryDir& dir)
     {
         labelqt::core::Project project;
@@ -472,6 +480,49 @@ private slots:
         QVERIFY(table->selectionModel()->hasSelection());
     }
 
+    void undoReorderWhileDragging()
+    {
+        QTemporaryDir dir;
+        const auto path = createProject(dir);
+        auto project = labelqt::core::LabelPlusDocument::loadFromFile(path);
+        project.images()[0].labels[0].setPosition({0.2, 0.5});
+        project.images()[0].labels.append({"second", "A", {0.8, 0.5}});
+        labelqt::core::LabelPlusDocument::saveToFile(project, path);
+        MainWindow window;
+        QVERIFY(window.openProjectFile(path));
+        window.show();
+        window.activateWindow();
+        auto* canvas = window.findChild<ImageCanvas*>();
+        auto* model = window.findChild<LabelTableModel*>();
+        QVERIFY(canvas && model);
+        QVERIFY(QTest::qWaitForWindowActive(&window));
+        QTRY_VERIFY(hasMarkers(canvas));
+        model->labelsReorderRequested({0}, 2);
+        QCOMPARE(model->index(0, LabelTableModel::TextColumn).data().toString(), "second");
+        QTest::keyClick(canvas, Qt::Key_S, Qt::ControlModifier);
+        const auto reordered = labelqt::core::LabelPlusDocument::loadFromFile(path);
+        QCOMPARE(reordered.images()[0].labels[0].text(), QString("second"));
+        canvas->restoreView(250, {0.5, 0.5});
+        auto* v = canvas->viewport();
+        const auto p = v->mapFromGlobal(canvas->globalPositionForLabel(0));
+
+        QSignalSpy spy(canvas, &ImageCanvas::labelMoveRequested);
+        QTest::mousePress(v, Qt::LeftButton, Qt::ControlModifier, p);
+        QTest::mouseMove(v, p + QPoint(36, 36));
+        QTest::mouseMove(v, p + QPoint(41, 41));
+        QVERIFY(v->mapFromGlobal(canvas->globalPositionForLabel(0)) != p);
+        QTest::keyClick(canvas, Qt::Key_Z, Qt::ControlModifier);
+        QTRY_COMPARE(model->index(0, LabelTableModel::TextColumn).data().toString(), "page-0");
+        QTest::mouseRelease(v, Qt::LeftButton, Qt::NoModifier, p + QPoint(45, 45));
+        QTest::keyClick(canvas, Qt::Key_S, Qt::ControlModifier);
+        QVERIFY(spy.isEmpty());
+        auto saved = labelqt::core::LabelPlusDocument::loadFromFile(path);
+        QCOMPARE(saved.images()[0].labels.size(), 2);
+        QCOMPARE(saved.images()[0].labels[1].position(), QPointF(.8, .5));
+        QCOMPARE(saved.images()[0].labels[0].text(), QString("page-0"));
+        QCOMPARE(saved.images()[0].labels[0].position(), QPointF(.2, .5));
+    }
+
     void committedEditorDoesNotOverrideMarkerSelection_data()
     {
         QTest::addColumn<bool>("rightClick");
@@ -500,13 +551,7 @@ private slots:
         QVERIFY(canvas && table && model && proofreading);
         proofreading->toggleBaseline();
         QVERIFY(proofreading->isActive());
-        const auto hasMarkers = [&] {
-            for (auto* item : canvas->scene()->items())
-                if (dynamic_cast<CanvasLabelMarkerItem*>(item))
-                    return true;
-            return false;
-        };
-        QTRY_VERIFY(hasMarkers());
+        QTRY_VERIFY(hasMarkers(canvas));
         auto* editor = editFirstRow(window);
         QVERIFY(editor);
         editor->setFocus();
