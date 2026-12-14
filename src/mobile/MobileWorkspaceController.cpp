@@ -313,17 +313,28 @@ bool MobileWorkspaceController::exportProofreadingPdf(const QString& fileName, b
     }
     const auto snapshot = m_document.controller().project();
     const QUuid page = currentPage ? QUuid(m_document.pageId()) : QUuid{};
+    return startPdfExport(
+        [snapshot, page, name = *name](const QString& root, const auto& canceled) {
+            return services::ProofreadReportShareService::exportPdf(root, snapshot, name, page, canceled);
+        },
+        false);
+}
+
+bool MobileWorkspaceController::startPdfExport(PdfExport exportPdf, bool review)
+{
+    if (m_busy)
+        return false;
+    m_reviewPdf = review;
     m_reportCancel = std::make_shared<std::atomic_bool>(false);
     m_busy = true;
     m_operation = Operation::Export;
     m_lastExport.clear();
     m_message = tr("Preparing PDF report...");
     emit changed();
-    m_job.setFuture(QtConcurrent::run([root = m_root, snapshot, page, name = *name, canceled = m_reportCancel] {
+    m_job.setFuture(QtConcurrent::run([root = m_root, exportPdf = std::move(exportPdf), canceled = m_reportCancel] {
         services::ProjectTransferService transfer(root);
         const auto cleaned = services::WorkspaceStorageService(root).cleanDisposableFiles();
-        const auto result = services::ProofreadReportShareService::exportPdf(root, snapshot, name, page,
-                                                                             [canceled] { return canceled->load(); });
+        const auto result = exportPdf(root, [canceled] { return canceled->load(); });
         return Result{!result    ? result.error()
                       : !cleaned ? cleaned.error()
                                  : QString{},
@@ -364,6 +375,7 @@ bool MobileWorkspaceController::exportProject(const QString& fileName)
     m_busy = true;
     m_operation = Operation::Export;
     m_lastExport.clear();
+    m_reviewPdf = false;
     m_message = tr("Preparing a verified ZIP...");
     emit changed();
     m_job.setFuture(QtConcurrent::run([root = m_root, snapshot, fileName = *name] {

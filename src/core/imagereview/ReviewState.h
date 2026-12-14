@@ -56,6 +56,7 @@ struct ReviewState {
     bool operator==(const ReviewState&) const = default;
     bool valid(int originals, int results) const;
     bool blocked(const ReviewRow& row) const;
+    QVector<int> issueRows() const;
     void remap(ReviewMapping mapping);
     bool put(ReviewIssue issue, const ReviewRow& row);
 };

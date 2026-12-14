@@ -2013,10 +2013,6 @@ Labels: %4</source>
         <translation>移動先の先頭ページ番号</translation>
     </message>
     <message>
-        <source>Remove %1 pages and %2 labels from this project? Image files will not be deleted.</source>
-        <translation>プロジェクトから %1 ページと %2 個のラベルを除外しますか？画像ファイルは削除されません。</translation>
-    </message>
-    <message>
         <source>All pages</source>
         <translation>すべてのページ</translation>
     </message>
@@ -2182,6 +2178,14 @@ Labels: %4</source>
 </context>
 <context>
     <name>PreferenceDialog</name>
+    <message>
+        <source>Image review: save issue</source>
+        <translation>画像校正：問題を保存</translation>
+    </message>
+    <message>
+        <source>Image review: next issue type</source>
+        <translation>画像校正：次の問題の種類</translation>
+    </message>
     <message>
         <source>Image review: mark issue</source>
         <translation>画像校正：指摘を追加</translation>
@@ -5674,6 +5678,205 @@ Missing images: %2</source>
     <message>
         <source>Cannot save the revision. Check storage and reload the latest record.</source>
         <translation>改訂版を保存できません。空き容量を確認し、最新の記録を読み込んでください。</translation>
+    </message>
+</context>
+<context>
+    <name>ImageReviewReportService</name>
+    <message>
+        <source>The destination changed or is not a regular file. Choose the file again.</source>
+        <translation>保存先が変更されたか、通常のファイルではありません。もう一度選択してください。</translation>
+    </message>
+    <message>
+        <source>An image changed. Check the sources and try again.</source>
+        <translation>画像が変更されました。画像を確認して再試行してください。</translation>
+    </message>
+    <message>
+        <source>Cannot write the report. Check available space or select fewer pages.</source>
+        <translation>レポートを書き込めません。空き容量を確認するか、ページ数を減らしてください。</translation>
+    </message>
+    <message>
+        <source>No matching issues.</source>
+        <translation>該当する指摘はありません。</translation>
+    </message>
+    <message>
+        <source>Original unavailable or not aligned</source>
+        <translation>原稿がないか位置が一致しません</translation>
+    </message>
+    <message>
+        <source>Page %1</source>
+        <translation>%1 ページ</translation>
+    </message>
+    <message>
+        <source>Result evidence unavailable</source>
+        <translation>該当する完成画像がありません</translation>
+    </message>
+    <message>
+        <source>Translation link unavailable</source>
+        <translation>訳文のリンクが無効です</translation>
+    </message>
+    <message>
+        <source>Issues: %1   ·   Open: %2   ·   Resolved: %3</source>
+        <translation>指摘 %1 件   ·   未対応 %2 件   ·   解決済み %3 件</translation>
+    </message>
+    <message>
+        <source>Unlinked issues</source>
+        <translation>未リンクの指摘</translation>
+    </message>
+</context>
+<context>
+    <name>ReviewReportDialog</name>
+    <message>
+        <source>Replace the existing file?</source>
+        <translation>既存のファイルを上書きしますか？</translation>
+    </message>
+    <message>
+        <source>Attachments</source>
+        <translation>添付内容</translation>
+    </message>
+    <message>
+        <source>Categories</source>
+        <translation>指摘の種類</translation>
+    </message>
+    <message>
+        <source>Current page</source>
+        <translation>現在のページ</translation>
+    </message>
+    <message>
+        <source>Export image review report</source>
+        <translation>画像校正レポートの出力</translation>
+    </message>
+    <message>
+        <source>Export...</source>
+        <translation>出力…</translation>
+    </message>
+    <message>
+        <source>Format</source>
+        <translation>ファイル形式</translation>
+    </message>
+    <message>
+        <source>Report layout</source>
+        <translation>レイアウト</translation>
+    </message>
+    <message>
+        <source>Annotated pages</source>
+        <translation>ページ全体と注釈</translation>
+    </message>
+    <message>
+        <source>Issue details</source>
+        <translation>指摘ごとの詳細</translation>
+    </message>
+    <message>
+        <source>Original images (A)</source>
+        <translation>原稿の一部（完成画像なしの場合は全体）</translation>
+    </message>
+    <message>
+        <source>Page overview</source>
+        <translation>ページ全体の位置図</translation>
+    </message>
+    <message>
+        <source>Page range</source>
+        <translation>ページ指定</translation>
+    </message>
+    <message>
+        <source>Pages</source>
+        <translation>ページ範囲</translation>
+    </message>
+    <message>
+        <source>Preparing report...</source>
+        <translation>レポートを作成中…</translation>
+    </message>
+    <message>
+        <source>Some evidence is unavailable. Use placeholders?</source>
+        <translation>一部の画像や訳文を取得できません。代わりに説明を記載しますか？</translation>
+    </message>
+    <message>
+        <source>Status</source>
+        <translation>対応状況</translation>
+    </message>
+    <message>
+        <source>Translations (%1)</source>
+        <translation>添付した訳文（%1）</translation>
+    </message>
+</context>
+<context>
+    <name>ReviewReportSheet</name>
+    <message>
+        <source>Continue</source>
+        <translation>続行</translation>
+    </message>
+    <message>
+        <source>Share PDF</source>
+        <translation>PDF を共有</translation>
+    </message>
+    <message>
+        <source>Share review PDF</source>
+        <translation>画像校正 PDF を共有</translation>
+    </message>
+</context>
+<context>
+    <name>labelqt::services::ReviewReport</name>
+    <message>
+        <source>Pages: %1 · Issues: %2 · Open: %3</source>
+        <translation>%1 ページ・指摘 %2 件・未解決 %3 件</translation>
+    </message>
+    <message>
+        <source>All categories</source>
+        <translation>すべての種類</translation>
+    </message>
+    <message>
+        <source>All pages</source>
+        <translation>すべてのページ</translation>
+    </message>
+    <message>
+        <source>Could not check the images.</source>
+        <translation>画像を確認できませんでした。</translation>
+    </message>
+    <message>
+        <source>Earlier version: %1</source>
+        <translation>旧版：%1</translation>
+    </message>
+    <message>
+        <source>Enter page numbers from 1 to %1, e.g. 1,3-5.</source>
+        <translation>1 から %1 までのページを指定してください（例：1,3-5）。</translation>
+    </message>
+    <message>
+        <source>Image review report</source>
+        <translation>画像校正レポート</translation>
+    </message>
+    <message>
+        <source>No translation</source>
+        <translation>訳文なし</translation>
+    </message>
+    <message>
+        <source>Page %1</source>
+        <translation>%1 ページ</translation>
+    </message>
+    <message>
+        <source>Pages: %1</source>
+        <translation>ページ：%1</translation>
+    </message>
+    <message>
+        <source>Translation: %1</source>
+        <translation>訳文：%1</translation>
+    </message>
+</context>
+<context>
+    <name>ReviewActionBar</name>
+    <message>
+        <source>Hold A</source>
+        <translation>長押し A</translation>
+    </message>
+    <message>
+        <source>Hold B</source>
+        <translation>長押し B</translation>
+    </message>
+    <message>
+        <source>Mark</source>
+        <translation>指摘</translation>
+    </message>
+    <message>
+        <source>Next</source>
+        <translation>次へ</translation>
     </message>
 </context>
 </TS>

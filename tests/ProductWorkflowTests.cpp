@@ -32,7 +32,6 @@
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QListView>
-#include <QMessageBox>
 #include <QPlainTextEdit>
 #include <QPushButton>
 #include <QSettings>
@@ -574,21 +573,15 @@ private slots:
         QVERIFY(grid && table && tabs);
         QVERIFY(grid->isVisible());
         QVERIFY(table->isColumnHidden(PageOrderListModel::RenameStatusColumn));
-        const auto remove = [&dialog](QWidget* view, QMessageBox::StandardButton response) {
-            view->setFocus();
-            QTimer::singleShot(0, &dialog, [response] {
-                auto* question = qobject_cast<QMessageBox*>(QApplication::activeModalWidget());
-                QVERIFY(question);
-                question->button(response)->click();
-            });
-            QTest::keyClick(view, Qt::Key_Delete);
-            // The offscreen platform has no window manager to reactivate the parent.
-            dialog.activateWindow();
-            QTRY_VERIFY(view->hasFocus());
-        };
-        remove(grid, QMessageBox::Cancel);
+        auto* remove = dialog.findChild<QToolButton*>("removeSelectedPages");
+        QVERIFY(remove && remove->isEnabled());
+        remove->click();
+        QCOMPARE(dialog.pageOrder(), QVector<int>({0, 2}));
+        grid->setFocus();
+        QTRY_VERIFY(grid->hasFocus());
+        QTest::keySequence(grid, preferences.undoShortcut());
         QCOMPARE(dialog.pageOrder(), QVector<int>({0, 1, 2}));
-        remove(grid, QMessageBox::Yes);
+        QTest::keyClick(grid, Qt::Key_Delete);
         QCOMPARE(dialog.pageOrder(), QVector<int>({0, 2}));
         QCOMPARE(grid->currentIndex().data(Qt::UserRole).toInt(), 2);
         QTest::keySequence(grid, preferences.undoShortcut());
@@ -612,7 +605,8 @@ private slots:
         QCOMPARE(dialog.pageOrder().size(), 2);
         QVERIFY(queue->isEnabled());
         table->selectAll();
-        remove(table, QMessageBox::Yes);
+        table->setFocus();
+        QTest::keyClick(table, Qt::Key_Delete);
         QVERIFY(dialog.pageOrder().isEmpty());
         pattern->setPlainText("p{index}");
         QVERIFY(!queue->isEnabled());

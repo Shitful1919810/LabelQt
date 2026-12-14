@@ -14,7 +14,7 @@ class MobileDocument final : public QObject {
     Q_OBJECT
     Q_PROPERTY(bool opened READ opened NOTIFY changed)
     Q_PROPERTY(QString title READ title NOTIFY changed)
-    Q_PROPERTY(QStringList pageNames READ pageNames NOTIFY changed)
+    Q_PROPERTY(QStringList pageNames READ pageNames NOTIFY pageNamesChanged)
     Q_PROPERTY(int pageIndex READ pageIndex NOTIFY changed)
     Q_PROPERTY(QUrl imageSource READ imageSource NOTIFY changed)
     Q_PROPERTY(QString pageId READ pageId NOTIFY changed)
@@ -129,6 +129,7 @@ public:
 
 signals:
     void changed();
+    void pageNamesChanged();
     void selectionChanged();
     void errorChanged();
     void edited();

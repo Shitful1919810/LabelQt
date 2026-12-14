@@ -230,6 +230,10 @@ constexpr ShortcutSetting shortcutSettings[] = {
      AppPreferenceWarningType::ImageReviewNextPageShortcutInvalid, ShortcutUsage::ImageReview},
     {"imageReviewPreviousPageShortcut", &AppPreferencesValues::imageReviewPreviousPageShortcut,
      AppPreferenceWarningType::ImageReviewPreviousPageShortcutInvalid, ShortcutUsage::ImageReview},
+    {"imageReviewSaveIssueShortcut", &AppPreferencesValues::imageReviewSaveIssueShortcut,
+     AppPreferenceWarningType::ImageReviewSaveIssueShortcutInvalid, ShortcutUsage::ImageReview},
+    {"imageReviewNextCategoryShortcut", &AppPreferencesValues::imageReviewNextCategoryShortcut,
+     AppPreferenceWarningType::ImageReviewNextCategoryShortcutInvalid, ShortcutUsage::ImageReview},
 };
 
 void readShortcuts(const QJsonObject& input, AppPreferencesValues& values, QVector<AppPreferenceWarning>& warnings)
@@ -837,10 +841,17 @@ AppPreferencesLoadResult AppPreferences::loadFromDocument(const QJsonDocument& d
     return {preferences, warnings};
 }
 
+QKeyCombination AppPreferences::imageReviewKey(QKeyCombination key)
+{
+    // The main Return key and numeric keypad Enter invoke the same review command.
+    const auto modifiers = key.keyboardModifiers() & ~Qt::KeypadModifier;
+    return QKeyCombination(modifiers, key.key() == Qt::Key_Enter ? Qt::Key_Return : key.key());
+}
+
 QStringList AppPreferences::conflictingImageReviewShortcuts() const
 {
     // Keep earlier bindings, especially a user's existing hold key when upgrading.
-    QList<QKeySequence> used;
+    QList<QKeyCombination> used;
     QStringList conflicts;
     for (const auto& setting : shortcutSettings) {
         if (setting.usage != ShortcutUsage::ImageReview)
@@ -848,10 +859,11 @@ QStringList AppPreferences::conflictingImageReviewShortcuts() const
         const auto& sequence = m_values.*setting.field;
         if (sequence.isEmpty())
             continue;
-        if (used.contains(sequence))
+        const auto key = imageReviewKey(sequence[0]);
+        if (used.contains(key))
             conflicts.append(QString::fromLatin1(setting.key));
         else
-            used.append(sequence);
+            used.append(key);
     }
     return conflicts;
 }
@@ -1204,6 +1216,16 @@ QKeySequence AppPreferences::imageReviewPreviousPageShortcut() const
 QKeySequence AppPreferences::imageReviewNextPageShortcut() const
 {
     return m_values.imageReviewNextPageShortcut;
+}
+
+QKeySequence AppPreferences::imageReviewSaveIssueShortcut() const
+{
+    return m_values.imageReviewSaveIssueShortcut;
+}
+
+QKeySequence AppPreferences::imageReviewNextCategoryShortcut() const
+{
+    return m_values.imageReviewNextCategoryShortcut;
 }
 
 QKeySequence AppPreferences::imageReviewHoldShortcut() const

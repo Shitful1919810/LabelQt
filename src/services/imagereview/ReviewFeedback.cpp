@@ -29,14 +29,11 @@ QStringList ReviewFeedback::categories() const
 void ReviewFeedback::rebuild()
 {
     const auto& state = m_session.m_state;
-    QHash<int, int> results;
-    for (int i = 0; i < state.rows.size(); ++i)
-        if (state.rows.at(i).b >= 0)
-            results.insert(state.rows.at(i).b, i);
+    const auto rows = state.issueRows();
     const auto names = categories();
     m_issues.clear();
     for (const auto& issue : state.issues) {
-        const int row = issue.missing() ? issue.image : results.value(issue.image, -1);
+        const int row = rows.at(m_issues.size());
         auto text = QStringLiteral("#%1  %2  ·  %3")
                         .arg(issue.number)
                         .arg(names.at(issue.category), issue.resolved ? tr("Resolved") : tr("Open"));
@@ -107,10 +104,7 @@ void ReviewFeedback::cancel()
     m_locating = false;
     m_draft = {};
     m_marking = false;
-    if (!m_png.isEmpty()) {
-        m_png.clear();
-        emit previewChanged();
-    }
+    discardPreview();
     emit dismissed();
     emit changed();
 }
@@ -187,12 +181,12 @@ void ReviewFeedback::open(int number)
     if (row == state.rows.end())
         return;
     const int index = static_cast<int>(row - state.rows.begin());
+    if (editing())
+        cancel();
     if (m_session.recheckOnly() && !state.recheck.contains(core::ReviewState::key(*row)))
         m_session.setRecheckOnly(false);
     if (index != m_session.index())
         m_session.navigate(index);
-    else
-        cancel();
     m_session.pair()->setOriginalPinned(issue.missing());
     m_draft = issue;
     m_locating = !issue.missing();
@@ -209,9 +203,17 @@ void ReviewFeedback::locate()
     pair->result()->moveTo(m_draft.region.center(), pair->result()->zoom());
 }
 
-bool ReviewFeedback::recordPreview()
+void ReviewFeedback::discardPreview()
 {
-    return !m_png.isEmpty() && record();
+    if (m_png.isEmpty())
+        return;
+    m_png.clear();
+    emit previewChanged();
+}
+
+int ReviewFeedback::recordPreview()
+{
+    return !m_png.isEmpty() && record() ? m_draft.number : 0;
 }
 bool ReviewFeedback::record()
 {
@@ -249,10 +251,7 @@ bool ReviewFeedback::updateDraft(int category, QString note, bool resolved)
         m_session.showError(tr("Check the selection and keep the note within 240 characters."));
         return false;
     }
-    if (!m_png.isEmpty()) {
-        m_png.clear();
-        emit previewChanged();
-    }
+    discardPreview();
     m_draft = issue;
     return true;
 }

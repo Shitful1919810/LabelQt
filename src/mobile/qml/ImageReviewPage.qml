@@ -40,6 +40,7 @@ Popup {
     }
     onClosed: {
         intake.close();
+        reportSheet.close();
         issues.close();
         sources.close();
         pairing.close();
@@ -101,7 +102,14 @@ Popup {
         objectName: "reviewRevision"
         intake: root.session.intake
     }
+    ReviewReportSheet {
+        id: reportSheet
+        objectName: "reviewReportSheet"
+        review: root.review
+        controller: root.controller
+    }
     ReviewIssues {
+        onReportRequested: reportSheet.start()
         id: issues
         objectName: "reviewIssuesPanel"
         session: root.session
@@ -198,6 +206,7 @@ Popup {
                 }
             }
             RowLayout {
+                id: navigation
                 Layout.fillWidth: true
                 Layout.preferredWidth: 320
                 spacing: 0
@@ -240,7 +249,12 @@ Popup {
                 Item { Layout.fillWidth: true }
                 IconButton {
                     objectName: "reviewPairButton"
-                    iconName: root.session.loading ? "x" : "ellipsis"
+                    iconName: root.session.loading ? "x" : "files"
+                    display: root.session.loading ? AbstractButton.IconOnly
+                             : navigation.width >= 360 ? AbstractButton.TextBesideIcon : AbstractButton.TextOnly
+                    Layout.preferredWidth: root.session.loading ? 48 : Math.max(48, contentItem.implicitWidth + 16)
+                    font.bold: true
+                    ToolTip.visible: hovered || pressed
                     text: root.session.loading ? qsTranslate("ImageReviewWindow","Cancel scan") : qsTranslate("ImageReviewWindow","Pairing")
                     enabled: root.session.loading || root.session.hasBoth
                     onClicked: root.session.loading ? root.session.cancel() : pairing.open()
@@ -279,7 +293,7 @@ Popup {
         Item {
             id: panes
             enabled: !filter.visible && !sources.visible && !pairing.visible && !pages.visible
-                     && !issues.visible && !intake.visible
+                     && !issues.visible && !intake.visible && !reportSheet.visible
             Layout.fillWidth: true
             Layout.fillHeight: true
             Layout.preferredHeight: 1
@@ -476,10 +490,9 @@ Popup {
         id: filter
         objectName: "reviewFilter"
         parent: Overlay.overlay
-        anchors.centerIn: parent
         modal: true
         title: qsTranslate("Main", "Groups")
-        width: Math.min(root.availableWidth - 32, 400)
+        width: Math.min(safeWidth - 32, 400)
         standardButtons: Dialog.Close
         Repeater {
             model: root.pair.groups

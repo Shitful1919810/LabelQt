@@ -27,6 +27,7 @@ public:
     }
     QVariantList packs() const;
     Q_INVOKABLE bool begin();
+    Q_INVOKABLE bool shareReport(const QString& name, bool placeholders);
     Q_INVOKABLE bool shareFeedback()
     {
         return m_workspace.shareFeedback(m_session.feedback()->png());

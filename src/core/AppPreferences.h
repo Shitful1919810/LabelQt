@@ -70,6 +70,8 @@ enum class AppPreferenceWarningType {
     ImageReviewMarkShortcutInvalid,
     ImageReviewNextPageShortcutInvalid,
     ImageReviewPreviousPageShortcutInvalid,
+    ImageReviewSaveIssueShortcutInvalid,
+    ImageReviewNextCategoryShortcutInvalid,
     ImageReviewShortcutConflict,
     BackupPathWrongType,
     BackupIntervalWrongType,
@@ -159,6 +161,8 @@ struct AppPreferencesValues {
     QKeySequence imageReviewMarkShortcut{Qt::Key_M};
     QKeySequence imageReviewNextPageShortcut{Qt::Key_PageDown};
     QKeySequence imageReviewPreviousPageShortcut{Qt::Key_PageUp};
+    QKeySequence imageReviewSaveIssueShortcut{QStringLiteral("Ctrl+Return")};
+    QKeySequence imageReviewNextCategoryShortcut{Qt::Key_Tab};
     QString backupPath{QStringLiteral("bak")};
     int backupIntervalSeconds{200};
     int backupMaximumCount{0};
@@ -218,6 +222,9 @@ public:
     QKeySequence imageReviewMarkShortcut() const;
     QKeySequence imageReviewNextPageShortcut() const;
     QKeySequence imageReviewPreviousPageShortcut() const;
+    QKeySequence imageReviewSaveIssueShortcut() const;
+    QKeySequence imageReviewNextCategoryShortcut() const;
+    static QKeyCombination imageReviewKey(QKeyCombination key);
     QStringList conflictingImageReviewShortcuts() const;
     QStringList conflictingSearchShortcuts() const;
     QString backupPath() const;

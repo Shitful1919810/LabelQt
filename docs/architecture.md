@@ -374,8 +374,8 @@ LabelQt 会把自身需要随工程流转的内部元数据写入 LabelPlus comm
 - 移动端 `MobileImageReview` 接受工作区或独立图包，`ImageReviewPage.qml` 复用 `ProjectCanvas.qml`；
   选择 B 不调用打开工程、导入、保存或导出。详见 [移动端开发约定](android-development.md)。
 
-G4 图校报告计划独立构建问题清单，
-桌面 HTML/PDF 与移动 PDF 共用内容规则，并复用现有报告的通用渲染和安全发布能力，尚未实现。
+- `ReviewReport` 按图校会话的值快照构造筛选结果，保留原始编号和页序。配页、记录或译稿改变时废弃预检任务；译文仅按本次明确选择附入，不写回图校记录。
+- `ImageReviewReportService` 后台逐页核验证据，复用 `FeedbackImage` 解码、裁图和绘制选区。`ReportPageView` 只借用当前页的已验证图像，统一生成整页编号和逐项取景。`ReviewReportPdf` 与 `ReviewReportHtml` 分别处理横向分页和响应式分栏，最终复核摘要后默认由 `AtomicFileWriter::streamNew` 创建新文件。桌面 PDF/HTML 在确认覆盖普通文件后走 `streamReplace`，后台核对确认时的路径、大小、修改时间及渲染前后的内容摘要，再由 `QSaveFile` 原子提交。移动端另经分享缓存事务发布。
 
 ## 偏好设置
 
@@ -392,8 +392,8 @@ G4 图校报告计划独立构建问题清单，
 - `labelMarker`、`groupStyles`：标签标记默认样式和按分组覆盖的样式。
 - `labelTable`、`labelTextEditor`、`markerTextBubble`、`canvasLabelTextEditor`：表格、文本框、气泡和临时编辑框的字体、透明度和显示细节。`markerTextBubble.maxLineCharacters` 控制气泡单行软换行阈值；真实换行应保留可见换行标记。
 - `input`：主窗口和图校的快捷键、修饰键。`AppPreferences` 按同一张字段表读写键位并区分窗口作用域，偏好页通过成员绑定读写草稿。
-- `input.imageReviewHoldShortcut`、`input.imageReviewMarkShortcut`、`input.imageReviewNextPageShortcut`、`input.imageReviewPreviousPageShortcut`：单图临时对照、标问题、下一页和上一页，默认 `Space`、`M`、`PgDown`、`PgUp`。各接受一个按键组合，空串禁用，非法或多段序列回退默认值。图校内不允许重复，读到冲突配置时保留前者、禁用后者并提示。与主窗口查找、自动化快捷键分开处理。
-- `ImageReviewWindow` 负责图校窗口内的快捷键分发，避开文本输入和弹出菜单；`ReviewComparisonBar` 处理临时对照的按下、释放和取消。`ReviewCanvas` 将方向键和鼠标拖动产生的滚动量交给同一视口；`ImageReviewPair` 为双端提供视口联动、常显面和按住反转状态。
+- `input.imageReviewHoldShortcut`、`input.imageReviewMarkShortcut`、`input.imageReviewNextPageShortcut`、`input.imageReviewPreviousPageShortcut`：单图临时对照、标问题、下一页和上一页，默认 `Space`、`M`、`PgDown`、`PgUp`。`input.imageReviewSaveIssueShortcut` 和 `input.imageReviewNextCategoryShortcut` 默认 `Ctrl+Return`、`Tab`。各接受一个按键组合，空串禁用，非法或多段序列回退默认值。图校内不允许重复，读到冲突配置时保留前者、禁用后者并提示。与主窗口查找、自动化快捷键分开处理。
+- `ImageReviewWindow` 负责图校窗口内的快捷键分发，弹出菜单优先。问题编辑区内由 `ReviewIssuePanel` 处理保存和循环切换类型，其他图校快捷键避开文本输入；`ReviewComparisonBar` 处理临时对照的按下、释放和取消。`ReviewCanvas` 将方向键和鼠标拖动产生的滚动量交给同一视口；`ImageReviewPair` 为双端提供视口联动、常显面和按住反转状态。
 - `backupPath`、`backupIntervalSeconds`：自动备份配置。
 - `backupMaximumCount`：每工程自动备份保留上限，0 为全部保留；只清理经核实的自动记录。
 - `input.findProjectShortcut`、`nextSearchMatchShortcut`、`previousSearchMatchShortcut`：查找导航键位；冲突检查统一由 AppPreferences 提供，避免 UI 和运行时各自定义优先级。

@@ -14,7 +14,6 @@ SubmitDialog {
     modal: true
     focus: true
     parent: Overlay.overlay
-    closePolicy: Popup.CloseOnEscape
     title: compact ? "" : intake.importing ? qsTranslate("ReviewIntakeDialog","Continue review")
                             : qsTranslate("ReviewIntakeDialog","Load revisions")
     onRejected: intake.discard()

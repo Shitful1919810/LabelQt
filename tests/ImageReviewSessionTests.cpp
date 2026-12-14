@@ -595,6 +595,31 @@ private slots:
         QVERIFY(read && *read == state);
     }
 
+    void portableRecordRequiresReadableManifest()
+    {
+        using namespace services;
+        QTemporaryDir directory;
+        const auto path = directory.filePath("copy.labelqt-qc.json");
+        auto a = source({"1.png"}), b = source({"1.jpg"});
+        core::ReviewState state;
+        state.rows = core::matchReviewPages(a.names(), b.names());
+        b.pages[0].digest.clear();
+        QVERIFY(!ReviewRecord(a, b).encode(state));
+        b.pages[0].size = {};
+        state.passed.insert(0, 0);
+        QVERIFY(!ReviewRecord(a, b).encode(state));
+        state.passed.clear();
+        a.pages[0].name = "./1.png";
+        QVERIFY(!ReviewRecord(a, b).encode(state));
+        core::Project project;
+        project.images().append(core::ImageEntry{"./1.png", directory.filePath("1.png"), {}});
+        const auto safe = ReviewSource::project(project, 0, std::make_shared<std::atomic_bool>(false));
+        QVERIFY(safe && ReviewPage::portableName(safe->pages.first().name));
+        QVERIFY(ReviewRecord(*safe, b).save(path, state));
+        auto snapshot = ReviewRecord::inspect(path);
+        QVERIFY(snapshot && snapshot->state == state);
+    }
+
     void recordCompatibility()
     {
         QTemporaryDir dir;

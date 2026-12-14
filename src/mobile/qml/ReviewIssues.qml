@@ -9,6 +9,9 @@ ScrollDialog {
     required property var review
     required property var controller
     readonly property var feedback: session.feedback
+    signal reportRequested()
+    // Reserve the initial rows while undo/redo changes the model beneath the toolbar.
+    property int listRows: 1
     property int number: -1
     property bool missing: false
     property bool previewing: false
@@ -17,13 +20,13 @@ ScrollDialog {
     sheet: true
     modal: true
     focus: true
-    closePolicy: Popup.CloseOnEscape
     title: number < 0 ? qsTranslate("ReviewIssuePanel", "Issues (%1)").arg(feedback.issues.length)
          : previewing ? qsTranslate("ReviewIssuePanel", "Preview feedback")
          : number ? "#" + number : qsTranslate("ReviewIssuePanel", "New issue")
     function showList() {
         feedback.cancel();
         number = -1;
+        listRows = Math.max(1, feedback.issues.length);
         previewing = false;
         open();
     }
@@ -33,7 +36,7 @@ ScrollDialog {
         return save ? feedback.save(category.currentIndex, note.text, resolved.checked)
                     : feedback.render(category.currentIndex, note.text, resolved.checked, reference.visible && reference.checked);
     }
-    onRejected: Qt.inputMethod.hide()
+    onAboutToHide: if (note.activeFocus) Qt.inputMethod.hide()
     onClosed: {
         const wasEditing = number >= 0;
         number = -1;
@@ -72,22 +75,39 @@ ScrollDialog {
             wrapMode: Text.Wrap
         }
         IconButton {
+            objectName: "undoReviewEdit"
             iconName: "undo-2"
             text: qsTranslate("ImageReviewWindow", "Undo review edit")
             enabled: root.session.canUndo
             onClicked: root.session.undo()
         }
         IconButton {
+            objectName: "redoReviewEdit"
             iconName: "redo-2"
             text: qsTranslate("ImageReviewWindow", "Redo review edit")
             enabled: root.session.canRedo
             onClicked: root.session.redo()
         }
     }
+    Button {
+        objectName: "openReviewReport"
+        visible: root.number < 0
+        Layout.fillWidth: true
+        text: qsTranslate("ReviewReportSheet", "Share review PDF")
+        icon.source: "qrc:/icons/file-text.svg"
+        enabled: root.feedback.issues.length > 0 && !root.controller.busy && !root.session.loading
+        onClicked: root.reportRequested()
+    }
     ListView {
         Layout.fillWidth: true
-        Layout.preferredHeight: Math.min(350, root.safeHeight * 0.45, count * 68)
-        visible: root.number < 0 && count > 0
+        Layout.preferredHeight: Math.min(350, root.safeHeight * 0.45, root.listRows * 68)
+        visible: root.number < 0
+        ScrollBar.vertical: ScrollBar {}
+        Label {
+            anchors.centerIn: parent
+            visible: parent.count === 0
+            text: qsTranslate("ReviewIssuePanel", "No issues yet")
+        }
         model: root.number < 0 ? root.feedback.issues : []
         clip: true
         delegate: ItemDelegate {
@@ -104,6 +124,7 @@ ScrollDialog {
                 }
                 Label {
                     width: parent.width
+                    maximumLineCount: 2
                     text: entry.modelData.name + "  " + entry.modelData.note
                     textFormat: Text.PlainText
                     elide: Text.ElideRight
@@ -121,6 +142,8 @@ ScrollDialog {
             Layout.fillWidth: true
             ComboBox {
                 id: category
+                Layout.minimumWidth: 0
+                Layout.preferredWidth: 1
                 Layout.fillWidth: true
                 model: root.feedback.categories.slice(0, root.feedback.missingCategory + Number(root.missing))
                 enabled: !root.missing
@@ -182,8 +205,15 @@ ScrollDialog {
         visible: root.previewing
         enabled: !root.controller.busy
         Layout.fillWidth: true
+        objectName: "reviewRecordAndShare"
         text: qsTr("Save issue and share")
-        onClicked: if (root.feedback.recordPreview()) root.review.shareFeedback()
+        onClicked: {
+            const saved = root.feedback.recordPreview();
+            if (saved > 0) {
+                root.number = saved;
+                root.review.shareFeedback();
+            }
+        }
     }
     Label {
         Layout.fillWidth: true
@@ -194,9 +224,10 @@ ScrollDialog {
     }
     footer: DialogButtonBox {
         Button {
+            objectName: "reviewPreviewBack"
             text: root.previewing ? qsTranslate("ReviewIssuePanel","Back") : qsTranslate("ReviewIssuePanel","Close")
             onClicked: {
-                if (root.previewing) root.previewing = false;
+                if (root.previewing) root.feedback.discardPreview();
                 else root.close();
             }
         }

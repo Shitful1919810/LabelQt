@@ -103,7 +103,8 @@ See `docs/devtools.md` for the current helper commands.
   composition behavior, and test rotation, keyboard resizing, background process death and delayed results.
 - Text focus can outlive the Android IME. Do not hide navigation based on focus alone; armed add/move tools must
   always retain an accessible exit. Tool changes share editor commit and focus handoff rules.
-- PDF reports use the shared ProofreadReportService renderer, never a mobile-only diff or screenshot implementation.
+- Text proofreading PDF reports use ProofreadReportService; image-review reports use ImageReviewReportService.
+  Both share renderers across platforms; never use a mobile-only diff or screenshot implementation.
   Publish PDF and ZIP through the same serialized share-cache transaction; PDFs are reports, not editable imports.
 - Disabling mobile Python must not remove shared identity/version/commit infrastructure or break desktop automation.
 - New QML text uses `qsTr()`/`qsTranslate()` and all four translations. Keep translation extraction/checks covering

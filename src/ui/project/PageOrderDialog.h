@@ -59,7 +59,6 @@ private:
     QVector<int> renameTargetSourceIndexes() const;
     void refreshDraftUi();
     void restorePageSelection();
-    void removeSelectedPages();
 
     labelqt::core::AppPreferences m_preferences;
     bool m_enableImageRename{false};

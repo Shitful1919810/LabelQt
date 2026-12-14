@@ -33,8 +33,9 @@ ApplicationWindow {
         if (wide || panel === 0) canvas.revealSelected()
     }
 
+    readonly property var pageNames: mobileDocument.pageNames
     function goToPage(index) {
-        if (index >= 0 && index < pagePicker.count && finishEditing())
+        if (index >= 0 && index < window.pageNames.length && finishEditing())
             mobileDocument.setPage(index)
     }
 
@@ -131,17 +132,75 @@ ApplicationWindow {
         parent: window.wide ? tabletPages : phonePages
         anchors.fill: parent
         IconButton { iconName: "chevron-left"; text: qsTr("Previous page"); enabled: mobileDocument.pageIndex > 0; onClicked: window.goToPage(mobileDocument.pageIndex - 1) }
-        ComboBox {
+        ToolButton {
             id: pagePicker
+            objectName: "projectPagePicker"
             Layout.fillWidth: true
-            model: mobileDocument.pageNames
-            flat: true
-            displayText: currentIndex < 0 ? "" : (currentIndex + 1) + " / " + count + (window.wide ? "" : "    " + currentText)
-            Layout.maximumHeight: 48
-            currentIndex: mobileDocument.pageIndex
-            onActivated: window.goToPage(currentIndex)
+            Layout.minimumWidth: 0
+            Layout.preferredWidth: Math.max(114, implicitWidth)
+            Layout.preferredHeight: 48
+            enabled: window.pageNames.length > 0
+            text: (mobileDocument.pageIndex + 1) + " / " + window.pageNames.length
+            icon.source: "qrc:/icons/list.svg"
+            icon.width: 17
+            icon.height: 17
+            display: AbstractButton.TextBesideIcon
+            font.bold: true
+            Accessible.name: qsTranslate("ReviewPageSidebar", "All pages") + " " + text
+            onClicked: {
+                Qt.inputMethod.hide();
+                projectPages.open();
+            }
         }
-        IconButton { iconName: "chevron-right"; text: qsTr("Next page"); enabled: mobileDocument.pageIndex + 1 < pagePicker.count; onClicked: window.goToPage(mobileDocument.pageIndex + 1) }
+        Label {
+            visible: !window.wide && pageNav.width >= Math.max(300, pagePicker.implicitWidth + 180)
+            Layout.fillWidth: true
+            Layout.minimumWidth: 0
+            Layout.preferredWidth: 128
+            elide: Text.ElideMiddle
+            textFormat: Text.PlainText
+            text: window.pageNames[mobileDocument.pageIndex] || ""
+            TapHandler { onTapped: pagePicker.click() }
+        }
+        IconButton { iconName: "chevron-right"; text: qsTr("Next page"); enabled: mobileDocument.pageIndex + 1 < window.pageNames.length; onClicked: window.goToPage(mobileDocument.pageIndex + 1) }
+    }
+    PageListDialog {
+        id: projectPages
+        objectName: "projectPages"
+        currentPage: mobileDocument.pageIndex
+        pageModel: window.pageNames
+        pageDelegate: ItemDelegate {
+            id: pageRow
+            required property int index
+            required property string modelData
+            objectName: "projectRow" + index
+            width: ListView.view.width
+            height: Math.max(projectPages.rowHeight, implicitHeight)
+            highlighted: ListView.isCurrentItem
+            Accessible.name: (index + 1) + "  " + modelData
+            contentItem: RowLayout {
+                spacing: 14
+                Label {
+                    text: pageRow.index + 1
+                    color: pageRow.highlighted ? palette.highlight : palette.placeholderText
+                    font.bold: true
+                    horizontalAlignment: Text.AlignRight
+                    Layout.minimumWidth: 32
+                }
+                Label {
+                    Layout.fillWidth: true
+                    Layout.minimumWidth: 0
+                    text: pageRow.modelData
+                    textFormat: Text.PlainText
+                    font.bold: pageRow.highlighted
+                    elide: Text.ElideMiddle
+                }
+            }
+            onClicked: {
+                if (index !== mobileDocument.pageIndex) window.goToPage(index);
+                projectPages.close();
+            }
+        }
     }
     WorkspaceNavigation {
         id: dock
@@ -335,12 +394,13 @@ ApplicationWindow {
                 ProjectCanvas {
                     id: canvas
                     objectName: "projectCanvas"
+                    enabled: !projectPages.visible
                     Layout.fillWidth: true
                     Layout.fillHeight: true
                     Layout.minimumHeight: 0
                     imageSource: mobileDocument.imageSource
                     pageIndex: mobileDocument.pageIndex
-                    pageCount: pagePicker.count
+                    pageCount: window.pageNames.length
                     swipeEnabled: !window.compactEditor && !workspaceController.busy
                     onPageRequested: index => window.goToPage(index)
                     labelModel: mobileDocument.labels
@@ -389,7 +449,7 @@ ApplicationWindow {
                         horizontalAlignment: Text.AlignRight
                         elide: Text.ElideMiddle
                         textFormat: Text.PlainText
-                        text: mobileDocument.pageNames[mobileDocument.pageIndex] || ""
+                        text: window.pageNames[mobileDocument.pageIndex] || ""
                     }
                     IconButton { iconName: "maximize"; text: qsTr("Fit image"); onClicked: canvas.resetView() }
                 }
@@ -603,8 +663,7 @@ ApplicationWindow {
         objectName: "renameProjectDialog"
         property string projectKey
         modal: true
-        anchors.centerIn: parent
-        width: Math.min(window.width - 32, 440)
+        width: Math.min(safeWidth - 32, 440)
         title: qsTr("Rename project")
         onSubmitRequested: if (workspaceController.renameWorkspace(projectKey, projectName.text)) accept()
         ColumnLayout {
@@ -619,8 +678,7 @@ ApplicationWindow {
         property string projectKey
         property string projectTitle
         modal: true
-        anchors.centerIn: parent
-        width: Math.min(window.width - 32, 440)
+        width: Math.min(safeWidth - 32, 440)
         title: qsTr("Delete project")
         onSubmitRequested: if (window.finishEditing() && workspaceController.deleteWorkspace(projectKey)) accept()
         ColumnLayout {
@@ -640,8 +698,7 @@ ApplicationWindow {
         property bool completing: false
         property string token
         modal: true
-        anchors.centerIn: parent
-        width: Math.min(window.width - 32, 440)
+        width: Math.min(safeWidth - 32, 440)
         title: completing ? qsTr("Finish this review?") : qsTr("Start a new review?")
         onSubmitRequested: {
             if (!window.finishEditing()) return
@@ -663,8 +720,7 @@ ApplicationWindow {
     ScrollDialog {
         id: deleteDialog
         modal: true
-        anchors.centerIn: parent
-        width: Math.min(window.width - 32, 440)
+        width: Math.min(safeWidth - 32, 440)
         title: qsTr("Delete selected label?")
         standardButtons: Dialog.Ok | Dialog.Cancel
         onAccepted: if (window.finishEditing()) mobileDocument.deleteSelected()
@@ -675,23 +731,26 @@ ApplicationWindow {
         document: mobileDocument
         review: mobileReview
         finishEditing: window.finishEditing
-        anchors.centerIn: parent
-        width: Math.min(window.width - 32, 440)
+        width: Math.min(safeWidth - 32, 440)
     }
-    Dialog {
+    ScrollDialog {
         id: groupsDialog
+        objectName: "groupsDialog"
         modal: true
-        anchors.centerIn: parent
-        width: Math.min(window.width - 32, 400)
-        height: Math.min(window.height - 64, 480)
+        width: Math.min(safeWidth - 32, 400)
+        height: Math.max(0, Math.min(safeHeight - (lowHeight ? 8 : 24), 480))
         title: qsTr("Groups")
         standardButtons: Dialog.Close
-        ColumnLayout {
-            anchors.fill: parent
+        contentItem: ColumnLayout {
+            id: groupContent
             ListView {
                 Layout.fillWidth: true
                 Layout.fillHeight: true
+                Layout.minimumHeight: 0
+                Layout.preferredHeight: 1
+                visible: !newGroup.activeFocus || groupContent.height >= newGroup.implicitHeight + 54
                 clip: true
+                ScrollBar.vertical: ScrollBar {}
                 model: mobileDocument.groups
                 delegate: CheckDelegate {
                     required property string modelData
@@ -707,11 +766,20 @@ ApplicationWindow {
                 }
             }
             RowLayout {
+                visible: !newGroup.activeFocus || groupContent.height >= newGroup.implicitHeight + 108
                 Button { flat: true; text: qsTranslate("GroupFilterComboBox", "Select All"); onClicked: if (window.finishEditing()) mobileDocument.setVisibleGroups(mobileDocument.groups) }
                 Button { flat: true; text: qsTranslate("GroupFilterComboBox", "Clear"); onClicked: if (window.finishEditing()) mobileDocument.setVisibleGroups([]) }
             }
             RowLayout {
-                TextField { id: newGroup; Layout.fillWidth: true; placeholderText: qsTr("New group") }
+                Layout.fillWidth: true
+                Layout.minimumHeight: implicitHeight
+                TextField {
+                    id: newGroup
+                    objectName: "newGroup"
+                    Layout.minimumWidth: 0
+                    Layout.fillWidth: true
+                    placeholderText: qsTr("New group")
+                }
                 Button { text: qsTr("Add"); onClicked: { if (window.finishEditing() && mobileDocument.addGroup(newGroup.text)) newGroup.clear() } }
             }
             Label { text: mobileDocument.error; textFormat: Text.PlainText; visible: text.length > 0; wrapMode: Text.Wrap; Layout.fillWidth: true }

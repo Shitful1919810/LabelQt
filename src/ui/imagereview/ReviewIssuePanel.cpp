@@ -1,12 +1,16 @@
 #include "ReviewIssuePanel.h"
+#include "ReviewReportDialog.h"
+#include "core/AppPreferences.h"
 #include "core/AtomicFileWriter.h"
 #include "services/imagereview/ImageReviewSession.h"
+#include "ui/ShortcutUtils.h"
 #include "ui/widgets/WorkspaceTools.h"
 #include <QApplication>
 #include <QCheckBox>
 #include <QClipboard>
 #include <QComboBox>
 #include <QFileDialog>
+#include <QInputMethod>
 #include <QListWidget>
 #include <QPlainTextEdit>
 #include <QPushButton>
@@ -46,6 +50,7 @@ ReviewIssuePanel::ReviewIssuePanel(ImageReviewSession& session, QWidget* parent)
     labelRow->addWidget(redraw);
     form->addLayout(labelRow);
     auto* category = new QComboBox;
+    m_category = category;
     category->setObjectName("reviewCategory");
     form->addWidget(category);
     auto* note = new QPlainTextEdit;
@@ -65,6 +70,7 @@ ReviewIssuePanel::ReviewIssuePanel(ImageReviewSession& session, QWidget* parent)
         return b;
     };
     auto* save = button(tr("Save issue"));
+    m_save = save;
     save->setObjectName("reviewSaveIssue");
     auto* cancel = button(tr("Cancel"));
     auto* remove = workspaceui::tool(this, "trash-2", tr("Delete issue"));
@@ -108,6 +114,18 @@ ReviewIssuePanel::ReviewIssuePanel(ImageReviewSession& session, QWidget* parent)
     auto* space = new QWidget;
     outer->addWidget(space, 1);
     space->hide();
+    auto* report = button(ReviewReportDialog::tr("Export image review report"));
+    report->setIcon(workspaceui::icon("file-text", palette()));
+    report->setObjectName("openReviewReport");
+    outer->addWidget(report);
+    connect(report, &QPushButton::clicked, this, [this, &session] { ReviewReportDialog::open(this, session); });
+    const auto reportState = [=, &session] {
+        report->setVisible(!feedback->editing() && !feedback->issues().isEmpty());
+        report->setEnabled(!session.loading());
+    };
+    connect(feedback, &ReviewFeedback::changed, this, reportState);
+    connect(&session, &ImageReviewSession::stateChanged, this, reportState);
+    reportState();
     const auto refresh = [=, this] {
         list->clear();
         const auto issues = feedback->issues();
@@ -179,8 +197,10 @@ ReviewIssuePanel::ReviewIssuePanel(ImageReviewSession& session, QWidget* parent)
                              .scaled(width() - 24, 320, Qt::KeepAspectRatio, Qt::SmoothTransformation));
     });
     connect(back, &QPushButton::clicked, this, [=, this] {
+        feedback->discardPreview();
         output->hide();
         m_editor->show();
+        note->setFocus();
         space->setVisible(list->count() == 0);
     });
     const auto copyImage = [=](bool record) {
@@ -205,10 +225,38 @@ ReviewIssuePanel::ReviewIssuePanel(ImageReviewSession& session, QWidget* parent)
     });
     refresh();
 }
-bool ReviewIssuePanel::editing() const
+void ReviewIssuePanel::setShortcuts(const QKeySequence& save, const QKeySequence& nextCategory)
 {
-    return !m_editor->isHidden();
+    m_saveKey = save;
+    m_nextCategoryKey = nextCategory;
+    m_save->setToolTip(save.toString(QKeySequence::NativeText));
+    m_category->setToolTip(nextCategory.toString(QKeySequence::NativeText));
 }
+
+bool ReviewIssuePanel::handleEditorKey(const QKeyEvent& event)
+{
+    if (!m_editor->isVisible() || !m_editor->isEnabled() || !m_editor->isAncestorOf(QApplication::focusWidget()))
+        return false;
+    using labelqt::core::AppPreferences;
+    const auto key = AppPreferences::imageReviewKey(labelqt::ui::normalizedShortcutKeyCombination(event));
+    const auto matches = [key](const QKeySequence& sequence) {
+        return !sequence.isEmpty() && key == AppPreferences::imageReviewKey(sequence[0]);
+    };
+    const bool save = matches(m_saveKey);
+    if (!save && (!matches(m_nextCategoryKey) || !m_category->isEnabled() || !m_category->count()))
+        return false;
+    if (event.type() == QEvent::KeyPress && !event.isAutoRepeat()) {
+        if (save) {
+            QGuiApplication::inputMethod()->commit();
+            m_save->click();
+        }
+        else {
+            m_category->setCurrentIndex((m_category->currentIndex() + 1) % m_category->count());
+        }
+    }
+    return true;
+}
+
 ReviewIssuePanel::~ReviewIssuePanel()
 {
     for (auto* child : findChildren<QObject*>())

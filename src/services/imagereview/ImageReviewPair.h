@@ -84,6 +84,7 @@ public:
     void setOriginalPinned(bool original);
     Q_INVOKABLE void setPeeking(bool held);
     bool similarAspect() const;
+    static bool similarAspect(QSizeF first, QSizeF second);
     void setLinked(bool linked);
     Q_INVOKABLE void setLinkedFrom(bool linked, ReviewViewport* source);
     Q_INVOKABLE void setImageSizes(QSizeF a, QSizeF b, QSizeF pane);

@@ -35,7 +35,7 @@ core::Project ProjectCreationService::fromImages(const QString& projectPath, con
     project.setGroups(groups);
     const QDir directory(QFileInfo(projectPath).absolutePath());
     for (const auto& name : relativeNames)
-        project.images().append({name, directory.filePath(name), {}});
+        project.images().append(core::ImageEntry{name, directory.filePath(name), {}});
     return project;
 }
 

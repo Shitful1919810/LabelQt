@@ -24,7 +24,9 @@ public:
 
 private:
     std::expected<core::ReviewState, QString> decode(const QJsonObject& obj);
+    bool canPass(const core::ReviewRow& row) const;
     QJsonObject m_manifest;
+    bool m_portable{};
     QStringList m_a, m_b;
     QByteArray m_revision;
     QString m_path;

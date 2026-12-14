@@ -14,16 +14,6 @@ namespace labelqt::services {
 namespace {
 constexpr qint64 maxBytes = 24 * 1024 * 1024;
 constexpr BoundedJsonIo::Limits limits{maxBytes, 600000, 10};
-bool safeName(const QString& name)
-{
-    if (name.isEmpty() || name.size() > 4096 || name.contains(':') || name.contains('\\') || !name.isValidUtf16() ||
-        std::ranges::any_of(name, [](QChar c) { return c.category() == QChar::Other_Control; }))
-        return false;
-    for (const auto& part : name.split('/'))
-        if (part.isEmpty() || part == "." || part == "..")
-            return false;
-    return true;
-}
 QByteArray digest(const QByteArray& bytes)
 {
     return QCryptographicHash::hash(bytes, QCryptographicHash::Sha256);
@@ -49,14 +39,6 @@ QJsonArray manifest(const ReviewSource& source, QStringList& ids, const QByteArr
     return entries;
 }
 
-QByteArray readBytes(const QString& path)
-{
-    QFile file(path);
-    if (!QFileInfo(path).isFile() || QFileInfo(path).isSymLink() || !file.open(QIODevice::ReadOnly))
-        return {};
-    const auto bytes = file.read(maxBytes + 1);
-    return file.error() == QFileDevice::NoError && bytes.size() <= maxBytes ? bytes : QByteArray{};
-}
 QHash<QString, int> indexes(const QStringList& ids)
 {
     QHash<QString, int> result;
@@ -87,6 +69,22 @@ const QStringList bases{"path", "stem", "manual", "unmatched"};
 ReviewRecord::ReviewRecord(const ReviewSource& a, const ReviewSource& b)
 {
     m_manifest = {{"original", manifest(a, m_a, "a")}, {"result", manifest(b, m_b, "b")}};
+    const auto portable = [](const ReviewSource& source) {
+        return !source.pages.isEmpty() && source.pages.size() <= ReviewSource::limit &&
+               std::ranges::all_of(source.pages, [](const ReviewPage& page) {
+                   return ReviewPage::portableName(page.name) &&
+                          (page.digest.isEmpty() ? page.size == QSize{}
+                                                 : page.digest.size() == 32 && !page.size.isEmpty());
+               });
+    };
+    m_portable = portable(a) && portable(b);
+}
+
+bool ReviewRecord::canPass(const core::ReviewRow& row) const
+{
+    return row.a >= 0 && row.b >= 0 &&
+           !m_manifest["original"].toArray().at(row.a).toObject()["sha256"].toString().isEmpty() &&
+           !m_manifest["result"].toArray().at(row.b).toObject()["sha256"].toString().isEmpty();
 }
 
 QString ReviewRecord::key() const
@@ -98,14 +96,16 @@ std::expected<core::ReviewState, QString> ReviewRecord::read(const QString& path
 {
     const auto invalid =
         std::unexpected(tr("Invalid review record or different image sources. The current pairing was kept."));
-    const auto bytes = readBytes(path);
-    const auto obj = BoundedJsonIo::parse(bytes, limits, invalid.error());
+    const auto bytes = BoundedJsonIo::readBytes(path, limits.bytes, invalid.error());
+    if (!bytes)
+        return invalid;
+    const auto obj = BoundedJsonIo::parse(*bytes, limits, invalid.error());
     if (!obj)
         return invalid;
     auto state = decode(*obj);
     if (state) {
         m_path = path;
-        m_revision = digest(bytes);
+        m_revision = digest(*bytes);
     }
     return state;
 }
@@ -128,8 +128,7 @@ std::expected<ReviewRecord::Snapshot, QString> ReviewRecord::inspect(const QStri
             const auto name = o["name"].toString();
             const auto hash = o["sha256"];
             const QSize size(o["width"].toInt(), o["height"].toInt());
-            if (!safeName(name) || !(BoundedJsonIo::isDigest(hash) ? size.isValid() && !size.isEmpty()
-                                                                   : hash == QStringLiteral("") && size == QSize{}))
+            if (!BoundedJsonIo::isDigest(hash) && hash != QStringLiteral(""))
                 return invalid;
             side->pages.append({name, {}, QByteArray::fromHex(hash.toString().toLatin1()), size, {}});
         }
@@ -149,7 +148,7 @@ std::expected<core::ReviewState, QString> ReviewRecord::decode(const QJsonObject
     const auto task = QUuid(obj.value("task").toString());
     const int number = obj.value("revision").toInt(-1);
     const int version = obj.value("version").toInt();
-    if (!((version == 1 && obj.size() == 6) || ((version == 2 || version == 3) && obj.size() == 8)) ||
+    if (!m_portable || !((version == 1 && obj.size() == 6) || ((version == 2 || version == 3) && obj.size() == 8)) ||
         obj.value("format") != "labelqt-qc" || task.isNull() || number < 1 || number >= 1000000000 ||
         obj.value("sources") != m_manifest || !obj.value("pairs").isArray())
         return invalid;
@@ -183,9 +182,7 @@ std::expected<core::ReviewState, QString> ReviewRecord::decode(const QJsonObject
                 return invalid;
             if (row["passed"].toBool()) {
                 const auto& pair = state.rows.last();
-                if (pair.a < 0 || pair.b < 0 ||
-                    m_manifest["original"].toArray().at(pair.a).toObject()["sha256"].toString().isEmpty() ||
-                    m_manifest["result"].toArray().at(pair.b).toObject()["sha256"].toString().isEmpty())
+                if (!canPass(pair))
                     return invalid;
                 state.passed.insert(pair.a, pair.b);
             }
@@ -212,8 +209,8 @@ std::expected<core::ReviewState, QString> ReviewRecord::decode(const QJsonObject
             if (version == 3 && !o["previous"].isNull()) {
                 const auto p = o["previous"].toObject();
                 const auto r = p["region"].toArray();
-                if (p.size() != 3 || !safeName(p["name"].toString()) || !BoundedJsonIo::isDigest(p["sha256"]) ||
-                    r.size() != 4)
+                if (p.size() != 3 || !ReviewPage::portableName(p["name"].toString()) ||
+                    !BoundedJsonIo::isDigest(p["sha256"]) || r.size() != 4)
                     return invalid;
                 issue.previous =
                     Issue::Evidence{p["name"].toString(), QByteArray::fromHex(p["sha256"].toString().toLatin1()),
@@ -236,7 +233,8 @@ std::expected<core::ReviewState, QString> ReviewRecord::decode(const QJsonObject
 std::expected<QByteArray, QString> ReviewRecord::encode(const core::ReviewState& state) const
 {
     const auto error = std::unexpected(tr("Cannot save the review record. Check space or reload the latest record."));
-    if (!state.valid(static_cast<int>(m_a.size()), static_cast<int>(m_b.size())) || m_number >= 999999999)
+    if (!m_portable || !state.valid(static_cast<int>(m_a.size()), static_cast<int>(m_b.size())) ||
+        m_number >= 999999999)
         return error;
     const bool extended = !state.recheck.isEmpty() || std::ranges::any_of(state.issues, [](const auto& issue) {
         return issue.previous.has_value();
@@ -250,6 +248,8 @@ std::expected<QByteArray, QString> ReviewRecord::encode(const core::ReviewState&
                          {"b", b},
                          {"passed", state.passed.contains(row.a)},
                          {"basis", bases.at(static_cast<int>(row.basis))}};
+        if (state.passed.contains(row.a) && !canPass(row))
+            return error;
         if (extended)
             pair.insert("recheck", state.recheck.contains(core::ReviewState::key(row)));
         pairs.append(pair);
@@ -268,6 +268,8 @@ std::expected<QByteArray, QString> ReviewRecord::encode(const core::ReviewState&
             item["previous"] = QJsonValue::Null;
             if (issue.previous) {
                 const auto& p = *issue.previous;
+                if (!ReviewPage::portableName(p.name))
+                    return error;
                 const auto& rect = p.region;
                 item["previous"] = QJsonObject{{"name", p.name},
                                                {"sha256", QString::fromLatin1(p.digest.toHex())},
@@ -297,10 +299,10 @@ std::optional<QByteArray> ReviewRecord::verifiedBytes(const QString& path) const
             return std::nullopt;
         return QByteArray{};
     }
-    const auto bytes = readBytes(path);
-    if (digest(bytes) != m_revision)
+    const auto bytes = BoundedJsonIo::readBytes(path, limits.bytes, {});
+    if (!bytes || digest(*bytes) != m_revision)
         return std::nullopt;
-    return bytes;
+    return *bytes;
 }
 
 std::expected<void, QString> ReviewRecord::save(const QString& path, const core::ReviewState& state, bool createOnly)

@@ -28,6 +28,38 @@ MobileImageReview::MobileImageReview(MobileDocument& document, MobileWorkspaceCo
     connect(&workspace, &MobileWorkspaceController::packsChanged, this, &MobileImageReview::refreshPacks);
 }
 
+bool MobileImageReview::shareReport(const QString& name, bool placeholders)
+{
+    using services::ImageReviewReportService;
+    using services::WorkspaceStorageService;
+    if (m_workspace.busy())
+        return false;
+    const auto file = WorkspaceStorageService::pdfFileName(name);
+    if (!file) {
+        m_workspace.showMessage(file.error());
+        return false;
+    }
+    auto content = m_session.report()->take(placeholders);
+    if (!content)
+        return false;
+    return m_workspace.startPdfExport(
+        [content = std::move(*content), file = *file, placeholders](const QString& root, const auto& canceled) {
+            return WorkspaceStorageService(root).createSharedFile(
+                file,
+                [&](const QString& path) {
+                    return ImageReviewReportService::save(path, content, ImageReviewReportService::Format::Pdf,
+                                                          placeholders, canceled);
+                },
+                canceled,
+                [&] {
+                    return qMin<qint64>(256LL * 1024 * 1024,
+                                        (8LL + content.count * (content.original ? 2 : 1) + content.pages.size()) *
+                                            1024 * 1024);
+                });
+        },
+        true);
+}
+
 bool MobileImageReview::begin()
 {
     if (m_workspace.busy())

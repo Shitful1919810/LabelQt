@@ -2013,10 +2013,6 @@ Labels: %4</source>
         <translation>移動後的起始頁碼</translation>
     </message>
     <message>
-        <source>Remove %1 pages and %2 labels from this project? Image files will not be deleted.</source>
-        <translation>從專案移除 %1 頁和 %2 個標籤？不會刪除圖片檔。</translation>
-    </message>
-    <message>
         <source>All pages</source>
         <translation>全部頁面</translation>
     </message>
@@ -2182,6 +2178,14 @@ Labels: %4</source>
 </context>
 <context>
     <name>PreferenceDialog</name>
+    <message>
+        <source>Image review: save issue</source>
+        <translation>圖校：儲存問題</translation>
+    </message>
+    <message>
+        <source>Image review: next issue type</source>
+        <translation>圖校：下一問題類型</translation>
+    </message>
     <message>
         <source>Image review: mark issue</source>
         <translation>圖校：標問題</translation>
@@ -5674,6 +5678,205 @@ Missing images: %2</source>
     <message>
         <source>Cannot save the revision. Check storage and reload the latest record.</source>
         <translation>無法儲存返稿，請檢查儲存空間並重新載入最新紀錄。</translation>
+    </message>
+</context>
+<context>
+    <name>ImageReviewReportService</name>
+    <message>
+        <source>The destination changed or is not a regular file. Choose the file again.</source>
+        <translation>目標檔案已變更或不是一般檔案，請重新選擇。</translation>
+    </message>
+    <message>
+        <source>An image changed. Check the sources and try again.</source>
+        <translation>圖片已變更，請檢查圖源後重試。</translation>
+    </message>
+    <message>
+        <source>Cannot write the report. Check available space or select fewer pages.</source>
+        <translation>無法寫入報告，請檢查可用空間或減少匯出頁數。</translation>
+    </message>
+    <message>
+        <source>No matching issues.</source>
+        <translation>沒有符合條件的問題。</translation>
+    </message>
+    <message>
+        <source>Original unavailable or not aligned</source>
+        <translation>原圖無法使用或無法對齊</translation>
+    </message>
+    <message>
+        <source>Page %1</source>
+        <translation>第 %1 頁</translation>
+    </message>
+    <message>
+        <source>Result evidence unavailable</source>
+        <translation>成圖證據無法使用</translation>
+    </message>
+    <message>
+        <source>Translation link unavailable</source>
+        <translation>譯文關聯失效</translation>
+    </message>
+    <message>
+        <source>Issues: %1   ·   Open: %2   ·   Resolved: %3</source>
+        <translation>%1 處問題   ·   %2 待處理   ·   %3 已解決</translation>
+    </message>
+    <message>
+        <source>Unlinked issues</source>
+        <translation>待關聯問題</translation>
+    </message>
+</context>
+<context>
+    <name>ReviewReportDialog</name>
+    <message>
+        <source>Replace the existing file?</source>
+        <translation>要覆寫現有檔案嗎？</translation>
+    </message>
+    <message>
+        <source>Attachments</source>
+        <translation>附加內容</translation>
+    </message>
+    <message>
+        <source>Categories</source>
+        <translation>問題類別</translation>
+    </message>
+    <message>
+        <source>Current page</source>
+        <translation>目前頁面</translation>
+    </message>
+    <message>
+        <source>Export image review report</source>
+        <translation>匯出圖校報告</translation>
+    </message>
+    <message>
+        <source>Export...</source>
+        <translation>匯出…</translation>
+    </message>
+    <message>
+        <source>Format</source>
+        <translation>檔案格式</translation>
+    </message>
+    <message>
+        <source>Report layout</source>
+        <translation>報告版面</translation>
+    </message>
+    <message>
+        <source>Annotated pages</source>
+        <translation>整頁批註</translation>
+    </message>
+    <message>
+        <source>Issue details</source>
+        <translation>逐項詳圖</translation>
+    </message>
+    <message>
+        <source>Original images (A)</source>
+        <translation>原圖局部（缺成圖時附整頁）</translation>
+    </message>
+    <message>
+        <source>Page overview</source>
+        <translation>整頁定位圖</translation>
+    </message>
+    <message>
+        <source>Page range</source>
+        <translation>指定頁碼</translation>
+    </message>
+    <message>
+        <source>Pages</source>
+        <translation>頁面範圍</translation>
+    </message>
+    <message>
+        <source>Preparing report...</source>
+        <translation>正在產生報告…</translation>
+    </message>
+    <message>
+        <source>Some evidence is unavailable. Use placeholders?</source>
+        <translation>部分證據無法使用，是否用佔位說明代替？</translation>
+    </message>
+    <message>
+        <source>Status</source>
+        <translation>處理狀態</translation>
+    </message>
+    <message>
+        <source>Translations (%1)</source>
+        <translation>已附譯文（%1）</translation>
+    </message>
+</context>
+<context>
+    <name>ReviewReportSheet</name>
+    <message>
+        <source>Continue</source>
+        <translation>繼續</translation>
+    </message>
+    <message>
+        <source>Share PDF</source>
+        <translation>分享 PDF</translation>
+    </message>
+    <message>
+        <source>Share review PDF</source>
+        <translation>分享圖校 PDF</translation>
+    </message>
+</context>
+<context>
+    <name>labelqt::services::ReviewReport</name>
+    <message>
+        <source>Pages: %1 · Issues: %2 · Open: %3</source>
+        <translation>%1 頁 · %2 個問題 · %3 個未解決</translation>
+    </message>
+    <message>
+        <source>All categories</source>
+        <translation>全部類別</translation>
+    </message>
+    <message>
+        <source>All pages</source>
+        <translation>全部頁面</translation>
+    </message>
+    <message>
+        <source>Could not check the images.</source>
+        <translation>無法核驗圖片。</translation>
+    </message>
+    <message>
+        <source>Earlier version: %1</source>
+        <translation>舊稿：%1</translation>
+    </message>
+    <message>
+        <source>Enter page numbers from 1 to %1, e.g. 1,3-5.</source>
+        <translation>請輸入 1 到 %1 之間的頁碼，例如 1,3-5。</translation>
+    </message>
+    <message>
+        <source>Image review report</source>
+        <translation>圖校報告</translation>
+    </message>
+    <message>
+        <source>No translation</source>
+        <translation>不附譯文</translation>
+    </message>
+    <message>
+        <source>Page %1</source>
+        <translation>第 %1 頁</translation>
+    </message>
+    <message>
+        <source>Pages: %1</source>
+        <translation>頁碼：%1</translation>
+    </message>
+    <message>
+        <source>Translation: %1</source>
+        <translation>譯文：%1</translation>
+    </message>
+</context>
+<context>
+    <name>ReviewActionBar</name>
+    <message>
+        <source>Hold A</source>
+        <translation>按住原圖</translation>
+    </message>
+    <message>
+        <source>Hold B</source>
+        <translation>按住成圖</translation>
+    </message>
+    <message>
+        <source>Mark</source>
+        <translation>標記</translation>
+    </message>
+    <message>
+        <source>Next</source>
+        <translation>下一組</translation>
     </message>
 </context>
 </TS>

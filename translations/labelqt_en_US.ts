@@ -2022,10 +2022,6 @@ Labels: %4</translation>
         <translation>First page after moving</translation>
     </message>
     <message>
-        <source>Remove %1 pages and %2 labels from this project? Image files will not be deleted.</source>
-        <translation>Remove %1 pages and %2 labels from this project? Image files will not be deleted.</translation>
-    </message>
-    <message>
         <source>All pages</source>
         <translation>All pages</translation>
     </message>
@@ -2191,6 +2187,14 @@ Labels: %4</translation>
 </context>
 <context>
     <name>PreferenceDialog</name>
+    <message>
+        <source>Image review: save issue</source>
+        <translation>Image review: save issue</translation>
+    </message>
+    <message>
+        <source>Image review: next issue type</source>
+        <translation>Image review: next issue type</translation>
+    </message>
     <message>
         <source>Image review: mark issue</source>
         <translation>Image review: mark issue</translation>
@@ -5687,6 +5691,205 @@ Missing images: %2</translation>
     <message>
         <source>Cannot save the revision. Check storage and reload the latest record.</source>
         <translation>Cannot save the revision. Check storage and reload the latest record.</translation>
+    </message>
+</context>
+<context>
+    <name>ImageReviewReportService</name>
+    <message>
+        <source>The destination changed or is not a regular file. Choose the file again.</source>
+        <translation>The destination changed or is not a regular file. Choose the file again.</translation>
+    </message>
+    <message>
+        <source>An image changed. Check the sources and try again.</source>
+        <translation>An image changed. Check the sources and try again.</translation>
+    </message>
+    <message>
+        <source>Cannot write the report. Check available space or select fewer pages.</source>
+        <translation>Cannot write the report. Check available space or select fewer pages.</translation>
+    </message>
+    <message>
+        <source>No matching issues.</source>
+        <translation>No matching issues.</translation>
+    </message>
+    <message>
+        <source>Original unavailable or not aligned</source>
+        <translation>Original unavailable or not aligned</translation>
+    </message>
+    <message>
+        <source>Page %1</source>
+        <translation>Page %1</translation>
+    </message>
+    <message>
+        <source>Result evidence unavailable</source>
+        <translation>Result evidence unavailable</translation>
+    </message>
+    <message>
+        <source>Translation link unavailable</source>
+        <translation>Translation link unavailable</translation>
+    </message>
+    <message>
+        <source>Issues: %1   ·   Open: %2   ·   Resolved: %3</source>
+        <translation>Issues: %1   ·   Open: %2   ·   Resolved: %3</translation>
+    </message>
+    <message>
+        <source>Unlinked issues</source>
+        <translation>Unlinked issues</translation>
+    </message>
+</context>
+<context>
+    <name>ReviewReportDialog</name>
+    <message>
+        <source>Replace the existing file?</source>
+        <translation>Replace the existing file?</translation>
+    </message>
+    <message>
+        <source>Attachments</source>
+        <translation>Attachments</translation>
+    </message>
+    <message>
+        <source>Categories</source>
+        <translation>Categories</translation>
+    </message>
+    <message>
+        <source>Current page</source>
+        <translation>Current page</translation>
+    </message>
+    <message>
+        <source>Export image review report</source>
+        <translation>Export image review report</translation>
+    </message>
+    <message>
+        <source>Export...</source>
+        <translation>Export...</translation>
+    </message>
+    <message>
+        <source>Format</source>
+        <translation>Format</translation>
+    </message>
+    <message>
+        <source>Report layout</source>
+        <translation>Report layout</translation>
+    </message>
+    <message>
+        <source>Annotated pages</source>
+        <translation>Annotated pages</translation>
+    </message>
+    <message>
+        <source>Issue details</source>
+        <translation>Issue details</translation>
+    </message>
+    <message>
+        <source>Original images (A)</source>
+        <translation>Original images (A)</translation>
+    </message>
+    <message>
+        <source>Page overview</source>
+        <translation>Page overview</translation>
+    </message>
+    <message>
+        <source>Page range</source>
+        <translation>Page range</translation>
+    </message>
+    <message>
+        <source>Pages</source>
+        <translation>Pages</translation>
+    </message>
+    <message>
+        <source>Preparing report...</source>
+        <translation>Preparing report...</translation>
+    </message>
+    <message>
+        <source>Some evidence is unavailable. Use placeholders?</source>
+        <translation>Some evidence is unavailable. Use placeholders?</translation>
+    </message>
+    <message>
+        <source>Status</source>
+        <translation>Status</translation>
+    </message>
+    <message>
+        <source>Translations (%1)</source>
+        <translation>Translations (%1)</translation>
+    </message>
+</context>
+<context>
+    <name>ReviewReportSheet</name>
+    <message>
+        <source>Continue</source>
+        <translation>Continue</translation>
+    </message>
+    <message>
+        <source>Share PDF</source>
+        <translation>Share PDF</translation>
+    </message>
+    <message>
+        <source>Share review PDF</source>
+        <translation>Share review PDF</translation>
+    </message>
+</context>
+<context>
+    <name>labelqt::services::ReviewReport</name>
+    <message>
+        <source>Pages: %1 · Issues: %2 · Open: %3</source>
+        <translation>Pages: %1 · Issues: %2 · Open: %3</translation>
+    </message>
+    <message>
+        <source>All categories</source>
+        <translation>All categories</translation>
+    </message>
+    <message>
+        <source>All pages</source>
+        <translation>All pages</translation>
+    </message>
+    <message>
+        <source>Could not check the images.</source>
+        <translation>Could not check the images.</translation>
+    </message>
+    <message>
+        <source>Earlier version: %1</source>
+        <translation>Earlier version: %1</translation>
+    </message>
+    <message>
+        <source>Enter page numbers from 1 to %1, e.g. 1,3-5.</source>
+        <translation>Enter page numbers from 1 to %1, e.g. 1,3-5.</translation>
+    </message>
+    <message>
+        <source>Image review report</source>
+        <translation>Image review report</translation>
+    </message>
+    <message>
+        <source>No translation</source>
+        <translation>No translation</translation>
+    </message>
+    <message>
+        <source>Page %1</source>
+        <translation>Page %1</translation>
+    </message>
+    <message>
+        <source>Pages: %1</source>
+        <translation>Pages: %1</translation>
+    </message>
+    <message>
+        <source>Translation: %1</source>
+        <translation>Translation: %1</translation>
+    </message>
+</context>
+<context>
+    <name>ReviewActionBar</name>
+    <message>
+        <source>Hold A</source>
+        <translation>Hold A</translation>
+    </message>
+    <message>
+        <source>Hold B</source>
+        <translation>Hold B</translation>
+    </message>
+    <message>
+        <source>Mark</source>
+        <translation>Mark</translation>
+    </message>
+    <message>
+        <source>Next</source>
+        <translation>Next</translation>
     </message>
 </context>
 </TS>

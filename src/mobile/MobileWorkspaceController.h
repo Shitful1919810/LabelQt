@@ -7,6 +7,7 @@
 #include <QSortFilterProxyModel>
 #include <QTimer>
 #include <atomic>
+#include <functional>
 #include <memory>
 
 namespace labelqt::mobile {
@@ -45,7 +46,8 @@ public:
     }
     bool lastExportIsReview() const
     {
-        return m_lastExport.endsWith(".labelqt-qc.json") || m_lastExport.endsWith(".png");
+        return (!m_lastExport.isEmpty() && m_reviewPdf) || m_lastExport.endsWith(".labelqt-qc.json") ||
+               m_lastExport.endsWith(".png");
     }
     QString lastExport() const
     {
@@ -77,6 +79,8 @@ public:
     QString suggestedShareName() const;
     Q_INVOKABLE void clearMessage();
     void showMessage(const QString& message);
+    using PdfExport = std::function<std::expected<QString, QString>(const QString&, const std::function<bool()>&)>;
+    bool startPdfExport(PdfExport exportPdf, bool review);
 signals:
     void changed();
     void incomingChanged();
@@ -118,6 +122,7 @@ private:
     QString m_message;
     QString m_lastExport;
     bool m_busy = false;
+    bool m_reviewPdf{};
     std::shared_ptr<std::atomic_bool> m_reportCancel;
     QUuid m_reviewSession;
     QStringList m_reviewComments;

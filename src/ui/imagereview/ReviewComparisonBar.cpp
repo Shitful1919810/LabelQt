@@ -1,4 +1,5 @@
 #include "ReviewComparisonBar.h"
+#include "core/AppPreferences.h"
 #include "services/imagereview/ImageReviewPair.h"
 #include "ui/ShortcutUtils.h"
 #include "ui/widgets/WorkspaceTools.h"
@@ -82,10 +83,12 @@ bool ReviewComparisonBar::handleKey(const QKeyEvent& key)
     if (!isVisible() || !m_pair.ready() || m_shortcut.isEmpty())
         return false;
     const auto type = key.type();
-    const auto combination = labelqt::ui::normalizedShortcutKeyCombination(key);
+    using labelqt::core::AppPreferences;
+    const auto combination = AppPreferences::imageReviewKey(labelqt::ui::normalizedShortcutKeyCombination(key));
+    const auto shortcut = AppPreferences::imageReviewKey(m_shortcut[0]);
     if (type == QEvent::KeyRelease) {
         // Modifiers may have been released first.
-        if (!m_keyDown || combination.key() != m_shortcut[0].key())
+        if (!m_keyDown || combination.key() != shortcut.key())
             return false;
         if (!key.isAutoRepeat()) {
             m_keyDown = false;
@@ -93,7 +96,7 @@ bool ReviewComparisonBar::handleKey(const QKeyEvent& key)
         }
     }
     else {
-        if (combination != m_shortcut[0])
+        if (combination != shortcut)
             return false;
         if (type == QEvent::KeyPress && !key.isAutoRepeat()) {
             m_keyDown = true;

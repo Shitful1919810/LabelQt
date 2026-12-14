@@ -22,6 +22,8 @@ ReviewSource::Result inspect(ReviewSource source, const ReviewSource::Cancel& ca
     for (auto& page : source.pages) {
         if (cancel->load())
             return std::unexpected(QString{});
+        if (!ReviewPage::portableName(page.name))
+            return std::unexpected(invalid());
         const QFileInfo file(page.path);
         if (!file.isFile() || file.isSymLink() || file.size() > 512LL * 1024 * 1024)
             continue;
@@ -40,6 +42,17 @@ ReviewSource::Result inspect(ReviewSource source, const ReviewSource::Cancel& ca
 }
 
 } // namespace
+
+bool ReviewPage::portableName(const QString& name)
+{
+    if (name.isEmpty() || name.size() > 4096 || name.contains(':') || name.contains('\\') || !name.isValidUtf16() ||
+        std::ranges::any_of(name, [](QChar c) { return c.category() == QChar::Other_Control; }))
+        return false;
+    for (const auto& part : name.split('/'))
+        if (part.isEmpty() || part == "." || part == "..")
+            return false;
+    return true;
+}
 
 ReviewSource::Result ReviewSource::fromInventory(const QString& path, ReviewInventory inventory, const Cancel& cancel,
                                                  const std::shared_ptr<QTemporaryDir>& storage)
@@ -122,8 +135,7 @@ ReviewSource::Result ReviewSource::project(const core::Project& project, int ini
         if (cancel->load())
             return std::unexpected(QString{});
         QString name = QDir::fromNativeSeparators(page.name);
-        if (name.isEmpty() || QDir::isAbsolutePath(name) || name.contains(':') || name.contains('\\') ||
-            name.split('/').contains(".."))
+        if (!ReviewPage::portableName(name))
             name = QString::number(source.pages.size() + 1) + "/" + QFileInfo(page.path).fileName();
         layer.pages.insert(static_cast<int>(source.pages.size()), page.labels);
         source.pages.append({name, page.path, {}, {}, {}});

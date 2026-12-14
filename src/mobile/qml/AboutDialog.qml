@@ -5,8 +5,7 @@ import QtQuick.Layouts
 ScrollDialog {
     objectName: "aboutDialog"
     modal: true
-    anchors.centerIn: parent
-    width: Math.min(parent.width - 32, 440)
+    width: Math.min(safeWidth - 32, 440)
     title: qsTr("About LabelQt")
     standardButtons: Dialog.Close
 

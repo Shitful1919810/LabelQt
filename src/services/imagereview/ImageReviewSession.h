@@ -5,6 +5,7 @@
 #include "ReviewIntake.h"
 #include "ReviewPageList.h"
 #include "ReviewRecord.h"
+#include "ReviewReport.h"
 #include "core/UndoStack.h"
 #include <QUrl>
 #include <algorithm>
@@ -15,6 +16,7 @@ namespace labelqt::services {
 
 class ImageReviewSession final : public QObject {
     Q_OBJECT
+    Q_PROPERTY(ReviewReport* report READ report CONSTANT)
     Q_PROPERTY(ReviewIntake* intake READ intake CONSTANT)
     Q_PROPERTY(bool recheckOnly READ recheckOnly WRITE setRecheckOnly NOTIFY mappingChanged)
     Q_PROPERTY(int recheckCount READ recheckCount NOTIFY mappingChanged)
@@ -51,6 +53,10 @@ public:
     using Loader = std::function<ReviewSource::Result(const ReviewSource::Cancel&)>;
     using Resolver = std::function<Loader(const ReviewOrigin&, bool original)>;
     bool resume(const QString& context, const Resolver& resolve);
+    ReviewReport* report()
+    {
+        return &m_report;
+    }
     ReviewIntake* intake()
     {
         return &m_intake;
@@ -209,6 +215,7 @@ private:
     void updateLabels(bool resetFilter = false);
     void stepHistory(bool forward);
     friend class ReviewFeedback;
+    friend class ReviewReport;
     friend class ReviewIntake;
     void publish(int index, bool reload);
     bool commit(core::ReviewState next, int index);
@@ -230,6 +237,7 @@ private:
     ReviewFeedback m_feedback{*this};
     ReviewPageList m_pages;
     ReviewIntake m_intake{*this};
+    ReviewReport m_report{*this};
     bool m_recheckOnly{};
     QString m_error, m_summary, m_storage, m_draft;
     std::optional<ReviewRecord> m_record;

@@ -12,6 +12,7 @@ class QTemporaryDir;
 namespace labelqt::services {
 
 struct ReviewPage {
+    static bool portableName(const QString& name);
     QString name;
     QString path;
     QByteArray digest;

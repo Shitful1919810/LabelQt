@@ -3288,6 +3288,8 @@ QString MainWindow::preferenceWarningText(const labelqt::core::AppPreferenceWarn
     case AppPreferenceWarningType::FindProjectShortcutInvalid:
     case AppPreferenceWarningType::NextSearchMatchShortcutInvalid:
     case AppPreferenceWarningType::PreviousSearchMatchShortcutInvalid:
+    case AppPreferenceWarningType::ImageReviewSaveIssueShortcutInvalid:
+    case AppPreferenceWarningType::ImageReviewNextCategoryShortcutInvalid:
     case AppPreferenceWarningType::ImageReviewMarkShortcutInvalid:
     case AppPreferenceWarningType::ImageReviewPreviousPageShortcutInvalid:
     case AppPreferenceWarningType::ImageReviewNextPageShortcutInvalid:

@@ -11,7 +11,6 @@ ScrollDialog {
     readonly property bool busy: controller.busy
     signal importRequested()
     parent: Overlay.overlay
-    anchors.centerIn: parent
     width: Math.min(safeWidth - 24, 480)
     property bool revising: false
     property bool missingOnly: false
@@ -230,7 +229,6 @@ ScrollDialog {
     SubmitDialog {
         id: confirm
         parent: Overlay.overlay
-        anchors.centerIn: parent
         width: root.width
         modal: true
         title: qsTr("Remove image pack...")

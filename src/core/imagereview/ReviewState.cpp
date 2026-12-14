@@ -53,6 +53,19 @@ bool ReviewState::valid(int originals, int results) const
     return true;
 }
 
+QVector<int> ReviewState::issueRows() const
+{
+    QHash<int, int> results;
+    for (int i = 0; i < rows.size(); ++i)
+        if (rows.at(i).b >= 0)
+            results.insert(rows.at(i).b, i);
+    QVector<int> indexes;
+    indexes.reserve(issues.size());
+    for (const auto& issue : issues)
+        indexes.append(issue.missing() ? issue.image : results.value(issue.image, -1));
+    return indexes;
+}
+
 bool ReviewState::blocked(const ReviewRow& row) const
 {
     return row.a < 0 || row.b < 0 ||

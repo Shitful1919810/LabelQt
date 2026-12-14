@@ -52,6 +52,8 @@
         "imageReviewMarkShortcut": "M",
         "imageReviewPreviousPageShortcut": "PgUp",
         "imageReviewNextPageShortcut": "PgDown",
+        "imageReviewSaveIssueShortcut": "Ctrl+Return",
+        "imageReviewNextCategoryShortcut": "Tab",
         "nextSearchMatchShortcut": "F3",
         "previousSearchMatchShortcut": "Shift+F3",
         "editLabelTextShortcut": "Return",

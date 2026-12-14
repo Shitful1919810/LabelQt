@@ -65,9 +65,14 @@ void ImageReviewPair::syncFrom(const ReviewViewport& source)
 
 bool ImageReviewPair::similarAspect() const
 {
-    if (!ready())
+    return similarAspect(m_a, m_b);
+}
+
+bool ImageReviewPair::similarAspect(QSizeF first, QSizeF second)
+{
+    if (first.isEmpty() || second.isEmpty())
         return false;
-    const double a = m_a.width() * m_b.height(), b = m_b.width() * m_a.height();
+    const double a = first.width() * second.height(), b = second.width() * first.height();
     // Allow rounding when downscaling or re-encoding a page.
     return std::abs(a - b) <= 0.01 * std::max(a, b);
 }

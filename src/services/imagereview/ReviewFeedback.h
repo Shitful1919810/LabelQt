@@ -32,7 +32,9 @@ public:
         return m_issues;
     }
     QVariantList markers() const;
-    Q_INVOKABLE bool recordPreview();
+    // Returns the saved issue number, or zero on failure.
+    Q_INVOKABLE int recordPreview();
+    Q_INVOKABLE void discardPreview();
     bool passed() const;
     bool canPass() const;
     bool canMark() const;

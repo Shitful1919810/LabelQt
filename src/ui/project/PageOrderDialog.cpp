@@ -133,6 +133,7 @@ void PageOrderDialog::buildUi(int initialPage)
     m_removePageButton = workspaceui::tool(this, "trash-2", tr("Remove selected pages from the project"), true);
     m_movePageUpButton->setText(tr("Up"));
     m_movePageDownButton->setText(tr("Down"));
+    m_removePageButton->setObjectName("removeSelectedPages");
     m_removePageButton->setText(tr("Remove"));
     header->addWidget(m_movePageUpButton);
     header->addWidget(m_movePageDownButton);
@@ -219,7 +220,8 @@ void PageOrderDialog::buildUi(int initialPage)
             [this] { m_pageOrderModel->moveSourceIndexes(selectedPageSourceIndexes(), -1); });
     connect(m_movePageDownButton, &QToolButton::clicked, this,
             [this] { m_pageOrderModel->moveSourceIndexes(selectedPageSourceIndexes(), 1); });
-    connect(m_removePageButton, &QToolButton::clicked, this, &PageOrderDialog::removeSelectedPages);
+    connect(m_removePageButton, &QToolButton::clicked, this,
+            [this] { m_pageOrderModel->removeSourceIndexes(selectedPageSourceIndexes()); });
     connect(m_pageOrderModel, &QAbstractItemModel::modelReset, this, &PageOrderDialog::restorePageSelection);
     if (m_enableImageRename)
         header->addWidget(buildPageMenu());
@@ -575,23 +577,6 @@ void PageOrderDialog::restorePageSelection()
     auto* model = m_pageTable->selectionModel();
     model->select(selection, QItemSelectionModel::ClearAndSelect | QItemSelectionModel::Rows);
     model->setCurrentIndex(selection.first().topLeft(), QItemSelectionModel::NoUpdate);
-}
-
-void PageOrderDialog::removeSelectedPages()
-{
-    const auto sources = selectedPageSourceIndexes();
-    if (sources.isEmpty())
-        return;
-    qsizetype count = 0;
-    for (const int source : sources)
-        count += std::ranges::count_if(m_pageOrderModel->draft().project().images().at(source).labels,
-                                       [](const auto& label) { return !label.isDeleted(); });
-    const auto prompt = tr("Remove %1 pages and %2 labels from this project? Image files will not be deleted.")
-                            .arg(sources.size())
-                            .arg(count);
-    if (QMessageBox::question(this, windowTitle(), prompt, QMessageBox::Yes | QMessageBox::Cancel,
-                              QMessageBox::Cancel) == QMessageBox::Yes)
-        m_pageOrderModel->removeSourceIndexes(sources);
 }
 
 void PageOrderDialog::showRepair(bool folder)

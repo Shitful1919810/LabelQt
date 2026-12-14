@@ -6,7 +6,6 @@ SubmitDialog {
     id: root
     required property var session
     parent: Overlay.overlay
-    anchors.centerIn: parent
     width: Math.min(safeWidth - 24, 500)
     modal: true
     title: qsTranslate("ImageReviewWindow","Pairing")

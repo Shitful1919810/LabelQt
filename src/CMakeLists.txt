@@ -28,6 +28,11 @@ set(LABELQT_SERVICE_SOURCES
     services/imagereview/ReviewIntake.cpp
     services/imagereview/ReviewFeedback.cpp
     services/imagereview/FeedbackImage.cpp
+    services/imagereview/ImageReviewReportService.cpp
+    services/imagereview/ReviewReport.cpp
+    services/imagereview/ReviewReportWriter.cpp
+    services/imagereview/ReviewReportPdf.cpp
+    services/imagereview/ReviewReportHtml.cpp
     services/imagereview/ReviewBookmark.cpp
     services/imagereview/ImageReviewSession.cpp
     services/imagereview/ImageReviewSession.h
@@ -181,6 +186,7 @@ set(LABELQT_UI_SOURCES
     ui/canvas/ImagePageViewController.cpp
     ui/imagereview/ReviewCanvas.cpp
     ui/imagereview/ReviewIssuePanel.cpp
+    ui/imagereview/ReviewReportDialog.cpp
     ui/imagereview/ReviewIntakeDialog.cpp
     ui/imagereview/ReviewComparisonBar.cpp
     ui/imagereview/ReviewPageSidebar.cpp

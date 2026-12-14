@@ -498,6 +498,8 @@ QWidget* PreferenceDialog::createKeyMappingPage(QWidget* parent)
         editor->setObjectName(key);
         editor->setMaximumSequenceLength(1);
         editor->setClearButtonEnabled(true);
+        if (field == &Values::imageReviewNextCategoryShortcut)
+            editor->setFinishingKeyCombinations({}); // Tab is a valid binding here.
     };
     addReview(leftLayout, tr("Image review: hold to compare"), "imageReviewHoldShortcut", &Values::imageReviewHoldShortcut);
     addReview(leftLayout, tr("Image review: mark issue"), "imageReviewMarkShortcut", &Values::imageReviewMarkShortcut);
@@ -505,6 +507,10 @@ QWidget* PreferenceDialog::createKeyMappingPage(QWidget* parent)
               &Values::imageReviewPreviousPageShortcut);
     addReview(rightLayout, tr("Image review: next page"), "imageReviewNextPageShortcut",
               &Values::imageReviewNextPageShortcut);
+    addReview(leftLayout, tr("Image review: save issue"), "imageReviewSaveIssueShortcut",
+              &Values::imageReviewSaveIssueShortcut);
+    addReview(rightLayout, tr("Image review: next issue type"), "imageReviewNextCategoryShortcut",
+              &Values::imageReviewNextCategoryShortcut);
     return keyMappingPage;
 }
 

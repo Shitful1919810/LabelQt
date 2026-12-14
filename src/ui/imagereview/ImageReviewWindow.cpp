@@ -173,7 +173,7 @@ ImageReviewWindow::~ImageReviewWindow()
 
 void ImageReviewWindow::reject()
 {
-    if (m_session.feedback()->marking() || m_issues->editing() || !m_session.feedback()->png().isEmpty()) {
+    if (m_session.feedback()->editing()) {
         m_session.feedback()->cancel();
         return;
     }
@@ -277,6 +277,9 @@ void ImageReviewWindow::setupToolbar(QVBoxLayout* layout)
                           : QCoreApplication::translate("labelqt::services::ReviewFeedback", "Missing result"));
         issues->setVisible(m_session.hasBoth());
         issues->setText(ReviewIssuePanel::tr("Issues (%1)").arg(feedback->issues().size()));
+        issues->setAccessibleName(issues->text());
+        issues->setToolTip(issues->text());
+        mark->setAccessibleName(mark->text());
     };
     connect(feedback, &labelqt::services::ReviewFeedback::changed, this, refreshIssues);
     refreshIssues();
@@ -484,6 +487,7 @@ void ImageReviewWindow::setupNavigation(QVBoxLayout* layout)
 void ImageReviewWindow::applyShortcuts(const labelqt::core::AppPreferences& preferences)
 {
     m_comparison->setShortcut(preferences.imageReviewHoldShortcut());
+    m_issues->setShortcuts(preferences.imageReviewSaveIssueShortcut(), preferences.imageReviewNextCategoryShortcut());
     const auto bind = [](Binding& binding, const QKeySequence& key, const QString& title) {
         binding.sequence = key;
         binding.button->setToolTip(key.isEmpty() ? title : title + " (" + key.toString(QKeySequence::NativeText) + ")");
@@ -509,18 +513,28 @@ bool ImageReviewWindow::eventFilter(QObject* watched, QEvent* event)
         return false;
     const auto& key = *static_cast<QKeyEvent*>(event);
     const auto* focus = QApplication::focusWidget();
-    if (type != QEvent::KeyRelease && (QApplication::activePopupWidget() || qobject_cast<const QComboBox*>(focus) ||
-                                       (focus && focus->testAttribute(Qt::WA_InputMethodEnabled))))
-        return false;
+    if (type != QEvent::KeyRelease) {
+        if (QApplication::activePopupWidget())
+            return false;
+        if (m_issues->handleEditorKey(key)) {
+            event->accept();
+            return true;
+        }
+        if ((focus && m_issues->isAncestorOf(focus) && m_session.feedback()->editing()) ||
+            qobject_cast<const QComboBox*>(focus) || (focus && focus->testAttribute(Qt::WA_InputMethodEnabled)))
+            return false;
+    }
     if (m_comparison->handleKey(key)) {
         event->accept();
         return true;
     }
-    if (type == QEvent::KeyRelease || m_issues->editing() || !m_session.feedback()->png().isEmpty())
+    if (type == QEvent::KeyRelease || (m_session.feedback()->editing() && !m_session.feedback()->marking()))
         return false;
-    const auto combination = labelqt::ui::normalizedShortcutKeyCombination(key);
+    using labelqt::core::AppPreferences;
+    const auto combination = AppPreferences::imageReviewKey(labelqt::ui::normalizedShortcutKeyCombination(key));
     for (const auto* binding : {&m_markIssue, &m_previousPage, &m_nextPage}) {
-        if (binding->sequence.isEmpty() || binding->sequence[0] != combination || !binding->button->isVisible())
+        if (binding->sequence.isEmpty() || AppPreferences::imageReviewKey(binding->sequence[0]) != combination ||
+            !binding->button->isVisible())
             continue;
         event->accept();
         if (type == QEvent::KeyPress && !key.isAutoRepeat() && binding->button->isEnabled())

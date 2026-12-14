@@ -27,18 +27,33 @@ RowLayout {
         required property string iconName
         property bool accent: false
         Layout.fillWidth: true
-        Layout.preferredWidth: 96
+        Layout.preferredWidth: 80
         Layout.minimumWidth: 48
         Layout.minimumHeight: 48
         Layout.fillHeight: true
-        display: bar.compact || (bar.session.hasBoth && bar.width < 345) ? AbstractButton.IconOnly : AbstractButton.TextUnderIcon
+        required property string actionText
+        property string shortText: actionText
+        TextMetrics {
+            id: full
+            text: command.actionText
+            font: command.font
+        }
+        TextMetrics {
+            id: brief
+            text: command.shortText
+            font: command.font
+        }
+        // Keep the command name available to accessibility services even if only its icon fits.
+        text: full.advanceWidth + 4 <= availableWidth ? actionText : shortText
+        display: height < 54 || availableWidth < Math.min(full.advanceWidth, brief.advanceWidth) + 4
+                 ? AbstractButton.IconOnly : AbstractButton.TextUnderIcon
         icon.source: "qrc:/icons/" + iconName + ".svg"
         icon.width: 21
         icon.height: 21
         icon.color: (checked || accent) && enabled ? palette.highlight : palette.buttonText
-        Accessible.name: text
-        ToolTip.text: text
-        ToolTip.visible: hovered && display === AbstractButton.IconOnly
+        Accessible.name: actionText
+        ToolTip.text: actionText
+        ToolTip.visible: hovered && !pressed && (display === AbstractButton.IconOnly || text !== actionText)
         font.pixelSize: 13
         padding: 4
         spacing: 3
@@ -54,21 +69,11 @@ RowLayout {
     }
 
     Command {
-        objectName: "reviewHold"
-        visible: bar.canSwitch && !bar.feedback.marking
-        enabled: bar.pair.ready
-        Layout.preferredWidth: 122
-        iconName: "eye"
-        text: bar.pinned ? qsTranslate("ImageReviewPage", "Hold for result")
-                         : qsTranslate("ImageReviewPage", "Hold for original")
-        onPressedChanged: bar.hold(pressed)
-        onCanceled: bar.hold(false)
-    }
-    Command {
         objectName: "reviewShowLabels"
         visible: bar.hasLabels && !bar.feedback.marking
         iconName: "tags"
-        text: qsTranslate("ImageReviewWindow", "Show labels")
+        shortText: qsTranslate("Main","Labels")
+        actionText: qsTranslate("ImageReviewWindow", "Show labels")
         enabled: bar.originalReady
         checked: bar.pair.showLabels
         onClicked: {
@@ -84,6 +89,7 @@ RowLayout {
         Layout.minimumWidth: 48
         Layout.preferredWidth: bar.hasLabels ? 48 : 128
         Layout.maximumWidth: bar.hasLabels ? (bar.compact ? 54 : 124) : 200
+        Layout.minimumHeight: 48
         Layout.maximumHeight: 48
         leftPadding: 2
         rightPadding: 2
@@ -94,7 +100,7 @@ RowLayout {
             border.color: bar.palette.mid
         }
         model: bar.session.labelSources
-        visible: bar.choosing && (!bar.hasLabels || bar.wide || bar.pinned || !bar.canSwitch)
+        visible: bar.choosing && !bar.feedback.marking && (!bar.hasLabels || bar.wide || bar.pinned || !bar.canSwitch)
         currentIndex: bar.session.labelSource
         flat: true
         Accessible.name: qsTranslate("ImageReviewWindow", "Choose label TXT")
@@ -148,7 +154,8 @@ RowLayout {
         objectName: "reviewMark"
         visible: !bar.reading && bar.session.hasBoth
         iconName: bar.feedback.marking ? "x" : "square-dashed-mouse-pointer"
-        text: bar.feedback.marking ? qsTranslate("ImageReviewWindow","Cancel mark")
+        shortText: bar.feedback.marking ? qsTranslate("ReviewIssuePanel", "Cancel") : bar.session.hasResult ? qsTr("Mark") : actionText
+        actionText: bar.feedback.marking ? qsTranslate("ImageReviewWindow","Cancel mark")
              : bar.session.hasResult ? qsTranslate("ImageReviewWindow","Mark issue")
              : qsTranslate("labelqt::services::ReviewFeedback","Missing result")
         checked: bar.feedback.marking
@@ -159,7 +166,8 @@ RowLayout {
         objectName: "reviewPass"
         visible: !bar.reading && bar.session.hasBoth && !bar.feedback.marking
         iconName: bar.feedback.passed ? "undo-2" : "check"
-        text: bar.feedback.passed ? qsTranslate("ImageReviewWindow","Revoke pass")
+        shortText: bar.feedback.passed ? qsTranslate("Main","Undo") : qsTranslate("ImageReviewWindow","Pass")
+        actionText: bar.feedback.passed ? qsTranslate("ImageReviewWindow","Revoke pass")
              : bar.session.nextIndex >= 0 ? qsTranslate("ImageReviewWindow","Pass and next")
              : qsTranslate("ImageReviewWindow","Pass")
         accent: true
@@ -170,9 +178,22 @@ RowLayout {
         objectName: "reviewNextPage"
         visible: !bar.reading && !bar.feedback.marking && bar.session.pageCount > 1
         iconName: "arrow-right"
-        text: qsTranslate("ImageReviewPage","Next pair")
+        shortText: qsTr("Next")
+        actionText: qsTranslate("ImageReviewPage","Next pair")
         accent: !bar.session.hasBoth
         enabled: bar.session.nextIndex >= 0
         onClicked: bar.session.navigate(bar.session.nextIndex)
+    }
+    Command {
+        objectName: "reviewHold"
+        visible: bar.canSwitch && !bar.feedback.marking
+        enabled: bar.pair.ready
+        Layout.preferredWidth: 116
+        shortText: bar.pinned ? qsTr("Hold B") : qsTr("Hold A")
+        iconName: "eye"
+        actionText: bar.pinned ? qsTranslate("ImageReviewPage", "Hold for result")
+                         : qsTranslate("ImageReviewPage", "Hold for original")
+        onPressedChanged: bar.hold(pressed)
+        onCanceled: bar.hold(false)
     }
 }
