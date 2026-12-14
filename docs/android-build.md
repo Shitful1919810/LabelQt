@@ -115,10 +115,24 @@ cmake --build --preset android-arm64-debug --parallel 8
 "$ANDROID_SDK_ROOT/platform-tools/adb" install -r build/android/arm64-debug/src/mobile/android-build/LabelQtMobile.apk
 ```
 
-本机本次下载的工具位于 `build/android-tools/`，因此可将上述路径分别设为：
+### 一键构建
+
+工具链和子模块就绪后，可在仓库根目录直接执行以下任一命令，替代上面的手动配置和构建：
+
+```bash
+python scripts/devtool.py build-android --preset arm64-relwithdebinfo
+python scripts/devtool.py build-android --preset arm64-debug
+```
+
+脚本优先使用已有环境变量。未设置时，Qt Android、Qt 主机、SDK、JDK 分别使用：
 `build/android-tools/qt/6.10.2/android_arm64_v8a`、`build/android-tools/qt/6.10.2/gcc_64`、
 `build/android-tools/sdk`、`build/android-tools/jdk-17.0.21+9` 的绝对路径。
-这些是被忽略的本机缓存，并非其他开发者必须采用的目录。
+NDK 默认取 SDK 下的 `ndk/27.2.12479018`，Gradle 缓存默认放在 `build/android-tools/gradle`。
+默认设置 `CCACHE_DISABLE=1`、`CMAKE_BUILD_PARALLEL_LEVEL=6`，将 JDK 的 `bin` 加到构建进程的
+`PATH` 前端，不修改当前终端环境。这些工具和缓存不提交仓库。
+
+若沙箱内的 Gradle 报 `FileLockContentionHandler` 和 `Could not determine a usable wildcard IP`，
+可仅为上面的具体构建命令申请沙箱外执行权限。授权前请确认仓库及其构建脚本可信。
 
 应用启动时会创建并解析系统提供的私有数据根目录，统一使用真实路径。
 Android 的 `/data/user/0` 等系统目录可能经过符号链接；这不属于用户文件授权失败。

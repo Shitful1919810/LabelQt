@@ -28,6 +28,15 @@ python scripts/devtool.py check --mode all --preset linux-debug
 python scripts/devtool.py check --mode i18n
 ```
 
+构建 Android ARM64 优化测试包：
+
+```bash
+python scripts/devtool.py build-android --preset arm64-relwithdebinfo
+```
+
+该命令配置 CMake、构建 `apk` 目标并打印产物路径，不安装到设备。调试版使用 `--preset arm64-debug`。
+工具链位置和环境变量见 [Android 构建说明](android-build.md#工具链)。
+
 ## 模块路由
 
 当不确定一个功能应该改哪些文件时，先用 `module-map`：

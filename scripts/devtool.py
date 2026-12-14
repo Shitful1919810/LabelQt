@@ -48,7 +48,7 @@ MODULE_TOPICS = (
         files=("src/mobile/*", "src/mobile/qml/*", "src/platform/android/*", "android/*",
                "android/src/org/labelqt/mobile/*", "src/services/transfer/*", "tests/Mobile*",
                "tests/ProjectTransferTests.cpp", "CMakePresets.json", "scripts/android_benchmark.py",
-               "scripts/test_android_benchmark.py"),
+               "scripts/test_android_benchmark.py", "scripts/devtool.py", "scripts/test_build_android.py"),
         notes=("QML 只发命令；编辑、撤销、校对复用共享服务。",
                "JNI 只复制授权流到私有 inbox；ZIP 服务不得接受 URI 或直接修改活动工程。",
                "主机 QML 测试不能替代 APK 真机、中文 IME 和 QQ 收发验收。"),
@@ -277,9 +277,45 @@ def default_preset() -> str:
     raise SystemExit("Unable to infer a CMake preset for this platform.")
 
 
-def run(command: list[str], cwd: Path) -> None:
-    print("+ " + " ".join(command))
-    subprocess.run(command, cwd=cwd, check=True)
+def run(command: list[str], cwd: Path, *, env: dict[str, str] | None = None) -> None:
+    print("+ " + " ".join(command), flush=True)
+    subprocess.run(command, cwd=cwd, check=True, env=env)
+
+
+def android_environment(repo: Path) -> dict[str, str]:
+    tools = repo / "build" / "android-tools"
+    qt = tools / "qt" / "6.10.2"
+    env = os.environ.copy()
+    env.setdefault("QT_ANDROID_DIR", str(qt / "android_arm64_v8a"))
+    env.setdefault("QT_HOST_PATH", str(qt / "gcc_64"))
+    env.setdefault("ANDROID_SDK_ROOT", str(tools / "sdk"))
+    env.setdefault("ANDROID_NDK_ROOT", str(Path(env["ANDROID_SDK_ROOT"]) / "ndk" / "27.2.12479018"))
+    env.setdefault("JAVA_HOME", str(tools / "jdk-17.0.21+9"))
+    env.setdefault("GRADLE_USER_HOME", str(tools / "gradle"))
+    env.setdefault("CCACHE_DISABLE", "1")
+    env.setdefault("CMAKE_BUILD_PARALLEL_LEVEL", "6")
+    for key in ("QT_ANDROID_DIR", "QT_HOST_PATH", "ANDROID_SDK_ROOT", "ANDROID_NDK_ROOT", "JAVA_HOME"):
+        path = Path(env[key])
+        if not path.is_absolute() or not path.is_dir():
+            raise SystemExit(f"Set {key} to an existing absolute directory (got {path}). See docs/android-build.md.")
+    env["PATH"] = os.pathsep.join((str(Path(env["JAVA_HOME"]) / "bin"), env.get("PATH", os.defpath)))
+    return env
+
+
+def build_android_command(args: argparse.Namespace) -> int:
+    repo = repo_root()
+    env = android_environment(repo)
+    preset = f"android-{args.preset}"
+    try:
+        run(["cmake", "--preset", preset], repo, env=env)
+        run(["cmake", "--build", "--preset", preset], repo, env=env)
+    except subprocess.CalledProcessError as error:
+        return error.returncode
+    apk = repo / "build" / "android" / args.preset / "src/mobile/android-build/LabelQtMobile.apk"
+    if not apk.is_file():
+        raise SystemExit(f"Expected APK not found: {apk}")
+    print(f"APK: {apk}")
+    return 0
 
 
 def check_command(args: argparse.Namespace) -> int:
@@ -635,6 +671,10 @@ def build_parser() -> argparse.ArgumentParser:
     check_parser.add_argument("--mode", choices=("i18n", "fast", "all"), default="fast")
     check_parser.add_argument("--preset", help="CMake preset for --mode all.")
     check_parser.set_defaults(func=check_command)
+
+    android_parser = subparsers.add_parser("build-android", help="Configure and build an ARM64 test APK.")
+    android_parser.add_argument("--preset", required=True, choices=("arm64-relwithdebinfo", "arm64-debug"))
+    android_parser.set_defaults(func=build_android_command)
 
     module_parser = subparsers.add_parser("module-map", help="Find likely files for a task area.")
     module_parser.add_argument("query", nargs="*", help="Topic keywords, for example proofread or automation.")

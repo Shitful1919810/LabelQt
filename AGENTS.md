@@ -31,6 +31,14 @@ python scripts/devtool.py check --mode fast
 python scripts/devtool.py check --mode all --preset linux-debug
 ```
 
+For the optimized ARM64 test APK, run this exact command from the repo root so a narrow
+command approval can be reused. Do not prepend environment assignments or chain commands.
+Gradle's file-lock service may require running this command outside the sandbox.
+
+```bash
+python scripts/devtool.py build-android --preset arm64-relwithdebinfo
+```
+
 When entering an unfamiliar area, use the module router before reading large files:
 
 ```bash
