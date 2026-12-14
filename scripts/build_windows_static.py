@@ -25,9 +25,13 @@ TRIPLET = "x64-windows-static"
 PROJECT = "https://github.com/Shitful1919810/LabelQt"
 
 
-def qt_source(downloads: Path, module: str, version: str, hashes: str, *, fetch: bool) -> Path:
+def qt_source(downloads: Path, module: str, version: str, ports: Path, *, fetch: bool) -> Path:
     if not re.fullmatch(r"\d+\.\d+\.\d+", version):
         raise ValueError(f"Unexpected Qt version: {version}")
+    manifest = ports / module / "port.data.cmake"
+    if not manifest.exists():  # Older vcpkg baselines used one file for all Qt modules.
+        manifest = ports / "qtbase/cmake/qt_port_data.cmake"
+    hashes = manifest.read_text(encoding="utf-8")
     expected = re.search(rf'set\({module}_HASH\s+"([0-9a-f]{{128}})"', hashes)
     if not expected:
         raise ValueError(f"No SHA-512 for {module} in the pinned vcpkg port")
@@ -51,7 +55,6 @@ def qt_source(downloads: Path, module: str, version: str, hashes: str, *, fetch:
 def collect_sources(vcpkg: Path, downloads: Path, destination: Path, *, fetch: bool = False) -> str:
     share = vcpkg / "installed" / TRIPLET / "share"
     ports = vcpkg / "ports"
-    hashes = (ports / "qtbase/cmake/qt_port_data.cmake").read_text(encoding="utf-8")
     destination.mkdir(parents=True)
     shutil.copy2(vcpkg / "triplets" / f"{TRIPLET}.cmake", destination)
     versions = set()
@@ -59,7 +62,7 @@ def collect_sources(vcpkg: Path, downloads: Path, destination: Path, *, fetch: b
         manifest = json.loads((share / module / "vcpkg.spdx.json").read_text(encoding="utf-8"))
         version = next(p["versionInfo"] for p in manifest["packages"] if p["name"] == module).split("#")[0]
         versions.add(version)
-        archive = qt_source(downloads, module, version, hashes, fetch=fetch)
+        archive = qt_source(downloads, module, version, ports, fetch=fetch)
         shutil.copy2(archive, destination)
     if len(versions) != 1:
         raise SystemExit("Qt modules must use the same release.")

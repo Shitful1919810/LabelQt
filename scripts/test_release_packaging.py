@@ -23,18 +23,24 @@ class ReleasePackagingTests(unittest.TestCase):
         source = b"qt source archive"
         hashes = f'set(qtbase_HASH "{hashlib.sha512(source).hexdigest()}")'
         with tempfile.TemporaryDirectory() as work, patch("urllib.request.urlopen") as request:
-            args = Path(work), "qtbase", "6.8.3", hashes
+            downloads = Path(work) / "downloads"
+            downloads.mkdir()
+            port = Path(work) / "ports/qtbase"
+            (port / "cmake").mkdir(parents=True)
+            (port / "port.data.cmake").write_text(hashes)
+            args = downloads, "qtbase", "6.8.3", port.parent
             with self.assertRaises(ValueError):
                 qt_source(*args, fetch=False)
             request.assert_not_called()
             request.return_value = io.BytesIO(b"corrupt")
             with self.assertRaisesRegex(ValueError, "SHA-512"):
                 qt_source(*args, fetch=True)
-            self.assertEqual(list(Path(work).iterdir()), [])
+            self.assertEqual(list(downloads.iterdir()), [])
             request.return_value = io.BytesIO(source)
             archive = qt_source(*args, fetch=True)
             self.assertEqual(archive.read_bytes(), source)
             request.reset_mock()
+            (port / "port.data.cmake").rename(port / "cmake/qt_port_data.cmake")
             self.assertEqual(qt_source(*args, fetch=True), archive)
             archive.write_bytes(b"corrupt")
             with self.assertRaises(ValueError):
