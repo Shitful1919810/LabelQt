@@ -584,6 +584,8 @@ def automation_validate_command(args: argparse.Namespace) -> int:
 
 
 def release_audit_command(args: argparse.Namespace) -> int:
+    from release_packaging import missing_native_licenses
+
     root = args.path.resolve()
     issues: list[str] = []
     if not root.exists():
@@ -599,10 +601,8 @@ def release_audit_command(args: argparse.Namespace) -> int:
         if not native_licenses.is_dir():
             issues.append("Missing native dependency licenses")
         else:
-            for package_name in ("qtbase", "qtkeychain"):
-                package_root = native_licenses / package_name
-                if not package_root.is_dir() or not any(path.is_file() for path in package_root.rglob("*")):
-                    issues.append(f"Missing native dependency license for {package_name}")
+            for package_name in missing_native_licenses(native_licenses):
+                issues.append(f"Missing native dependency license for {package_name}")
         if args.kind == "windows-static-dir":
             for name in ("STATIC_LINKING_NOTICE.txt", "RELINKING.md"):
                 if not (root / name).is_file():
@@ -681,8 +681,8 @@ def build_parser() -> argparse.ArgumentParser:
     check_parser.add_argument("--preset", help="CMake preset for --mode all.")
     check_parser.set_defaults(func=check_command)
 
-    android_parser = subparsers.add_parser("build-android", help="Configure and build an ARM64 test APK.")
-    android_parser.add_argument("--preset", required=True, choices=("arm64-relwithdebinfo", "arm64-debug"))
+    android_parser = subparsers.add_parser("build-android", help="Build an ARM64 APK (Release is unsigned).")
+    android_parser.add_argument("--preset", required=True, choices=("arm64-relwithdebinfo", "arm64-debug", "arm64-release"))
     android_parser.set_defaults(func=build_android_command)
 
     module_parser = subparsers.add_parser("module-map", help="Find likely files for a task area.")

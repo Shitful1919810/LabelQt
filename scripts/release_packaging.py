@@ -4,7 +4,8 @@ import shutil
 from pathlib import Path
 
 
-REQUIRED_NATIVE_LICENSE_PACKAGES = ("qtbase", "qtkeychain")
+REQUIRED_NATIVE_LICENSE_PACKAGES = (("qtbase",), ("qtkeychain-qt6", "qtkeychain"))
+LICENSE_NAMES = {"copyright", "copying", "copying.txt", "license", "license.md", "license.txt"}
 
 
 EXCLUDED_NAMES = {
@@ -118,24 +119,22 @@ def copy_release_notices(repository_root: Path, destination: Path) -> None:
         shutil.copy2(source, licenses_dir / target_name)
 
 
-def package_has_license(source: Path, package_name: str, accepted_names: set[str]) -> bool:
-    package_root = source / package_name
-    return package_root.is_dir() and any(
-        path.is_file() and path.name.lower() in accepted_names
-        for path in package_root.rglob("*")
-    )
+def missing_native_licenses(source: Path) -> list[str]:
+    return [
+        " or ".join(names)
+        for names in REQUIRED_NATIVE_LICENSE_PACKAGES
+        if not any(
+            path.is_file() and path.name.lower() in LICENSE_NAMES
+            for name in names for path in (source / name).rglob("*")
+        )
+    ]
 
 
 def copy_native_dependency_licenses(source: Path, destination: Path) -> int:
     if not source.is_dir():
         raise FileNotFoundError(f"Native dependency license directory does not exist: {source}")
 
-    accepted_names = {"copyright", "copying", "copying.txt", "license", "license.md", "license.txt"}
-    missing_packages = [
-        package_name
-        for package_name in REQUIRED_NATIVE_LICENSE_PACKAGES
-        if not package_has_license(source, package_name, accepted_names)
-    ]
+    missing_packages = missing_native_licenses(source)
     if missing_packages:
         raise FileNotFoundError(
             "Required native dependency license directories are missing or contain no recognized license file: "
@@ -145,7 +144,7 @@ def copy_native_dependency_licenses(source: Path, destination: Path) -> int:
     copied = 0
     target_root = destination / "licenses" / "native"
     for license_path in sorted(path for path in source.rglob("*") if path.is_file()):
-        if license_path.name.lower() not in accepted_names:
+        if license_path.name.lower() not in LICENSE_NAMES:
             continue
         target_path = target_root / license_path.relative_to(source)
         target_path.parent.mkdir(parents=True, exist_ok=True)

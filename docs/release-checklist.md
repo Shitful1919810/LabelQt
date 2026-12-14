@@ -9,8 +9,8 @@
   - tag：`v0.1.0-alpha.2`
   - 标题：`LabelQt v0.1.0-alpha.2`
 - 更新并检查 release note。
-- 确认 `README.md`、`THIRD_PARTY_NOTICES.md` 和 `docs/porting-dependencies.md` 没有与当前构建方式矛盾。
-- 如需发布用户手册，确认 `manual/` 内容与当前功能一致，并准备好必要截图素材。
+- 确认 `README.md`、`readme.txt`、`THIRD_PARTY_NOTICES.md` 和 `docs/porting-dependencies.md` 没有与当前构建方式矛盾。
+- 核对 `manual/style.typ` 中的手册版本、两端界面及示例图片和译文的使用授权。
 
 ## 本地检查
 
@@ -42,12 +42,12 @@ GUI 相关改动应做一次手动 smoke test：
 用户手册由 `manual/` 下的 Typst 子工程生成，不参与主程序 CMake 构建。发布前可运行：
 
 ```bash
-python scripts/build_manual.py --require-screenshots --output dist/LabelQt-v0.1.0-user-manual-zh_CN.pdf
+python scripts/build_manual.py --require-screenshots
 ```
 
-开发预览可使用 `--with-screenshots`，缺图显示占位框；正式发布使用上面的严格模式，缺图时失败且不覆盖原 PDF。
-按 [截图清单](../manual/SCREENSHOTS.md) 补齐 `manual/assets/` 中的素材，用 `--list-missing-screenshots` 查看实时缺图列表。
-合并工程保持纯文字。手册 PDF 作为独立 release 附件上传，不放进 Windows exe 或 Linux RPM。
+核对 [截图来源](../manual/SCREENSHOTS.md)，检查两本 PDF 目录、图注和分页。移动端主机截图不代替真机验收。
+将 `dist/LabelQt-desktop-zh_CN.pdf` 与 `dist/LabelQt-mobile-zh_CN.pdf` 作为独立附件上传，不放进程序包。
+只发布一本时加 `--edition desktop` 或 `--edition mobile`。
 
 ## Windows 动态链接包
 
@@ -85,7 +85,7 @@ Windows zip 应包含：
 - `QT_SOURCE_OFFER.txt`
 - `licenses/` 下的第三方许可证文本
 
-打包脚本会拒绝缺少 `qtbase` 或 `qtkeychain` 许可证目录的依赖清单。仍需人工核对所传目录来自本次构建
+打包脚本会拒绝缺少 `qtbase` 或 `qtkeychain-qt6`（也接受 `qtkeychain`）许可证目录的依赖清单。仍需人工核对所传目录来自本次构建
 实际使用的 vcpkg triplet，并确认其中还包含所有随包分发的传递依赖许可证。
 
 不应包含：

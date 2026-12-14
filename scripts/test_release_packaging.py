@@ -94,6 +94,15 @@ class ReleasePackagingTests(unittest.TestCase):
             self.assertIn("Qt 6.8.3", notice)
             self.assertIn("qt-source.tar.xz", notice)
 
+    def test_vcpkg_qt6_license_directory(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            for package in ("qtbase", "qtkeychain-qt6"):
+                folder = root / "share" / package
+                folder.mkdir(parents=True)
+                (folder / "copyright").write_text("License", encoding="utf-8")
+            self.assertEqual(copy_native_dependency_licenses(root / "share", root / "dest"), 2)
+
     def test_dependency_license_copy_rejects_missing_required_package(self) -> None:
         with tempfile.TemporaryDirectory() as temporary_directory:
             root = Path(temporary_directory)

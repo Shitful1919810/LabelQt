@@ -26,4 +26,4 @@
 
 - `commit-message --title "fix(canvas): 修复标记拖动状态"` 生成初稿；`--staged` 仅看暂存区。补齐实际背景、验证与风险。
 - `release-audit <目录> --kind windows-dir` 检查便携包；静态版用 `windows-static-dir`，Linux 安装根用 `linux-install-root`。结构检查不能替代[发布审查](release-checklist.md)。
-- 用户手册单独执行 `python scripts/build_manual.py`，发布加 `--require-screenshots`。见 [手册构建](../manual/README.md)。
+- `python scripts/build_manual.py` 同时构建两本带截图的 PDF；单独构建加 `--edition desktop` 或 `--edition mobile`。见 [手册构建](../manual/README.md)。

@@ -39,7 +39,7 @@ class AndroidBuildTests(unittest.TestCase):
     def test_presets_and_failure_with_old_apk(self):
         parser = devtool.build_parser()
         env = devtool.android_environment(self.repo)
-        for preset in ("arm64-debug", "arm64-relwithdebinfo"):
+        for preset in ("arm64-debug", "arm64-relwithdebinfo", "arm64-release"):
             args = parser.parse_args(["build-android", "--preset", preset])
             apk = self.repo / "build/android" / preset / "src/mobile/android-build/LabelQtMobile.apk"
             with self.subTest(preset=preset), patch("devtool.repo_root", return_value=self.repo), patch("devtool.run") as run:

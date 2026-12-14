@@ -38,6 +38,15 @@
       "binaryDir": "${sourceDir}/build/android/arm64-debug"
     },
     {
+      "name": "android-arm64-release",
+      "displayName": "Android ARM64 Release APK (unsigned)",
+      "inherits": ["android-arm64-base", "release-base"],
+      "binaryDir": "${sourceDir}/build/android/arm64-release",
+      "cacheVariables": {
+        "QT_ANDROID_DEPLOYMENT_TYPE": "Release"
+      }
+    },
+    {
       "name": "android-arm64-relwithdebinfo",
       "displayName": "Android ARM64 performance test APK (debug signed)",
       "inherits": "android-arm64-base",
@@ -226,6 +235,11 @@
     {
       "name": "android-arm64-debug",
       "configurePreset": "android-arm64-debug",
+      "targets": ["apk"]
+    },
+    {
+      "name": "android-arm64-release",
+      "configurePreset": "android-arm64-release",
       "targets": ["apk"]
     },
     {

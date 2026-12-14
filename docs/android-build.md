@@ -102,6 +102,30 @@ Android 的 `/data/user/0` 等系统目录可能经过符号链接；这不属�
 仅可信的系统根目录在启动边界做此处理，不能对任意导入文件调用路径解析来绕过链接检查。
 ZIP 条目、工程图片引用和工作区内部的链接仍被拒绝。
 
+## ARM64 Release 与签名
+
+Release 同时使用 C++ Release 和 Gradle Release，和下文调试签名的性能测试包不同。
+发布构建不代表已完成预览版的真机验收。先检查根项目版本和 `src/mobile/CMakeLists.txt` 的
+`QT_ANDROID_VERSION_CODE`（每次更新必须递增），按上面的工具链配置环境，使用仓库外的长期密钥签名。
+
+```bash
+python scripts/devtool.py build-android --preset arm64-release
+apk=build/android/arm64-release/src/mobile/android-build/LabelQtMobile.apk
+tools="$ANDROID_SDK_ROOT/build-tools/36.0.0"
+out=dist/LabelQt-v1.0.0-android-arm64.apk
+mkdir -p dist
+"$tools/zipalign" -c -P 16 4 "$apk"
+"$tools/apksigner" sign --ks "$HOME/.local/share/LabelQt/signing/labelqt.p12" --out "$out" "$apk"
+"$tools/apksigner" verify --verbose --print-certs "$out"
+"$tools/zipalign" -c -P 16 4 "$out"
+"$tools/aapt" dump badging "$out"
+```
+
+使用交互式密码提示，不在命令行传明文密码。自行重建可用自己的密钥，替换上面的路径；
+修改 Qt 后指定重建的 `QT_ANDROID_DIR` 和配套主机工具，在新构建目录重新配置。
+发布时核对签名证书指纹、ELF 对齐和下方验收项。密钥及密码应分开备份，不提交，不随包分发。
+不同签名无法直接覆盖旧包，先导出 ZIP、图校记录并保留两套图源，确认备份可用再处理旧安装。
+
 ## 优化版与真机帧率基准
 
 沿用上面的 SDK 环境变量，单独构建测试 APK：
@@ -197,7 +221,7 @@ Android 则只复制得到授权的内容，不推测 URI 的真实磁盘路径�
 ## 发布前门槛
 
 至少一台手机、一台平板和两种中文输入法；检查深浅色、大字体、分屏、低内存、慢存储、键鼠和 TalkBack。
-升级保留工作区，不兼容版本不得覆盖。补齐移动手册，明确副本、分享、备份恢复和卸载风险。
+升级保留工作区，不兼容版本不得覆盖。对照真机核验[移动端手册](../manual/mobile.typ)的副本、分享、备份和卸载说明。
 检查签名、最终 Manifest 权限和 FileProvider 授权范围。
 
 必须补齐完整功能、恢复草稿、真机交互和资源压力测试，检查 APK 中每个 `.so` 的 16 KiB ELF 对齐与 ZIP 对齐，

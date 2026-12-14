@@ -8,7 +8,7 @@
 - [ ] 隔离 Android 文件提供器阻塞的 query/open/read，避免一个不返回的请求拖住接收队列；线程中断不保证取消。
 - [ ] 复核 Qt Quick 首次加载内嵌 PNG 的跨线程 QObject 警告（Qt 6.11.2 OpenGL 渲染线程，`QQuickPixmapReader` 与 GUI 线程的引擎）。对照 Android Qt 6.10.2，不隐藏预热或屏蔽警告。
 - [ ] 补充 [diff](docs/proofreading-diff.md) 的 Unicode 模糊测试、长段落基准和跨平台回归；优化图片缓存、预加载和内存上限。
-- [ ] 验证原版 LabelPlus 往返、Windows 与 KDE 高 DPI、四语言及深浅色；补齐[手册截图](manual/SCREENSHOTS.md)，检查打包、安装与许可。
+- [ ] 验证原版 LabelPlus 往返、Windows 与 KDE 高 DPI、四语言及深浅色；确认[手册截图](manual/SCREENSHOTS.md)中示例素材的发布授权，检查打包、安装与许可。
 - [ ] 对表格、底部和临时编辑器分别验证输入后立即运行或取消脚本、外部重载时的草稿保护。
 
 ## 图校验收
@@ -25,7 +25,7 @@
 - [ ] 分块显示大图、标签多选与排序、剪贴板、选区截图、替换、多组筛选及选择图片新建。
 - [ ] 页面管理、重命名与补图、合并、外部比较与人工配对、独立 TXT/HTML 导出、偏好设置。
 - [ ] 真机验证 QQ 冷热启动、中文 IME、多指、后台强杀、低内存和升级；60 Hz / 高刷设备做 system 与 auto 对照，检查省电与前后台恢复。
-- [ ] 补充正式移动版手册；核验签名、16 KiB 对齐、依赖许可与重建说明。
+- [ ] 用 Android 真机复核[移动端手册](manual/mobile.typ)并更新截图；核验签名、16 KiB 对齐、依赖许可与重建说明。
 
 ## 后续功能
 

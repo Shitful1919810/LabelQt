@@ -35,6 +35,20 @@ class ManualBuildTests(unittest.TestCase):
             (assets / "b.png").mkdir()
             self.assertEqual(build_manual.partition_screenshots(files, assets), (["a.png"], ["b.png"]))
 
+    def test_default_build_preflights_both_books(self):
+        for second in ([], ["missing.png"]):
+            with self.subTest(second=second), tempfile.TemporaryDirectory() as directory:
+                with patch.object(build_manual, "repo_root", return_value=Path(directory)), \
+                     patch.object(build_manual.shutil, "which", return_value="typst"), \
+                     patch.object(build_manual, "referenced_screenshots", side_effect=[[], second]), \
+                     patch.object(build_manual.subprocess, "run") as compile_call, \
+                     patch("sys.argv", ["build_manual.py"]), \
+                     contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+                    status = build_manual.main()
+                self.assertEqual(status, 1 if second else 0)
+                outputs = [Path(call.args[0][-1]).name for call in compile_call.call_args_list]
+                self.assertEqual(outputs, [] if second else ["LabelQt-desktop-zh_CN.pdf", "LabelQt-mobile-zh_CN.pdf"])
+
     def test_partial_strict_and_listing_modes(self):
         for mode in ("--with-screenshots", "--require-screenshots", "--list-missing-screenshots"):
             with self.subTest(mode=mode), tempfile.TemporaryDirectory() as directory:
@@ -56,7 +70,6 @@ class ManualBuildTests(unittest.TestCase):
                 if mode == "--with-screenshots":
                     command = compile_call.call_args.args[0]
                     self.assertIn('screenshot-files=["a.png"]', command)
-                    self.assertIn("screenshots=true", command)
                 else:
                     compile_call.assert_not_called()
 

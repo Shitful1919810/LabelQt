@@ -1,54 +1,33 @@
-# LabelQt 用户手册子工程
+# LabelQt 中文使用手册
 
-这里存放使用 Typst 编写的 LabelQt 用户手册。手册面向普通用户，不参与主程序 CMake 构建。
+两本手册以同一份译稿为例，分别介绍电脑端和移动端的操作。示例中，第 5 条译文及其校对批注可在两端查看。
 
-当前 PDF 介绍桌面 Widgets 版，截图和鼠标/快捷键操作不适用于 Android 触控界面。
-移动技术预览请阅读 [Android 使用说明](../docs/android-user-guide.md)；
-APK 构建与协作约定分别见 [Android 构建](../docs/android-build.md) 和
-[Android 开发](../docs/android-development.md)。当前不生成独立的 Android PDF。
+| 手册 | 主要内容 | Typst 入口 | 输出到 dist/ |
+| --- | --- | --- | --- |
+| 电脑端 | 打标、查找替换、页序与缺图、校对、工程比对、图校和返稿 | [main.typ](main.typ) | `LabelQt-desktop-zh_CN.pdf` |
+| 移动端 | 导入、触摸编辑、校对与分享、图校记录交接 | [mobile.typ](mobile.typ) | `LabelQt-mobile-zh_CN.pdf` |
 
-## 构建
+PDF 随版本在 [Releases](https://github.com/Shitful1919810/LabelQt/releases) 单独提供时可直接下载。源码、[共用版式](style.typ)和 [PNG 素材](assets/) 都在这里，不依赖外部图床。
 
-仓库根目录执行：
+## 本地生成
 
-```bash
+在仓库根目录运行。需要 Typst 0.14 以上（验证版本 0.14.2）、Python 3.10+、思源黑体和思源宋体的静态字体（字体族 Source Han Sans、Source Han Serif）。拉丁字符备选 DejaVu Sans、DejaVu Serif，等宽用 DejaVu Sans Mono。可用 `typst fonts` 核对。不需要 Qt 或 CMake。
+
+```sh
 python scripts/build_manual.py
 ```
 
-也可以直接调用 Typst：
+默认检查两本书引用的截图，缺图会在写入 PDF 前停止。只编译一本，任选一条：
 
-```bash
-typst compile manual/main.typ dist/LabelQt-user-manual-zh_CN.pdf
+```sh
+python scripts/build_manual.py --edition desktop
+python scripts/build_manual.py --edition mobile --output dist/phone.pdf
 ```
 
-手册默认使用思源宋体作为正文、思源黑体作为标题。Typst 识别的字体名通常为 `Source Han Serif` 和
-`Source Han Sans`；如果系统未安装，会回退到 Noto CJK 或系统可用字体。
+只给 `--output` 时按电脑端处理。也能直接用 `typst compile manual/main.typ desktop.pdf` 或 `typst compile manual/mobile.typ mobile.pdf`。
 
-## 截图
+## 更新
 
-手册源文件中保留了截图占位。准备发布 PDF 前，将实际截图放入 `manual/assets/`，并按
-[`SCREENSHOTS.md`](SCREENSHOTS.md) 中的清单命名。清单只供准备素材，不进入用户 PDF。
-
-当前第一版即使没有截图也能正常编译，PDF 中会显示占位框。
-
-当前手册截图来自 Fedora 44 KDE。其他平台或主题下，窗口装饰、控件外观和配色可能不同。
-
-截图准备好后，可启用真实截图构建：
-
-```bash
-python scripts/build_manual.py --with-screenshots
-```
-
-可以分批补图：此模式使用已有图片，缺失图片保留带文件名的占位框。新增 PNG 后重新构建即可，
-无需修改图片清单或 Typst 开关。README 直接引用同一目录中的三张概览图，不另存副本。
-
-```bash
-# 只列出缺图，不生成 PDF
-python scripts/build_manual.py --list-missing-screenshots
-# 正式发布：启用截图并要求全部齐全，缺图时不覆盖原 PDF
-python scripts/build_manual.py --require-screenshots
-```
-
-截图引用以各章节的 `screenshot()` 调用为准。构建脚本通过 Typst metadata 查询收集文件名，
-将已存在的文件列表传给排版层，不用正则扫描源码或维护第二份可用文件名单。
-直接执行上述裸 `typst compile` 命令只生成占位版本；需要真实截图时使用 Python 构建入口。
+- 版本号和版式集中在 [style.typ](style.typ)。换版先核对软件版本；这里的版本号不会修改程序或安装包。
+- 画面、文件来源和复拍步骤见 [截图说明](SCREENSHOTS.md)。用 `--list-missing-screenshots` 查缺图，写作时用 `--with-screenshots` 允许缺图占位。
+- 发布前运行 `python scripts/build_manual.py --require-screenshots`，翻看两本 PDF，检查目录、换页与截图清晰度。生成物留在 `dist/`，无需提交。

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build the LabelQt user manual with Typst."""
+"""Build the desktop and Android LabelQt handbooks with Typst."""
 
 from __future__ import annotations
 
@@ -17,7 +17,7 @@ def repo_root() -> Path:
 
 def referenced_screenshots(typst: str, source: Path) -> list[str]:
     result = subprocess.run(
-        [typst, "query", str(source), "<manual-screenshot>", "--field", "value"],
+        [typst, "query", "--input", "screenshot-files=[]", str(source), "<manual-screenshot>", "--field", "value"],
         check=True, stdout=subprocess.PIPE, text=True,
     )
     files = json.loads(result.stdout)
@@ -36,13 +36,10 @@ def partition_screenshots(files: list[str], assets: Path) -> tuple[list[str], li
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Build the LabelQt Typst user manual.")
-    parser.add_argument(
-        "--output",
-        type=Path,
-        default=repo_root() / "dist" / "LabelQt-user-manual-zh_CN.pdf",
-        help="Output PDF path. Defaults to dist/LabelQt-user-manual-zh_CN.pdf.",
-    )
+    parser = argparse.ArgumentParser(description=__doc__)
+    sources = {"desktop": "main.typ", "mobile": "mobile.typ"}
+    parser.add_argument("--edition", choices=sources, help="Build one book instead of both.")
+    parser.add_argument("--output", type=Path, help="Custom PDF path for a single book (default: desktop).")
     parser.add_argument(
         "--typst",
         default="typst",
@@ -72,31 +69,34 @@ def main() -> int:
         return 1
 
     root = repo_root()
-    source = root / "manual" / "main.typ"
-    available = []
-    if args.with_screenshots or args.require_screenshots or args.list_missing_screenshots:
-        available, missing = partition_screenshots(referenced_screenshots(typst, source), root / "manual" / "assets")
-        print(f"Screenshots: {len(available)} available, {len(missing)} missing.")
+    editions = [args.edition or "desktop"] if args.edition or args.output else list(sources)
+    jobs = []
+    incomplete = False
+    for edition in editions:
+        source = root / "manual" / sources[edition]
+        output = root / (args.output or f"dist/LabelQt-{edition}-zh_CN.pdf")
+        available, missing = partition_screenshots(
+            referenced_screenshots(typst, source), root / "manual" / "assets"
+        )
+        print(f"{edition}: {len(available)} available, {len(missing)} missing.")
         for file in missing:
             print(f"  manual/assets/{file}")
-        if args.require_screenshots and missing:
-            print("Required screenshots are missing; the output PDF has not been changed.", file=sys.stderr)
-            return 1
-        if args.list_missing_screenshots:
-            return 0
-    output = args.output
-    if not output.is_absolute():
-        output = root / output
-    output.parent.mkdir(parents=True, exist_ok=True)
+        incomplete |= bool(missing)
+        jobs.append((source, output, available))
 
-    command = [typst, "compile"]
-    if args.with_screenshots or args.require_screenshots:
-        command.extend(["--input", "screenshots=true"])
-        command.extend(["--input", "screenshot-files=" + json.dumps(available)])
-    command.extend([str(source), str(output)])
-    print("+ " + " ".join(command))
-    subprocess.run(command, cwd=root, check=True)
-    print(f"Built {output}")
+    if incomplete and (args.require_screenshots or not (args.with_screenshots or args.list_missing_screenshots)):
+        print("Required screenshots are missing; no PDFs changed.", file=sys.stderr)
+        return 1
+    if args.list_missing_screenshots:
+        return 0
+
+    for source, output, available in jobs:
+        output.parent.mkdir(parents=True, exist_ok=True)
+        command = [typst, "compile"]
+        if args.with_screenshots:
+            command.extend(["--input", "screenshot-files=" + json.dumps(available)])
+        subprocess.run([*command, str(source), str(output)], cwd=root, check=True)
+        print(f"Built {output}")
     return 0
 
 

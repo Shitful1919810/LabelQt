@@ -278,6 +278,7 @@ qt_add_executable(LabelQt
 )
 
 target_link_libraries(LabelQt PRIVATE LabelQtDesktop)
+target_compile_definitions(LabelQt PRIVATE LABELQT_VERSION="${PROJECT_VERSION}")
 
 if(TARGET Qt6::Svg)
     target_link_libraries(LabelQt PRIVATE Qt6::Svg)

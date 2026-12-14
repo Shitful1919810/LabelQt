@@ -24,7 +24,7 @@ CMake 会把根目录 `preference.json` 和 `scripts/official` 同步到构建�
 
 ## 用户手册子工程
 
-[manual/](../manual/README.md) 使用 Typst，独立于 CMake。运行 `python scripts/build_manual.py` 构建 PDF。
+[manual/](../manual/README.md) 独立于 CMake。`main.typ` 和 `mobile.typ` 分别是电脑端和移动端入口，共用 `style.typ` 与 `assets/`。运行 `python scripts/build_manual.py` 将两本 PDF 输出到 `dist/`。
 
 ## 推荐阅读顺序
 
