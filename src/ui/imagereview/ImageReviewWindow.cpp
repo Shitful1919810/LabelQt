@@ -1,6 +1,7 @@
 #include "ImageReviewWindow.h"
 #include "ReviewCanvas.h"
 #include "ReviewComparisonBar.h"
+#include "ReviewIntakeDialog.h"
 #include "ReviewIssuePanel.h"
 #include "ReviewPageSidebar.h"
 #include "ReviewPairingDialog.h"
@@ -111,6 +112,15 @@ ImageReviewWindow::ImageReviewWindow(const labelqt::core::AppPreferences& prefer
     });
     layout->addWidget(workspaceui::divider(this, Qt::Horizontal));
     setupNavigation(layout);
+    connect(
+        m_session.intake(), &labelqt::services::ReviewIntake::ready, this,
+        [this] {
+            if (isVisible())
+                ReviewIntakeDialog::preview(this, *m_session.intake());
+            else
+                m_session.intake()->discard();
+        },
+        Qt::QueuedConnection);
     applyShortcuts(preferences);
     // Holding compare hides one canvas and can transfer focus before the release.
     installEventFilter(this);
@@ -279,8 +289,15 @@ void ImageReviewWindow::setupToolbar(QVBoxLayout* layout)
     auto* redo = menu->addAction(workspaceui::icon("redo-2", palette()), tr("Redo review edit"), &m_session,
                                  &ImageReviewSession::redo);
     menu->addSeparator();
-    menu->addAction(workspaceui::icon("folder-open", palette()), tr("Open record..."), this,
-                    [this] { chooseRecord(false); });
+    auto* openRecord = menu->addAction(workspaceui::icon("folder-open", palette()), tr("Open record..."), this,
+                                       [this] { chooseRecord(false); });
+    auto* history = menu->addAction(workspaceui::icon("history", palette()), ReviewIntakeDialog::tr("Recovery copies"),
+                                    this, [this] { ReviewIntakeDialog::history(this, *m_session.intake()); });
+    connect(menu, &QMenu::aboutToShow, this, [this, history, openRecord] {
+        const bool available = !m_session.feedback()->editing() && !m_session.intake()->pending();
+        openRecord->setEnabled(available);
+        history->setEnabled(available && !m_session.intake()->copies().isEmpty());
+    });
     auto* save = add("save", tr("Save a copy..."));
     connect(save, &QToolButton::clicked, this, [this] { chooseRecord(true); });
     const auto refresh = [this, options, undo, redo, save] {
@@ -324,6 +341,21 @@ void ImageReviewWindow::setupPane(QHBoxLayout* panes, Pane& pane, const labelqt:
 #ifdef LABELQT_DESKTOP_ARCHIVES
     add("file-archive", tr("Archive..."), Input::Archive);
 #endif
+    if (!original) {
+        menu->addSeparator();
+        auto* revisions = menu->addMenu(ReviewIntakeDialog::tr("Load revisions"));
+        const auto addRevision = [this, revisions](const QString& name, Input input) {
+            revisions->addAction(name, this, [this, input] { chooseImage(false, input, true); });
+        };
+        addRevision(tr("Image files..."), Input::Files);
+        addRevision(tr("Folder..."), Input::Directory);
+#ifdef LABELQT_DESKTOP_ARCHIVES
+        addRevision(tr("Archive..."), Input::Archive);
+#endif
+        connect(menu, &QMenu::aboutToShow, this, [this, revisions] {
+            revisions->setEnabled(m_session.hasBoth() && !m_session.loading() && !m_session.feedback()->editing());
+        });
+    }
     pane.title = new workspaceui::Caption(pane.panel);
     header->addWidget(pane.title, 1);
     if (original) {
@@ -418,9 +450,9 @@ void ImageReviewWindow::setupNavigation(QVBoxLayout* layout)
     const auto refreshPass = [this, pass, feedback] {
         pass->setVisible(m_session.hasBoth());
         pass->setEnabled(feedback->canPass());
-        pass->setText(feedback->passed()                              ? tr("Revoke pass")
-                      : m_session.index() + 1 < m_session.pageCount() ? tr("Pass and next")
-                                                                      : tr("Pass"));
+        pass->setText(feedback->passed()           ? tr("Revoke pass")
+                      : m_session.nextIndex() >= 0 ? tr("Pass and next")
+                                                   : tr("Pass"));
     };
     connect(feedback, &labelqt::services::ReviewFeedback::changed, this, refreshPass);
     refreshPass();
@@ -431,12 +463,12 @@ void ImageReviewWindow::setupNavigation(QVBoxLayout* layout)
     layout->addWidget(error);
     connect(cancel, &QToolButton::clicked, &m_session, &ImageReviewSession::cancel);
     connect(correct, &QPushButton::clicked, this, [this] { showReviewPairing(this, m_session); });
-    connect(previous, &QToolButton::clicked, this, [this] { m_session.navigate(m_session.index() - 1); });
-    connect(next, &QToolButton::clicked, this, [this] { m_session.navigate(m_session.index() + 1); });
+    connect(previous, &QToolButton::clicked, this, [this] { m_session.navigate(m_session.previousIndex()); });
+    connect(next, &QToolButton::clicked, this, [this] { m_session.navigate(m_session.nextIndex()); });
     const auto refresh = [this, position, previous, next, error, cancel, correct, summary] {
         position->setText(QStringLiteral("%1 / %2").arg(m_session.index() + 1).arg(m_session.pageCount()));
-        previous->setEnabled(m_session.index() > 0);
-        next->setEnabled(m_session.index() + 1 < m_session.pageCount());
+        previous->setEnabled(m_session.previousIndex() >= 0);
+        next->setEnabled(m_session.nextIndex() >= 0);
         summary->setText(m_session.summary());
         summary->setToolTip(m_session.summary());
         error->setText(m_session.error());
@@ -558,16 +590,20 @@ void ImageReviewWindow::chooseRecord(bool save)
             path += ".labelqt-qc.json";
         m_session.exportRecord(path);
     }
-    else if (!m_session.hasVerdicts() ||
-             QMessageBox::question(this, tr("Open record..."),
-                                   tr("Replace local pairing, issues and page checks with this record?"),
-                                   QMessageBox::Yes | QMessageBox::No, QMessageBox::No) == QMessageBox::Yes)
-        m_session.importRecord(path);
+    else
+        m_session.intake()->open(path);
 }
 
-void ImageReviewWindow::chooseImage(bool original, Input input)
+void ImageReviewWindow::chooseImage(bool original, Input input, bool revision)
 {
     using namespace labelqt::services;
+    const auto submit = [&](ReviewOrigin origin) {
+        auto load = desktopLoader(origin, original);
+        if (revision)
+            m_session.loadRevision(std::move(load), std::move(origin));
+        else
+            m_session.load(original, std::move(load), std::move(origin));
+    };
     const auto scope = original ? FileDialogScope::ReviewOriginal : FileDialogScope::ReviewResult;
     const SessionStateStore store;
     const auto title = original ? tr("A: Original...") : tr("B: Result...");
@@ -576,8 +612,7 @@ void ImageReviewWindow::chooseImage(bool original, Input input)
         const auto dir = QFileDialog::getExistingDirectory(this, title, folder);
         if (!dir.isEmpty()) {
             store.saveLastFileDialogPath(scope, dir);
-            const ReviewOrigin origin{ReviewOrigin::Directory, {dir}};
-            m_session.load(original, desktopLoader(origin, original), origin);
+            submit({ReviewOrigin::Directory, {dir}});
         }
         return;
     }
@@ -587,7 +622,7 @@ void ImageReviewWindow::chooseImage(bool original, Input input)
             this, title, folder, tr("Archives (%1)").arg("*.zip *.7z *.rar *.tar *.tar.gz *.tgz *.cbz *.cbr *.cb7"));
         if (!path.isEmpty()) {
             store.saveLastFileDialogPath(scope, path);
-            openArchive(original, path);
+            submit({ReviewOrigin::Archive, {path}});
         }
         return;
     }
@@ -596,7 +631,7 @@ void ImageReviewWindow::chooseImage(bool original, Input input)
         this, title, folder, tr("Images (%1)").arg(ProjectCreationService::supportedImageNameFilters().join(' ')));
     if (!paths.isEmpty()) {
         store.saveLastFileDialogPath(scope, paths.first());
-        openImages(original, paths);
+        submit({ReviewOrigin::Files, paths});
     }
 }
 

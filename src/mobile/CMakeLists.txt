@@ -79,6 +79,7 @@ target_compile_definitions(LabelQtMobile PRIVATE LABELQT_MOBILE_VERSION="${LABEL
 set_source_files_properties(qml/Main.qml PROPERTIES QT_RESOURCE_ALIAS Main.qml)
 set_source_files_properties(qml/ProjectCanvas.qml PROPERTIES QT_RESOURCE_ALIAS ProjectCanvas.qml)
 set_source_files_properties(qml/IncomingFileDialog.qml PROPERTIES QT_RESOURCE_ALIAS IncomingFileDialog.qml)
+set_source_files_properties(qml/ReviewIntakeSheet.qml PROPERTIES QT_RESOURCE_ALIAS ReviewIntakeSheet.qml)
 set_source_files_properties(qml/ReviewSources.qml PROPERTIES QT_RESOURCE_ALIAS ReviewSources.qml)
 set_source_files_properties(qml/ReviewPairing.qml PROPERTIES QT_RESOURCE_ALIAS ReviewPairing.qml)
 set_source_files_properties(qml/ReviewIssues.qml PROPERTIES QT_RESOURCE_ALIAS ReviewIssues.qml)
@@ -104,7 +105,7 @@ qt_add_qml_module(LabelQtMobile
         qml/ImageReviewPage.qml qml/ReviewPageList.qml qml/ReviewIssues.qml qml/ReviewActionBar.qml
         qml/WorkspaceNavigation.qml qml/LabelList.qml qml/LabelEditor.qml
         qml/IncomingFileDialog.qml
-        qml/ReviewSources.qml
+        qml/ReviewIntakeSheet.qml qml/ReviewSources.qml
         qml/ReviewPairing.qml
         qml/ScrollDialog.qml qml/AboutDialog.qml qml/InspectionPanel.qml qml/ReviewNotesPanel.qml qml/ReviewNoteDialog.qml
 )

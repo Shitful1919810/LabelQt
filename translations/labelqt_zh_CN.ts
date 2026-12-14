@@ -4974,16 +4974,16 @@ Missing images: %2</source>
 <context>
     <name>ReviewPageSidebar</name>
     <message>
+        <source>Recheck (%1)</source>
+        <translation>待复查 (%1)</translation>
+    </message>
+    <message>
         <source>All pages</source>
         <translation>全部页面</translation>
     </message>
 </context>
 <context>
     <name>ImageReviewWindow</name>
-    <message>
-        <source>Replace local pairing, issues and page checks with this record?</source>
-        <translation>使用这份记录替换本机的配页、问题和通过状态？</translation>
-    </message>
     <message>
         <source>Mark issue</source>
         <translation>标问题</translation>
@@ -5201,6 +5201,10 @@ Missing images: %2</source>
 <context>
     <name>labelqt::services::ImageReviewSession</name>
     <message>
+        <source>[Recheck] </source>
+        <translation>[复查] </translation>
+    </message>
+    <message>
         <source>[%1 open] </source>
         <translation>[未结 %1] </translation>
     </message>
@@ -5263,12 +5267,24 @@ Missing images: %2</source>
 <context>
     <name>labelqt::mobile::MobileImageReview</name>
     <message>
+        <source>Reopen the review and select the record again.</source>
+        <translation>请重新进入图校并选择记录。</translation>
+    </message>
+    <message>
         <source>Clear the image sources before removing this image pack.</source>
         <translation>请先清空图源，再移除此图包。</translation>
     </message>
 </context>
 <context>
     <name>ReviewSources</name>
+    <message>
+        <source>Share record</source>
+        <translation>分享记录</translation>
+    </message>
+    <message>
+        <source>Records include file names and notes, not images.</source>
+        <translation>记录包含文件名和说明，不含图片。</translation>
+    </message>
     <message>
         <source>Clear sources</source>
         <translation>清空图源</translation>
@@ -5429,6 +5445,22 @@ Missing images: %2</source>
 <context>
     <name>labelqt::services::ReviewFeedback</name>
     <message>
+        <source> · Earlier position</source>
+        <translation> · 旧稿位置</translation>
+    </message>
+    <message>
+        <source> · Unlinked</source>
+        <translation> · 待关联</translation>
+    </message>
+    <message>
+        <source>Saving will attach this issue to the current result page.</source>
+        <translation>保存将把该问题关联到当前成图。</translation>
+    </message>
+    <message>
+        <source>Select a result page to reattach this issue.</source>
+        <translation>请选择成图页，再关联这条问题。</translation>
+    </message>
+    <message>
         <source>Unsuitable font</source>
         <translation>字体不合适</translation>
     </message>
@@ -5545,6 +5577,103 @@ Missing images: %2</source>
     <message>
         <source>Share image</source>
         <translation>仅分享图片</translation>
+    </message>
+</context>
+<context>
+    <name>ReviewRevision</name>
+    <message>
+        <source>%1 to recheck · %2 unchanged</source>
+        <translation>待复查 %1 页 · 未变 %2 页</translation>
+    </message>
+    <message>
+        <source>%1 issues</source>
+        <translation>%1 个问题</translation>
+    </message>
+    <message>
+        <source>Changed</source>
+        <translation>已修改</translation>
+    </message>
+    <message>
+        <source>Added</source>
+        <translation>新增</translation>
+    </message>
+    <message>
+        <source>Previously passed</source>
+        <translation>原已通过</translation>
+    </message>
+    <message>
+        <source>Renamed</source>
+        <translation>已改名</translation>
+    </message>
+    <message>
+        <source>Missing</source>
+        <translation>缺失</translation>
+    </message>
+    <message>
+        <source>The images cannot be matched safely. Check the original and result sources.</source>
+        <translation>无法可靠匹配图片，请检查原图和成图来源。</translation>
+    </message>
+    <message>
+        <source>Some patch images have no unique match. Use matching file names or load a full set.</source>
+        <translation>部分补图无法唯一匹配，请核对文件名或改用整包替换。</translation>
+    </message>
+    <message>
+        <source>Load a full set before adding more patches.</source>
+        <translation>已达局部补图次数上限，请先载入完整返稿。</translation>
+    </message>
+</context>
+<context>
+    <name>ReviewIntakeDialog</name>
+    <message>
+        <source>Continue review</source>
+        <translation>接续图校</translation>
+    </message>
+    <message>
+        <source>Load revisions</source>
+        <translation>载入返稿</translation>
+    </message>
+    <message>
+        <source>Full set</source>
+        <translation>整包替换</translation>
+    </message>
+    <message>
+        <source>Patch</source>
+        <translation>局部补图</translation>
+    </message>
+    <message>
+        <source>Replace local checks and issues. A recovery copy will be kept.</source>
+        <translation>替换本机配页、通过状态和问题，原记录保留为恢复副本。</translation>
+    </message>
+    <message>
+        <source>Only matching pages will be replaced.</source>
+        <translation>只替换本次提供的对应页，其他页不变。</translation>
+    </message>
+    <message>
+        <source>Omitted images will be marked missing. The old record is kept.</source>
+        <translation>未提供的成图将标为缺失，保留旧版记录。</translation>
+    </message>
+    <message>
+        <source>Load and recheck</source>
+        <translation>载入并复查</translation>
+    </message>
+    <message>
+        <source>Recovery copies</source>
+        <translation>恢复副本</translation>
+    </message>
+    <message>
+        <source>Delete copy</source>
+        <translation>删除副本</translation>
+    </message>
+    <message>
+        <source>Delete this recovery copy?</source>
+        <translation>删除这份恢复副本？</translation>
+    </message>
+</context>
+<context>
+    <name>labelqt::services::ReviewIntake</name>
+    <message>
+        <source>Cannot save the revision. Check storage and reload the latest record.</source>
+        <translation>无法保存返稿，请检查存储空间并重新载入最新记录。</translation>
     </message>
 </context>
 </TS>

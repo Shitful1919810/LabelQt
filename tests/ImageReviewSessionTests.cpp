@@ -19,7 +19,7 @@ class ImageReviewSessionTests final : public QObject {
     {
         services::ReviewSource result;
         for (const auto& name : names)
-            result.pages.append({name, "/private/" + name, "digest", QSize(120, 160), {}});
+            result.pages.append({name, "/private/" + name, QByteArray(32, 'x'), QSize(120, 160), {}});
         return result;
     }
 private slots:
@@ -320,9 +320,14 @@ private slots:
         const auto bytes = file.readAll();
         QVERIFY(!bytes.contains("/private/"));
         file.close();
+        QVERIFY(s.intake()->open(path));
         other.assign(-1, 1);
         QVERIFY(!other.hasResult());
-        QVERIFY(other.importRecord(path));
+        QVERIFY(!s.intake()->apply());
+        QVERIFY(s.intake()->copies().isEmpty());
+        s.intake()->discard();
+        QVERIFY(other.intake()->open(path));
+        QVERIFY(other.intake()->apply());
         QCOMPARE(other.resultName(), "2.png");
         s.undo();
         QVERIFY(!s.error().isEmpty());
@@ -330,12 +335,155 @@ private slots:
         auto different = source({"1.png", "2.png"});
         different.pages[0].digest = "changed";
         other.setSource(false, different);
-        QVERIFY(!other.importRecord(path));
+        QVERIFY(other.intake()->open(path));
+        other.intake()->discard();
         QCOMPARE(other.resultName(), "1.png");
         QVERIFY(file.open(QIODevice::WriteOnly));
         file.write(bytes.left(25));
         file.close();
-        QVERIFY(!other.importRecord(path));
+        QVERIFY(!other.intake()->open(path));
+    }
+    void revisionAndPatchRecovery()
+    {
+        using namespace services;
+        QTemporaryDir directory;
+        QStringList names;
+        for (int i = 0; i < 32; ++i)
+            names.append(QString::number(i) + ".png");
+        auto a = source(names), b = source(names), patch = source({"1.png", "15.png"});
+        a.origin = {ReviewOrigin::Workspace, {"a"}};
+        b.origin = {ReviewOrigin::Pack, {"b"}};
+        patch.origin = {ReviewOrigin::Pack, {"c"}};
+        patch.pages[0].digest = QByteArray(32, '1');
+        patch.pages[1].digest = QByteArray(32, '2');
+        ImageReviewSession s(directory.path());
+        QAbstractItemModelTester tester(s.pages(), QAbstractItemModelTester::FailureReportingMode::QtTest);
+        s.setSource(true, a);
+        s.setSource(false, b);
+        const auto ready = [&] { s.pair()->setImageSizes({100, 200}, {100, 200}, {100, 100}); };
+        ready();
+        s.feedback()->togglePass();
+        ready();
+        s.feedback()->togglePass();
+        const auto before = s.recordBytes();
+        auto* intake = s.intake();
+        QVERIFY(intake->stage(patch));
+        QCOMPARE(intake->changes().size(), 32);
+        intake->setPatch(true);
+        QCOMPARE(intake->changes().size(), 2);
+        intake->discard();
+        QCOMPARE(s.recordBytes(), before);
+        QVERIFY(intake->stage(patch));
+        intake->setPatch(true);
+        QVERIFY(intake->apply());
+        QVERIFY(!s.canUndo());
+        QVERIFY(s.recheckOnly());
+        QCOMPARE(s.pageCount(), 32);
+        QCOMPARE(s.pages()->rowCount(), 2);
+        QCOMPARE(s.index(), 1);
+        QVERIFY(!s.feedback()->passed());
+        QCOMPARE(s.nextIndex(), 15);
+        QVERIFY(s.usesPack("b") && s.usesPack("c"));
+        s.navigate(15);
+        ready();
+        s.feedback()->togglePass();
+        QCOMPARE(s.index(), 1);
+        QCOMPARE(s.recheckCount(), 1);
+        s.setRecheckOnly(false);
+        s.navigate(0);
+        QVERIFY(s.feedback()->passed());
+        s.checkpoint();
+        ImageReviewSession interrupted(directory.path());
+        QVERIFY(interrupted.resume({}, [&](const ReviewOrigin& origin, bool original) -> ImageReviewSession::Loader {
+            if (origin.key() == "c")
+                return {};
+            return [src = original ? a : b](const auto&) -> ReviewSource::Result { return src; };
+        }));
+        QTRY_VERIFY(!interrupted.loading());
+        QVERIFY(!interrupted.error().isEmpty());
+        QVERIFY(!interrupted.hasResult());
+        interrupted.pair()->setImageSizes({100, 200}, {}, {100, 100});
+        interrupted.checkpoint();
+        const auto saved = ReviewBookmark::read(directory.path());
+        QVERIFY(saved);
+        QCOMPARE(saved->patches.size(), 1);
+        ImageReviewSession restored(directory.path());
+        QVERIFY(restored.resume({}, [&](const ReviewOrigin& origin, bool original) -> ImageReviewSession::Loader {
+            return [src = original              ? a
+                          : origin.key() == "c" ? patch
+                                                : b](const auto&) -> ReviewSource::Result { return src; };
+        }));
+        QTRY_VERIFY(!restored.loading());
+        QCOMPARE(restored.pageCount(), 32);
+        QCOMPARE(restored.recheckCount(), 1);
+        QCOMPARE(restored.recordBytes(), s.recordBytes());
+        QVERIFY(!intake->copies().isEmpty());
+        QVERIFY(!intake->removeCopy("../last-view.json"));
+        auto bad = source({"unknown.png"});
+        QVERIFY(intake->stage(bad));
+        intake->setPatch(true);
+        QVERIFY(!intake->apply());
+        intake->discard();
+        QCOMPARE(s.recordBytes(), restored.recordBytes());
+    }
+    void revisionIssuesAndPortableBinding()
+    {
+        using namespace services;
+        QTemporaryDir dir;
+        auto a = source({"1.jpg", "2.jpg"}), b = source({"1.png", "2.png"});
+        a.pages[0].digest = QByteArray(32, 'a');
+        b.pages[0].digest = QByteArray(32, 'b');
+        ImageReviewSession s(dir.path());
+        s.setSource(true, a);
+        s.setSource(false, b);
+        s.pair()->setImageSizes({100, 200}, {100, 200}, {100, 100});
+        auto* f = s.feedback();
+        f->mark();
+        f->select({0.2, 0.3, 0.1, 0.1});
+        QVERIFY(f->save(core::ReviewIssue::Font, "note", false));
+        const auto path = dir.filePath("export.labelqt-qc.json");
+        QVERIFY(s.exportRecord(path));
+        std::swap(a.pages[0], a.pages[1]);
+        std::swap(b.pages[0], b.pages[1]);
+        b.pages[1].name = "cover.png";
+        s.setSource(true, a);
+        s.setSource(false, b);
+        auto* intake = s.intake();
+        QVERIFY(intake->open(path));
+        QVERIFY(intake->apply());
+        QCOMPARE(s.recheckCount(), 0);
+        QCOMPARE(f->issues().first().toMap()["row"].toInt(), 1);
+        b.pages.removeLast();
+        QVERIFY(intake->stage(b));
+        QVERIFY(intake->apply());
+        QCOMPARE(s.recheckCount(), 1);
+        QCOMPARE(f->issues().first().toMap()["row"].toInt(), -1);
+        auto copy = dir.filePath("new.labelqt-qc.json");
+        QVERIFY(s.exportRecord(copy));
+        auto snapshot = ReviewRecord::inspect(copy);
+        QVERIFY(snapshot);
+        const auto& issue = snapshot->state.issues.first();
+        QVERIFY(issue.previous && issue.detached());
+        QCOMPARE(issue.previous->digest, QByteArray(32, 'b'));
+        QCOMPARE(issue.note, "note");
+        s.setRecheckOnly(false);
+        s.navigate(0);
+        f->open(1);
+        QVERIFY(f->save(core::ReviewIssue::Font, "updated", false));
+        QCOMPARE(f->issues().first().toMap()["row"].toInt(), 0);
+        s.undo();
+        QCOMPARE(f->issues().first().toMap()["row"].toInt(), -1);
+        const auto current = s.recordBytes();
+        QFile file(copy);
+        QVERIFY(file.open(QIODevice::ReadOnly));
+        auto bytes = file.readAll();
+        file.close();
+        bytes.replace("cover.png", "../cover.png");
+        QVERIFY(file.open(QIODevice::WriteOnly));
+        QVERIFY(file.write(bytes) > 0);
+        file.close();
+        QVERIFY(!intake->open(copy));
+        QCOMPARE(s.recordBytes(), current);
     }
     void issueLifecycle()
     {

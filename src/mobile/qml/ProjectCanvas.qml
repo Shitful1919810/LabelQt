@@ -18,6 +18,8 @@ Item {
     property int toolMode: 0
     property int pageIndex: -1
     property int pageCount: 0
+    property int previousPage: pageIndex - 1
+    property int nextPage: pageIndex + 1 < pageCount ? pageIndex + 1 : -1
     property bool swipeEnabled: false
     signal pageRequested(int index)
     // Paired views own their pose outside the canvas; the editor keeps its own fit-to-window pose.
@@ -230,9 +232,9 @@ Item {
             return 0;
         const half = Math.min(0.5, width / (2 * view.imageWidth));
         const start = view.dragCenter.x;
-        if (dx > 0 && start <= half + 0.001 && pageIndex > 0)
+        if (dx > 0 && start <= half + 0.001 && previousPage >= 0)
             return -1;
-        if (dx < 0 && start >= 1 - half - 0.001 && pageIndex + 1 < pageCount)
+        if (dx < 0 && start >= 1 - half - 0.001 && nextPage >= 0)
             return 1;
         return 0;
     }
@@ -280,10 +282,10 @@ Item {
             return;
         }
         if (view.dragKind === ProjectCanvas.PageTurn) {
-            const next = pageIndex + view.step;
+            const next = view.step > 0 ? nextPage : previousPage;
             const turn = view.armed && !view.blockEdits && view.ready && swipeEnabled && toolMode === 0;
             view.dragKind = ProjectCanvas.Idle;
-            if (turn) {
+            if (turn && next >= 0) {
                 cancelDrag();
                 pageRequested(next);
             } else {
@@ -539,7 +541,7 @@ Item {
             anchors.centerIn: parent
             color: view.armed ? colors.highlightedText : colors.windowText
             font.bold: true
-            text: root.pageIndex + 1 + view.step
+            text: (view.step > 0 ? root.nextPage : root.previousPage) + 1
         }
     }
 

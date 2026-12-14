@@ -2,10 +2,12 @@
 #include "ImageReviewPair.h"
 #include "ReviewBookmark.h"
 #include "ReviewFeedback.h"
+#include "ReviewIntake.h"
 #include "ReviewPageList.h"
 #include "ReviewRecord.h"
 #include "core/UndoStack.h"
 #include <QUrl>
+#include <algorithm>
 #include <functional>
 #include <optional>
 
@@ -13,6 +15,12 @@ namespace labelqt::services {
 
 class ImageReviewSession final : public QObject {
     Q_OBJECT
+    Q_PROPERTY(ReviewIntake* intake READ intake CONSTANT)
+    Q_PROPERTY(bool recheckOnly READ recheckOnly WRITE setRecheckOnly NOTIFY mappingChanged)
+    Q_PROPERTY(int recheckCount READ recheckCount NOTIFY mappingChanged)
+    Q_PROPERTY(int visibleIndex READ visibleIndex NOTIFY navigationChanged)
+    Q_PROPERTY(int previousIndex READ previousIndex NOTIFY navigationChanged)
+    Q_PROPERTY(int nextIndex READ nextIndex NOTIFY navigationChanged)
     Q_PROPERTY(QAbstractItemModel* pages READ pages CONSTANT)
     Q_PROPERTY(ReviewFeedback* feedback READ feedback CONSTANT)
     Q_PROPERTY(int pageCount READ pageCount NOTIFY mappingChanged)
@@ -43,6 +51,33 @@ public:
     using Loader = std::function<ReviewSource::Result(const ReviewSource::Cancel&)>;
     using Resolver = std::function<Loader(const ReviewOrigin&, bool original)>;
     bool resume(const QString& context, const Resolver& resolve);
+    ReviewIntake* intake()
+    {
+        return &m_intake;
+    }
+    void loadRevision(Loader loader, ReviewOrigin origin);
+    QByteArray recordBytes() const;
+    bool recheckOnly() const
+    {
+        return m_recheckOnly;
+    }
+    int recheckCount() const
+    {
+        return static_cast<int>(m_state.recheck.size());
+    }
+    void setRecheckOnly(bool enabled);
+    int visibleIndex() const
+    {
+        return m_pages.visibleRow(m_index);
+    }
+    int previousIndex() const
+    {
+        return m_pages.adjacent(m_index, -1);
+    }
+    int nextIndex() const
+    {
+        return m_pages.adjacent(m_index, 1);
+    }
     ReviewFeedback* feedback()
     {
         return &m_feedback;
@@ -67,7 +102,7 @@ public:
     }
     int pageCount() const
     {
-        return m_pages.rowCount();
+        return static_cast<int>(m_state.rows.size());
     }
     int index() const
     {
@@ -116,7 +151,9 @@ public:
         const auto uses = [&](const ReviewSource& s) {
             return s.origin.kind == ReviewOrigin::Pack && s.origin.key() == key;
         };
-        return uses(m_a) || uses(m_b);
+        return uses(m_a) || uses(m_b) || std::ranges::any_of(m_b.patches, [&](const auto& origin) {
+                   return origin.kind == ReviewOrigin::Pack && origin.key() == key;
+               });
     }
     QString originalTitle() const
     {
@@ -149,14 +186,14 @@ public:
     void showError(QString error);
     bool hasVerdicts() const
     {
-        return !m_state.passed.isEmpty() || !m_state.issues.isEmpty();
+        return !m_state.recheck.isEmpty() || !m_state.passed.isEmpty() || !m_state.issues.isEmpty();
     }
-    bool importRecord(const QString& path);
     bool exportRecord(const QString& path);
 signals:
     void sideBySideChanged();
     void labelSourceChanged();
     void currentChanged();
+    void navigationChanged();
     void mappingChanged();
     void stateChanged();
 
@@ -165,13 +202,14 @@ private:
     {
         return m_state.rows.value(m_index);
     }
-    void startLoad(bool original, Loader loader, ReviewOrigin origin);
+    void startLoad(bool original, Loader loader, ReviewOrigin origin, bool revision = false);
     void finishLoad(bool original, ReviewSource::Result source);
     void restoreView();
     void rebuild(int index, const ReviewBookmark* bookmark = nullptr);
     void updateLabels(bool resetFilter = false);
     void stepHistory(bool forward);
     friend class ReviewFeedback;
+    friend class ReviewIntake;
     void publish(int index, bool reload);
     bool commit(core::ReviewState next, int index);
     QString describe(const core::ReviewRow& row) const;
@@ -183,6 +221,7 @@ private:
     QString m_context;
     bool m_split{true};
     std::optional<Restore> m_restoring;
+    bool m_incompleteRestore{};
     std::optional<ReviewBookmark> m_pendingView;
     ReviewSource m_a, m_b;
     ReviewSource::Cancel m_loadingA, m_loadingB;
@@ -190,6 +229,8 @@ private:
     core::ReviewState m_state;
     ReviewFeedback m_feedback{*this};
     ReviewPageList m_pages;
+    ReviewIntake m_intake{*this};
+    bool m_recheckOnly{};
     QString m_error, m_summary, m_storage, m_draft;
     std::optional<ReviewRecord> m_record;
     core::UndoStack m_history;

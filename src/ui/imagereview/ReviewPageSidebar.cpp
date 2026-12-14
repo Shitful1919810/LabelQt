@@ -2,6 +2,7 @@
 #include "services/imagereview/ImageReviewSession.h"
 #include "ui/widgets/WorkspaceTools.h"
 
+#include <QComboBox>
 #include <QListView>
 #include <QStyledItemDelegate>
 #include <QVBoxLayout>
@@ -55,6 +56,23 @@ ReviewPageSidebar::ReviewPageSidebar(ImageReviewSession& session, QWidget* paren
     font.setBold(true);
     heading->setFont(font);
     layout->addWidget(heading);
+    auto* filter = new QComboBox;
+    filter->setFocusPolicy(Qt::NoFocus);
+    connect(session.feedback(), &ReviewFeedback::changed, filter,
+            [filter, &session] { filter->setEnabled(!session.feedback()->editing()); });
+    filter->setObjectName("reviewPageFilter");
+    filter->addItems({tr("All pages"), tr("Recheck (%1)").arg(0)});
+    filter->setMinimumHeight(36);
+    layout->addWidget(filter);
+    connect(filter, &QComboBox::activated, &session, [&session](int index) { session.setRecheckOnly(index == 1); });
+    const auto refresh = [filter, heading, &session] {
+        filter->setItemText(1, tr("Recheck (%1)").arg(session.recheckCount()));
+        filter->setCurrentIndex(session.recheckOnly() ? 1 : 0);
+        filter->setVisible(session.recheckCount() > 0);
+        heading->setVisible(!session.recheckCount());
+    };
+    connect(&session, &ImageReviewSession::mappingChanged, this, refresh);
+    refresh();
     layout->addWidget(workspaceui::divider(this, Qt::Horizontal));
     auto* list = new QListView(this);
     list->setObjectName("reviewPages");
@@ -71,11 +89,11 @@ ReviewPageSidebar::ReviewPageSidebar(ImageReviewSession& session, QWidget* paren
 
     connect(list->selectionModel(), &QItemSelectionModel::currentChanged, &session,
             [&session](const QModelIndex& index) {
-                if (index.isValid() && index.row() != session.index())
-                    session.navigate(index.row());
+                if (index.isValid() && index.row() != session.visibleIndex())
+                    session.navigate(index.data(ReviewPageList::SourceRow).toInt());
             });
-    connect(&session, &ImageReviewSession::currentChanged, list, [list, &session] {
-        const auto current = session.pages()->index(session.index(), 0);
+    connect(&session, &ImageReviewSession::navigationChanged, list, [list, &session] {
+        const auto current = session.pages()->index(session.visibleIndex(), 0);
         list->setCurrentIndex(current);
         if (current.isValid())
             list->scrollTo(current);

@@ -1,6 +1,6 @@
 #include "core/LabelPlusDocument.h"
-#include "mobile/MobileReviewController.h"
 #include "mobile/MobileImageReview.h"
+#include "mobile/MobileReviewController.h"
 #include "mobile/MobileWorkspaceController.h"
 #include "services/transfer/TransferSupport.h"
 
@@ -116,8 +116,8 @@ private slots:
         QCOMPARE(original.readAll(), bytes);
         original.close();
         if (invalidatedBy == "expired") {
-            QVERIFY(WorkspaceStorageService(root.filePath("app")).cleanDisposableFiles(
-                QDateTime::currentDateTimeUtc().addDays(8)));
+            QVERIFY(WorkspaceStorageService(root.filePath("app"))
+                        .cleanDisposableFiles(QDateTime::currentDateTimeUtc().addDays(8)));
             QVERIFY(!QFileInfo::exists(exported));
         }
         else if (invalidatedBy == "parent-symlink") {
@@ -427,6 +427,18 @@ private slots:
         QTRY_VERIFY(!review.session()->loading());
         QVERIFY(review.session()->hasBoth());
         QVERIFY(review.session()->usesPack(key));
+        QVERIFY(review.shareRecord());
+        QTRY_VERIFY(!workspace.busy());
+        QVERIFY(workspace.lastExport().endsWith("/review.labelqt-qc.json"));
+        QVERIFY(workspace.shareLastExport());
+        const auto record = workspace.root() + "/inbox/record.json";
+        QVERIFY(QDir().mkpath(QFileInfo(record).absolutePath()));
+        QVERIFY(QFile::copy(workspace.lastExport(), record));
+        review.requestRecord();
+        workspace.offerReceived(record, "review.labelqt-qc.json");
+        QVERIFY(!QFileInfo::exists(record));
+        QVERIFY(review.session()->intake()->pending());
+        QVERIFY(review.session()->intake()->apply());
         review.session()->resetSources();
         review.removePack(key);
         QTRY_VERIFY(!workspace.busy());

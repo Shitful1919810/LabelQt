@@ -38,12 +38,14 @@ public:
     using Cancel = std::shared_ptr<std::atomic_bool>;
     using Result = std::expected<ReviewSource, QString>;
     static constexpr int limit = 10000;
+    static constexpr int maxPatches = 32;
     QString title;
     ReviewOrigin origin;
     QVector<ReviewLabelLayer> layers;
     QVector<ReviewPage> pages;
     int initial{};
     bool singleFile{};
+    QList<ReviewOrigin> patches{};
     QStringList names() const;
     static Result files(QStringList files, const Cancel& cancel);
     static Result directory(const QString& path, const Cancel& cancel, bool withLabels = true);

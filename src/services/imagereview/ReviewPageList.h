@@ -12,8 +12,11 @@ public:
         QString description;
         bool paired;
         bool unreadable;
+        int sourceRow;
     };
-    enum Role { Paired = Qt::UserRole + 1, Unreadable };
+    enum Role { Paired = Qt::UserRole + 1, Unreadable, SourceRow };
+    int visibleRow(int source) const;
+    int adjacent(int source, int direction) const;
     int rowCount(const QModelIndex& parent = {}) const override;
     QVariant data(const QModelIndex& index, int role = Qt::DisplayRole) const override;
     QHash<int, QByteArray> roleNames() const override;

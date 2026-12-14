@@ -15,9 +15,10 @@ public:
     ~AndroidFileBridge() override;
 
     // Android system picker, supported project/archive formats only. Cancellation is silent.
-    Q_INVOKABLE void chooseFile();
-    // Absolute path to an immutable ZIP or PDF inside Context.getFilesDir()/outgoing/<UUID>/.
-    // The export service owns its lifetime (at least seven days); this never deletes it.
+    Q_INVOKABLE void chooseFile(bool reviewRecord = false);
+    // Absolute path to an immutable ZIP, PDF, feedback PNG or review JSON inside
+    // Context.getFilesDir()/outgoing/<UUID>/. The export service owns its lifetime (at least seven days); this never
+    // deletes it.
     Q_INVOKABLE void shareFile(QString localFilePath);
 
 signals:

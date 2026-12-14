@@ -142,8 +142,14 @@ bool MobileWorkspaceController::checkInbox(const QString& path)
 
 void MobileWorkspaceController::offerReceived(const QString& path, const QString& displayName)
 {
-    if (checkInbox(path))
-        offer({path, false, true, displayName});
+    if (!checkInbox(path))
+        return;
+    if (path.endsWith(".json")) {
+        emit reviewRecordReceived(path);
+        QFile::remove(path);
+        return;
+    }
+    offer({path, false, true, displayName});
 }
 
 void MobileWorkspaceController::offerLocal(const QUrl& url)
@@ -326,19 +332,20 @@ bool MobileWorkspaceController::exportProofreadingPdf(const QString& fileName, b
     return true;
 }
 
-bool MobileWorkspaceController::shareFeedback(const QByteArray& png)
+bool MobileWorkspaceController::shareFeedback(const QByteArray& bytes, bool record)
 {
-    if (m_busy || png.isEmpty())
+    if (m_busy || bytes.isEmpty())
         return false;
     m_busy = true;
     m_operation = Operation::Export;
     m_lastExport.clear();
     m_message.clear();
     emit changed();
-    m_job.setFuture(QtConcurrent::run([root = m_root, png] {
+    m_job.setFuture(QtConcurrent::run([root = m_root, bytes, record] {
         const auto result = services::WorkspaceStorageService(root).createSharedFile(
-            "feedback.png", [&](const QString& path) { return core::AtomicFileWriter::writeNew(path, png); }, {},
-            [&] { return png.size(); });
+            record ? "review.labelqt-qc.json" : "feedback.png",
+            [&](const QString& path) { return core::AtomicFileWriter::writeNew(path, bytes); }, {},
+            [&] { return bytes.size(); });
         return Result{result ? QString{} : result.error(), result ? *result : QString{},
                       services::ProjectTransferService(root).listWorkspaces()};
     }));

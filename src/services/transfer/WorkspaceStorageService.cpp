@@ -142,7 +142,8 @@ std::expected<QString, QString> WorkspaceStorageService::validateSharedFile(cons
         noLinks(path);
         require(file.isFile() && file.isReadable() && file.size() > 0 &&
                     file.canonicalFilePath() == file.absoluteFilePath() &&
-                    (file.fileName() == "feedback.png" || file.suffix().compare("zip", Qt::CaseInsensitive) == 0 ||
+                    (file.fileName() == "review.labelqt-qc.json" || file.fileName() == "feedback.png" ||
+                     file.suffix().compare("zip", Qt::CaseInsensitive) == 0 ||
                      file.suffix().compare("pdf", Qt::CaseInsensitive) == 0),
                 error);
         return file.absoluteFilePath();
@@ -158,7 +159,8 @@ std::expected<QString, QString> WorkspaceStorageService::createSharedFile(
 {
     try {
         const std::expected<QString, QString> name =
-            fileName == "feedback.png"                       ? std::expected<QString, QString>(fileName)
+            (fileName == "review.labelqt-qc.json" || fileName == "feedback.png")
+                ? std::expected<QString, QString>(fileName)
             : fileName.endsWith(".pdf", Qt::CaseInsensitive) ? pdfFileName(fileName)
                                                              : archiveFileName(fileName);
         require(name.has_value(), name ? QString{} : name.error());

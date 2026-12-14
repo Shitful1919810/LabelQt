@@ -65,6 +65,42 @@ ReviewMapping matchReviewPages(const QStringList& original, const QStringList& r
     return complete(std::move(rows), static_cast<int>(b.size()));
 }
 
+QList<int> bindReviewImages(const QStringList& oldNames, const QList<QByteArray>& oldDigests, const QStringList& names,
+                            const QList<QByteArray>& digests)
+{
+    const auto paths = matchReviewPages(oldNames, names);
+    QList<int> matches(oldNames.size(), -1);
+    QSet<int> used;
+    QHash<QByteArray, int> before, after;
+    const auto add = [](auto& index, const QByteArray& digest, int i) {
+        if (!digest.isEmpty())
+            index.insert(digest, index.contains(digest) ? -1 : i);
+    };
+    for (int i = 0; i < oldNames.size(); ++i) {
+        const auto j = paths.at(i).b;
+        if (j >= 0 && !oldDigests.value(i).isEmpty() && oldDigests.value(i) == digests.value(j)) {
+            matches[i] = j;
+            used.insert(j);
+        }
+        else
+            add(before, oldDigests.value(i), i);
+    }
+    for (int j = 0; j < names.size(); ++j)
+        if (!used.contains(j))
+            add(after, digests.value(j), j);
+    for (auto it = before.cbegin(); it != before.cend(); ++it) {
+        const int j = after.value(it.key(), -1);
+        if (it.value() >= 0 && j >= 0) {
+            matches[it.value()] = j;
+            used.insert(j);
+        }
+    }
+    for (int i = 0; i < oldNames.size(); ++i)
+        if (matches.at(i) < 0 && !used.contains(paths.at(i).b))
+            matches[i] = paths.at(i).b;
+    return matches;
+}
+
 bool validReviewMapping(const ReviewMapping& rows, int originals, int results)
 {
     if (originals < 0 || results < 0 || rows.size() < originals || rows.size() > qint64(originals) + results)

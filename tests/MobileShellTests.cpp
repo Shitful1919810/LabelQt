@@ -117,6 +117,7 @@ class MobileShellTests : public QObject {
         QTRY_VERIFY(!transfer->property("busy").toBool());
         const auto output = transfer->property("lastExport").toString();
         QVERIFY(output.endsWith("/feedback.png"));
+        QVERIFY(transfer->property("lastExportIsReview").toBool());
         QFile shared(output);
         QVERIFY(shared.open(QIODevice::ReadOnly));
         QCOMPARE(shared.readAll(), feedback->png());
@@ -127,6 +128,30 @@ class MobileShellTests : public QObject {
         imageReview.session()->undo();
         QVERIFY(feedback->issues().isEmpty());
         QVERIFY(feedback->canPass());
+        auto* intake = imageReview.session()->intake();
+        auto* revision = popup->findChild<QObject*>("reviewRevision");
+        QVERIFY(revision);
+        auto candidate = labelqt::services::ReviewSource::project(document.controller().project(), 0,
+                                                                  std::make_shared<std::atomic_bool>(false));
+        QVERIFY(candidate);
+        candidate->title = "Revision-02.zip";
+        candidate->pages[0].digest = QByteArray(32, 'z');
+        QVERIFY(intake->stage(*candidate));
+        QTRY_VERIFY(revision->property("opened").toBool());
+        for (const auto size : {QSize(320, 640), QSize(800, 320), QSize(1080, 800)}) {
+            window->resize(size);
+            QTest::qWait(100);
+            auto* apply = findItem(window->contentItem(), "applyRevision");
+            QVERIFY(apply && apply->isVisible());
+            QVERIFY(apply->mapRectToScene(apply->boundingRect()).bottom() <= size.height());
+            if (!screenshots.isEmpty())
+                QVERIFY(window->grabWindow().save(
+                    QDir(screenshots).filePath(QString("revision-%1.png").arg(size.width()))));
+        }
+        window->resize(320, 640);
+        QVERIFY(QMetaObject::invokeMethod(revision, "reject"));
+        QTRY_VERIFY(!intake->pending());
+        QTRY_VERIFY(!revision->property("visible").toBool());
         QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier, centre(caption));
         QTRY_VERIFY(a->isVisible() && !b->isVisible());
         auto* pin = popup->findChild<QQuickItem*>("reviewSwitch");

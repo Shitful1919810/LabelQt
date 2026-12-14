@@ -18,6 +18,7 @@ class MobileWorkspaceController final : public QObject {
     Q_PROPERTY(QString incomingName READ incomingName NOTIFY incomingChanged)
     Q_PROPERTY(bool busy READ busy NOTIFY changed)
     Q_PROPERTY(QString message READ message NOTIFY changed)
+    Q_PROPERTY(bool lastExportIsReview READ lastExportIsReview NOTIFY changed)
     Q_PROPERTY(QString lastExport READ lastExport NOTIFY changed)
     Q_PROPERTY(QString suggestedShareName READ suggestedShareName NOTIFY changed)
     Q_PROPERTY(QString suggestedReportName READ suggestedReportName NOTIFY changed)
@@ -42,6 +43,10 @@ public:
     {
         return m_message;
     }
+    bool lastExportIsReview() const
+    {
+        return m_lastExport.endsWith(".labelqt-qc.json") || m_lastExport.endsWith(".png");
+    }
     QString lastExport() const
     {
         return m_lastExport;
@@ -57,7 +62,7 @@ public:
     Q_INVOKABLE void resolveIncoming(bool confirmed, bool forReview);
     bool removeReviewPack(const QString& key);
     Q_INVOKABLE bool openWorkspace(const QString& id);
-    bool shareFeedback(const QByteArray& png);
+    bool shareFeedback(const QByteArray& bytes, bool record = false);
     Q_INVOKABLE bool exportProject(const QString& fileName);
     Q_INVOKABLE bool exportProofreadingPdf(const QString& fileName, bool currentPage);
     Q_INVOKABLE bool shareLastExport();
@@ -76,6 +81,7 @@ signals:
     void changed();
     void incomingChanged();
     void packsChanged();
+    void reviewRecordReceived(const QString& path);
     void exportReady(QString path);
 
 private:

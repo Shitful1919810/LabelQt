@@ -1,6 +1,21 @@
 #include "ReviewPageList.h"
+#include <algorithm>
 
 namespace labelqt::services {
+int ReviewPageList::visibleRow(int source) const
+{
+    const auto it = std::ranges::lower_bound(m_entries, source, {}, &Entry::sourceRow);
+    return it == m_entries.end() || it->sourceRow != source ? -1 : static_cast<int>(it - m_entries.begin());
+}
+
+int ReviewPageList::adjacent(int source, int direction) const
+{
+    const auto it = std::ranges::lower_bound(m_entries, source + (direction > 0), {}, &Entry::sourceRow);
+    if (direction < 0)
+        return it == m_entries.begin() ? -1 : std::prev(it)->sourceRow;
+    return it == m_entries.end() ? -1 : it->sourceRow;
+}
+
 int ReviewPageList::rowCount(const QModelIndex& parent) const
 {
     return parent.isValid() ? 0 : static_cast<int>(m_entries.size());
@@ -17,6 +32,8 @@ QVariant ReviewPageList::data(const QModelIndex& index, int role) const
     case Qt::AccessibleTextRole:
     case Qt::ToolTipRole:
         return entry.description;
+    case SourceRow:
+        return entry.sourceRow;
     case Paired:
         return entry.paired;
     case Unreadable:
@@ -31,6 +48,7 @@ QHash<int, QByteArray> ReviewPageList::roleNames() const
     return {{Qt::DisplayRole, "pageName"},
             {Qt::ToolTipRole, "description"},
             {Paired, "paired"},
+            {SourceRow, "sourceRow"},
             {Unreadable, "unreadable"}};
 }
 

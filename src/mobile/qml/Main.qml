@@ -121,7 +121,7 @@ ApplicationWindow {
     Action {
         id: previousExportCommand
         text: qsTr("Share last export")
-        enabled: workspaceController.lastExport.length > 0 && !workspaceController.busy
+        enabled: workspaceController.lastExport.length > 0 && !workspaceController.lastExportIsReview && !workspaceController.busy
         onTriggered: workspaceController.shareLastExport()
     }
 
@@ -255,7 +255,7 @@ ApplicationWindow {
                     MenuItem {
                         objectName: "shareLastExportAction"
                         action: previousExportCommand
-                        visible: workspaceController.lastExport.length > 0
+                        visible: workspaceController.lastExport.length > 0 && !workspaceController.lastExportIsReview
                         height: visible ? implicitHeight : 0
                     }
                     MenuItem { objectName: "aboutAction"; text: qsTr("About"); onTriggered: aboutDialog.open() }

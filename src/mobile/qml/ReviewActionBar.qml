@@ -160,7 +160,7 @@ RowLayout {
         visible: !bar.reading && bar.session.hasBoth && !bar.feedback.marking
         iconName: bar.feedback.passed ? "undo-2" : "check"
         text: bar.feedback.passed ? qsTranslate("ImageReviewWindow","Revoke pass")
-             : bar.session.index + 1 < bar.session.pageCount ? qsTranslate("ImageReviewWindow","Pass and next")
+             : bar.session.nextIndex >= 0 ? qsTranslate("ImageReviewWindow","Pass and next")
              : qsTranslate("ImageReviewWindow","Pass")
         accent: true
         enabled: bar.feedback.canPass
@@ -172,7 +172,7 @@ RowLayout {
         iconName: "arrow-right"
         text: qsTranslate("ImageReviewPage","Next pair")
         accent: !bar.session.hasBoth
-        enabled: bar.session.index + 1 < bar.session.pageCount
-        onClicked: bar.session.navigate(bar.session.index + 1)
+        enabled: bar.session.nextIndex >= 0
+        onClicked: bar.session.navigate(bar.session.nextIndex)
     }
 }

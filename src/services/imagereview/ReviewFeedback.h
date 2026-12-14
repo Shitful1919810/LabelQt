@@ -36,6 +36,10 @@ public:
     bool passed() const;
     bool canPass() const;
     bool canMark() const;
+    bool editing() const
+    {
+        return m_marking || !m_draft.id.isNull() || m_busy;
+    }
     bool marking() const
     {
         return m_marking;

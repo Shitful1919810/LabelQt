@@ -4974,16 +4974,16 @@ Missing images: %2</source>
 <context>
     <name>ReviewPageSidebar</name>
     <message>
+        <source>Recheck (%1)</source>
+        <translation>再確認 (%1)</translation>
+    </message>
+    <message>
         <source>All pages</source>
         <translation>すべてのページ</translation>
     </message>
 </context>
 <context>
     <name>ImageReviewWindow</name>
-    <message>
-        <source>Replace local pairing, issues and page checks with this record?</source>
-        <translation>この記録で現在のページ対応、指摘、確認状態を置き換えますか？</translation>
-    </message>
     <message>
         <source>Mark issue</source>
         <translation>指摘を追加</translation>
@@ -5201,6 +5201,10 @@ Missing images: %2</source>
 <context>
     <name>labelqt::services::ImageReviewSession</name>
     <message>
+        <source>[Recheck] </source>
+        <translation>[再確認] </translation>
+    </message>
+    <message>
         <source>[%1 open] </source>
         <translation>[未解決 %1] </translation>
     </message>
@@ -5263,12 +5267,24 @@ Missing images: %2</source>
 <context>
     <name>labelqt::mobile::MobileImageReview</name>
     <message>
+        <source>Reopen the review and select the record again.</source>
+        <translation>画像校正を開き直して記録を選択してください。</translation>
+    </message>
+    <message>
         <source>Clear the image sources before removing this image pack.</source>
         <translation>画像ソースをクリアしてから画像パックを削除してください。</translation>
     </message>
 </context>
 <context>
     <name>ReviewSources</name>
+    <message>
+        <source>Share record</source>
+        <translation>記録を共有</translation>
+    </message>
+    <message>
+        <source>Records include file names and notes, not images.</source>
+        <translation>記録にはファイル名とメモが含まれ、画像は含まれません。</translation>
+    </message>
     <message>
         <source>Clear sources</source>
         <translation>画像ソースをクリア</translation>
@@ -5429,6 +5445,22 @@ Missing images: %2</source>
 <context>
     <name>labelqt::services::ReviewFeedback</name>
     <message>
+        <source> · Earlier position</source>
+        <translation> · 旧版の位置</translation>
+    </message>
+    <message>
+        <source> · Unlinked</source>
+        <translation> · 未関連付け</translation>
+    </message>
+    <message>
+        <source>Saving will attach this issue to the current result page.</source>
+        <translation>保存すると、この指摘を現在の仕上がり画像に関連付けます。</translation>
+    </message>
+    <message>
+        <source>Select a result page to reattach this issue.</source>
+        <translation>仕上がり画像を選択してから指摘を関連付けてください。</translation>
+    </message>
+    <message>
         <source>Unsuitable font</source>
         <translation>フォントが不適切</translation>
     </message>
@@ -5545,6 +5577,103 @@ Missing images: %2</source>
     <message>
         <source>Share image</source>
         <translation>画像のみ共有</translation>
+    </message>
+</context>
+<context>
+    <name>ReviewRevision</name>
+    <message>
+        <source>%1 to recheck · %2 unchanged</source>
+        <translation>再確認 %1 ページ · 変更なし %2 ページ</translation>
+    </message>
+    <message>
+        <source>%1 issues</source>
+        <translation>指摘 %1 件</translation>
+    </message>
+    <message>
+        <source>Changed</source>
+        <translation>変更あり</translation>
+    </message>
+    <message>
+        <source>Added</source>
+        <translation>追加</translation>
+    </message>
+    <message>
+        <source>Previously passed</source>
+        <translation>確認済みだったページ</translation>
+    </message>
+    <message>
+        <source>Renamed</source>
+        <translation>名前変更</translation>
+    </message>
+    <message>
+        <source>Missing</source>
+        <translation>欠落</translation>
+    </message>
+    <message>
+        <source>The images cannot be matched safely. Check the original and result sources.</source>
+        <translation>画像を照合できません。原稿と仕上がりの画像を確認してください。</translation>
+    </message>
+    <message>
+        <source>Some patch images have no unique match. Use matching file names or load a full set.</source>
+        <translation>差し替え先を特定できません。ファイル名を確認するか、全体を置き換えてください。</translation>
+    </message>
+    <message>
+        <source>Load a full set before adding more patches.</source>
+        <translation>差し替え回数の上限です。全体を読み込んでください。</translation>
+    </message>
+</context>
+<context>
+    <name>ReviewIntakeDialog</name>
+    <message>
+        <source>Continue review</source>
+        <translation>画像校正を再開</translation>
+    </message>
+    <message>
+        <source>Load revisions</source>
+        <translation>改訂版を読み込む</translation>
+    </message>
+    <message>
+        <source>Full set</source>
+        <translation>全体を置換</translation>
+    </message>
+    <message>
+        <source>Patch</source>
+        <translation>一部を差し替え</translation>
+    </message>
+    <message>
+        <source>Replace local checks and issues. A recovery copy will be kept.</source>
+        <translation>ローカルの組み合わせ、確認状態、指摘を置換します。元の記録は復元用に保存します。</translation>
+    </message>
+    <message>
+        <source>Only matching pages will be replaced.</source>
+        <translation>該当するページだけを差し替えます。</translation>
+    </message>
+    <message>
+        <source>Omitted images will be marked missing. The old record is kept.</source>
+        <translation>含まれない画像は欠落扱いになります。旧版の記録は残ります。</translation>
+    </message>
+    <message>
+        <source>Load and recheck</source>
+        <translation>読み込んで再確認</translation>
+    </message>
+    <message>
+        <source>Recovery copies</source>
+        <translation>復元用コピー</translation>
+    </message>
+    <message>
+        <source>Delete copy</source>
+        <translation>コピーを削除</translation>
+    </message>
+    <message>
+        <source>Delete this recovery copy?</source>
+        <translation>この復元用コピーを削除しますか？</translation>
+    </message>
+</context>
+<context>
+    <name>labelqt::services::ReviewIntake</name>
+    <message>
+        <source>Cannot save the revision. Check storage and reload the latest record.</source>
+        <translation>改訂版を保存できません。空き容量を確認し、最新の記録を読み込んでください。</translation>
     </message>
 </context>
 </TS>

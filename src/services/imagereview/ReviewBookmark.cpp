@@ -5,7 +5,7 @@
 
 namespace labelqt::services {
 namespace {
-constexpr BoundedJsonIo::Limits limits{8 * 1024 * 1024, 2 * ReviewSource::limit + 64, 6};
+constexpr BoundedJsonIo::Limits limits{8 * 1024 * 1024, 4 * ReviewSource::limit + 512, 6};
 QString location(const QString& folder)
 {
     return QDir(folder).filePath("last-view.json");
@@ -62,6 +62,18 @@ std::optional<ReviewBookmark> ReviewBookmark::read(const QString& folder)
         !decode(data->value("original").toObject(), bookmark.original) ||
         !decode(data->value("result").toObject(), bookmark.result))
         return {};
+    const auto patches = data->value("patches").toArray();
+    if (patches.size() > ReviewSource::maxPatches)
+        return {};
+    for (const auto& patch : patches) {
+        ReviewBookmark::Side part;
+        if (!decode(patch.toObject(), part) || part.origin.kind == ReviewOrigin::None)
+            return {};
+        bookmark.patches.append(part.origin);
+    }
+    bookmark.recordKey = data->value("record").toString();
+    if (!BoundedJsonIo::isDigest(bookmark.recordKey))
+        bookmark.recordKey.clear();
     bookmark.context = data->value("context").toString();
     bookmark.split = data->value("split").toBool(true);
     bookmark.pinned = data->value("pinned").toBool();
@@ -75,8 +87,16 @@ bool ReviewBookmark::write(const QString& folder) const
 {
     if (folder.isEmpty() || !QDir().mkpath(folder) || !BoundedJsonIo::writableFile(location(folder)))
         return false;
+    QJsonArray layers;
+    for (const auto& origin : patches) {
+        Side layer;
+        layer.origin = origin;
+        layers.append(encode(layer));
+    }
     const auto bytes = BoundedJsonIo::encode({{"version", 1},
                                               {"context", context},
+                                              {"patches", layers},
+                                              {"record", recordKey},
                                               {"original", encode(original)},
                                               {"result", encode(result)},
                                               {"split", split},

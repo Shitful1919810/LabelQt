@@ -51,7 +51,7 @@ private:
         QByteArray loadedDigest;
     };
     enum class Input { Files, Directory, Archive };
-    void chooseImage(bool original, Input input);
+    void chooseImage(bool original, Input input, bool revision = false);
     void setupToolbar(QVBoxLayout* layout);
     void setupPane(QHBoxLayout* panes, Pane& pane, const labelqt::core::AppPreferences& preferences);
     void setupNavigation(QVBoxLayout* layout);

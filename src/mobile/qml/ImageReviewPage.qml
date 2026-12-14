@@ -39,6 +39,7 @@ Popup {
         updateSizes();
     }
     onClosed: {
+        intake.close();
         issues.close();
         sources.close();
         pairing.close();
@@ -88,11 +89,18 @@ Popup {
         height: Math.max(0, parent.height - y)
         pageIndex: root.session.index
         pageCount: root.session.pageCount
+        previousPage: root.session.previousIndex
+        nextPage: root.session.nextIndex
         swipeEnabled: !root.feedback.marking && !root.session.loading && root.pair.originalPinned === root.pair.originalOnTop
         onPageRequested: index => root.session.navigate(index)
         onDecodedSizeChanged: Qt.callLater(root.updateSizes)
     }
 
+    ReviewIntakeSheet {
+        id: intake
+        objectName: "reviewRevision"
+        intake: root.session.intake
+    }
     ReviewIssues {
         id: issues
         objectName: "reviewIssuesPanel"
@@ -203,20 +211,21 @@ Popup {
                 IconButton {
                     iconName: "chevron-left"
                     text: qsTr("Previous pair")
-                    enabled: root.session.index > 0
-                    onClicked: root.session.navigate(root.session.index - 1)
+                    enabled: root.session.previousIndex >= 0
+                    onClicked: root.session.navigate(root.session.previousIndex)
                 }
                 ToolButton {
                     objectName: "reviewResultPage"
                     Layout.fillWidth: true
-                    Layout.maximumWidth: 156
+                    Layout.maximumWidth: 200
                     Layout.minimumWidth: 0
                     Layout.preferredWidth: 110
                     Layout.minimumHeight: 48
-                    text: (root.session.index + 1) + " / " + root.session.pageCount
+                    text: root.session.recheckOnly ? qsTranslate("ReviewPageSidebar", "Recheck (%1)").arg(root.session.recheckCount)
+                                                   : (root.session.index + 1) + " / " + root.session.pageCount
                     font.bold: true
                     icon.source: "qrc:/icons/list.svg"
-                    display: root.availableWidth < 308 || root.session.pageCount >= 1000 ? AbstractButton.TextOnly : AbstractButton.TextBesideIcon
+                    display: root.session.recheckOnly || root.availableWidth < 308 || root.session.pageCount >= 1000 ? AbstractButton.TextOnly : AbstractButton.TextBesideIcon
                     icon.width: 17
                     icon.height: 17
                     enabled: root.session.pageCount > 0
@@ -225,8 +234,8 @@ Popup {
                 IconButton {
                     iconName: "chevron-right"
                     text: qsTr("Next pair")
-                    enabled: root.session.index + 1 < root.session.pageCount
-                    onClicked: root.session.navigate(root.session.index + 1)
+                    enabled: root.session.nextIndex >= 0
+                    onClicked: root.session.navigate(root.session.nextIndex)
                 }
                 Item { Layout.fillWidth: true }
                 IconButton {

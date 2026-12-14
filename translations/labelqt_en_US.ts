@@ -4987,16 +4987,16 @@ Missing images: %2</translation>
 <context>
     <name>ReviewPageSidebar</name>
     <message>
+        <source>Recheck (%1)</source>
+        <translation>Recheck (%1)</translation>
+    </message>
+    <message>
         <source>All pages</source>
         <translation>All pages</translation>
     </message>
 </context>
 <context>
     <name>ImageReviewWindow</name>
-    <message>
-        <source>Replace local pairing, issues and page checks with this record?</source>
-        <translation>Replace local pairing, issues and page checks with this record?</translation>
-    </message>
     <message>
         <source>Mark issue</source>
         <translation>Mark issue</translation>
@@ -5214,6 +5214,10 @@ Missing images: %2</translation>
 <context>
     <name>labelqt::services::ImageReviewSession</name>
     <message>
+        <source>[Recheck] </source>
+        <translation>[Recheck] </translation>
+    </message>
+    <message>
         <source>[%1 open] </source>
         <translation>[%1 open] </translation>
     </message>
@@ -5276,12 +5280,24 @@ Missing images: %2</translation>
 <context>
     <name>labelqt::mobile::MobileImageReview</name>
     <message>
+        <source>Reopen the review and select the record again.</source>
+        <translation>Reopen the review and select the record again.</translation>
+    </message>
+    <message>
         <source>Clear the image sources before removing this image pack.</source>
         <translation>Clear the image sources before removing this image pack.</translation>
     </message>
 </context>
 <context>
     <name>ReviewSources</name>
+    <message>
+        <source>Share record</source>
+        <translation>Share record</translation>
+    </message>
+    <message>
+        <source>Records include file names and notes, not images.</source>
+        <translation>Records include file names and notes, not images.</translation>
+    </message>
     <message>
         <source>Clear sources</source>
         <translation>Clear sources</translation>
@@ -5442,6 +5458,22 @@ Missing images: %2</translation>
 <context>
     <name>labelqt::services::ReviewFeedback</name>
     <message>
+        <source> · Earlier position</source>
+        <translation> · Earlier position</translation>
+    </message>
+    <message>
+        <source> · Unlinked</source>
+        <translation> · Unlinked</translation>
+    </message>
+    <message>
+        <source>Saving will attach this issue to the current result page.</source>
+        <translation>Saving will attach this issue to the current result page.</translation>
+    </message>
+    <message>
+        <source>Select a result page to reattach this issue.</source>
+        <translation>Select a result page to reattach this issue.</translation>
+    </message>
+    <message>
         <source>Unsuitable font</source>
         <translation>Unsuitable font</translation>
     </message>
@@ -5558,6 +5590,103 @@ Missing images: %2</translation>
     <message>
         <source>Share image</source>
         <translation>Share image</translation>
+    </message>
+</context>
+<context>
+    <name>ReviewRevision</name>
+    <message>
+        <source>%1 to recheck · %2 unchanged</source>
+        <translation>%1 to recheck · %2 unchanged</translation>
+    </message>
+    <message>
+        <source>%1 issues</source>
+        <translation>%1 issues</translation>
+    </message>
+    <message>
+        <source>Changed</source>
+        <translation>Changed</translation>
+    </message>
+    <message>
+        <source>Added</source>
+        <translation>Added</translation>
+    </message>
+    <message>
+        <source>Previously passed</source>
+        <translation>Previously passed</translation>
+    </message>
+    <message>
+        <source>Renamed</source>
+        <translation>Renamed</translation>
+    </message>
+    <message>
+        <source>Missing</source>
+        <translation>Missing</translation>
+    </message>
+    <message>
+        <source>The images cannot be matched safely. Check the original and result sources.</source>
+        <translation>The images cannot be matched safely. Check the original and result sources.</translation>
+    </message>
+    <message>
+        <source>Some patch images have no unique match. Use matching file names or load a full set.</source>
+        <translation>Some patch images have no unique match. Use matching file names or load a full set.</translation>
+    </message>
+    <message>
+        <source>Load a full set before adding more patches.</source>
+        <translation>Load a full set before adding more patches.</translation>
+    </message>
+</context>
+<context>
+    <name>ReviewIntakeDialog</name>
+    <message>
+        <source>Continue review</source>
+        <translation>Continue review</translation>
+    </message>
+    <message>
+        <source>Load revisions</source>
+        <translation>Load revisions</translation>
+    </message>
+    <message>
+        <source>Full set</source>
+        <translation>Full set</translation>
+    </message>
+    <message>
+        <source>Patch</source>
+        <translation>Patch</translation>
+    </message>
+    <message>
+        <source>Replace local checks and issues. A recovery copy will be kept.</source>
+        <translation>Replace local checks and issues. A recovery copy will be kept.</translation>
+    </message>
+    <message>
+        <source>Only matching pages will be replaced.</source>
+        <translation>Only matching pages will be replaced.</translation>
+    </message>
+    <message>
+        <source>Omitted images will be marked missing. The old record is kept.</source>
+        <translation>Omitted images will be marked missing. The old record is kept.</translation>
+    </message>
+    <message>
+        <source>Load and recheck</source>
+        <translation>Load and recheck</translation>
+    </message>
+    <message>
+        <source>Recovery copies</source>
+        <translation>Recovery copies</translation>
+    </message>
+    <message>
+        <source>Delete copy</source>
+        <translation>Delete copy</translation>
+    </message>
+    <message>
+        <source>Delete this recovery copy?</source>
+        <translation>Delete this recovery copy?</translation>
+    </message>
+</context>
+<context>
+    <name>labelqt::services::ReviewIntake</name>
+    <message>
+        <source>Cannot save the revision. Check storage and reload the latest record.</source>
+        <translation>Cannot save the revision. Check storage and reload the latest record.</translation>
     </message>
 </context>
 </TS>

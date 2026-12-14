@@ -17,6 +17,14 @@ MobileImageReview::MobileImageReview(MobileDocument& document, MobileWorkspaceCo
     auto* pair = m_session.pair();
     connect(pair, &services::ImageReviewPair::labelsChanged, this,
             [this, pair] { m_labels.refresh(pair->labels(), pair->visibleGroups(), pair->groups()); });
+    connect(&m_session, &ImageReviewSession::mappingChanged, this, [this] { m_waiting = false; });
+    connect(&workspace, &MobileWorkspaceController::reviewRecordReceived, this, [this](const QString& path) {
+        if (!std::exchange(m_waiting, false) || !m_session.hasBoth()) {
+            m_workspace.showMessage(tr("Reopen the review and select the record again."));
+            return;
+        }
+        m_session.intake()->open(path);
+    });
     connect(&workspace, &MobileWorkspaceController::packsChanged, this, &MobileImageReview::refreshPacks);
 }
 
@@ -97,6 +105,14 @@ void MobileImageReview::choose(ReviewOrigin origin, bool original)
         return;
     if (auto load = loader(origin, original))
         m_session.load(original, std::move(load), std::move(origin));
+}
+
+void MobileImageReview::loadRevision(const QString& key, bool pack)
+{
+    if (m_workspace.busy())
+        return;
+    const ReviewOrigin origin{pack ? ReviewOrigin::Pack : ReviewOrigin::Workspace, {key}};
+    m_session.loadRevision(loader(origin, false), origin);
 }
 
 void MobileImageReview::chooseWorkspace(const QString& key, bool original)

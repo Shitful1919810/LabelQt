@@ -31,23 +31,29 @@ void ReviewFeedback::rebuild()
     const auto& state = m_session.m_state;
     QHash<int, int> results;
     for (int i = 0; i < state.rows.size(); ++i)
-        results.insert(state.rows[i].b, i);
+        if (state.rows.at(i).b >= 0)
+            results.insert(state.rows.at(i).b, i);
     const auto names = categories();
     m_issues.clear();
     for (const auto& issue : state.issues) {
         const int row = issue.missing() ? issue.image : results.value(issue.image, -1);
-        const auto text = QStringLiteral("#%1  %2  ·  %3")
-                              .arg(issue.number)
-                              .arg(names.at(issue.category), issue.resolved ? tr("Resolved") : tr("Open"));
-        m_issues.append(
-            QVariantMap{{"number", issue.number},
-                        {"row", row},
-                        {"region", issue.region},
-                        {"missing", issue.missing()},
-                        {"resolved", issue.resolved},
-                        {"note", issue.note},
-                        {"caption", text},
-                        {"name", (issue.missing() ? m_session.m_a : m_session.m_b).pages.at(issue.image).name}});
+        auto text = QStringLiteral("#%1  %2  ·  %3")
+                        .arg(issue.number)
+                        .arg(names.at(issue.category), issue.resolved ? tr("Resolved") : tr("Open"));
+        if (issue.detached())
+            text += tr(" · Unlinked");
+        else if (issue.previous && issue.previous->region == issue.region)
+            text += tr(" · Earlier position");
+        m_issues.append(QVariantMap{
+            {"number", issue.number},
+            {"row", row},
+            {"region", issue.region},
+            {"missing", issue.missing()},
+            {"resolved", issue.resolved},
+            {"note", issue.note},
+            {"caption", text},
+            {"name", issue.detached() ? issue.previous->name
+                                      : (issue.missing() ? m_session.m_a : m_session.m_b).pages.at(issue.image).name}});
     }
     emit changed();
 }
@@ -56,8 +62,8 @@ QVariantList ReviewFeedback::markers() const
     QVariantList items;
     for (const auto& item : m_issues) {
         const auto data = item.toMap();
-        if (data["row"].toInt() == m_session.index() && !data["missing"].toBool() && !data["resolved"].toBool() &&
-            data["number"].toInt() != m_draft.number)
+        if (m_session.index() >= 0 && data["row"].toInt() == m_session.index() && !data["missing"].toBool() &&
+            !data["resolved"].toBool() && data["number"].toInt() != m_draft.number)
             items.append(item);
     }
     if (!m_draft.id.isNull() && !m_draft.missing())
@@ -84,14 +90,16 @@ void ReviewFeedback::togglePass()
     const auto row = m_session.current();
     auto next = m_session.m_state;
     const bool advance = !passed();
-    if (advance)
+    const auto target = m_session.recheckOnly() ? -1 : m_session.nextIndex();
+    if (advance) {
+        next.recheck.remove(core::ReviewState::key(row));
         next.passed.insert(row.a, row.b);
+    }
     else
         next.passed.remove(row.a);
     cancel();
-    if (m_session.commit(std::move(next), m_session.index()) && advance &&
-        m_session.index() + 1 < m_session.pageCount())
-        m_session.navigate(m_session.index() + 1);
+    if (m_session.commit(std::move(next), m_session.index()) && advance && target >= 0)
+        m_session.navigate(target);
 }
 void ReviewFeedback::cancel()
 {
@@ -166,11 +174,21 @@ void ReviewFeedback::open(int number)
     const auto it = std::ranges::find(state.issues, number, &ReviewIssue::number);
     if (it == state.issues.end())
         return;
-    const auto issue = *it;
+    auto issue = *it;
+    if (issue.detached()) {
+        if (!m_session.hasResult()) {
+            m_session.showError(tr("Select a result page to reattach this issue."));
+            return;
+        }
+        issue.image = m_session.current().b;
+        m_session.showError(tr("Saving will attach this issue to the current result page."));
+    }
     const auto row = std::ranges::find_if(state.rows, [&](auto r) { return issue.belongs(r); });
     if (row == state.rows.end())
         return;
     const int index = static_cast<int>(row - state.rows.begin());
+    if (m_session.recheckOnly() && !state.recheck.contains(core::ReviewState::key(*row)))
+        m_session.setRecheckOnly(false);
     if (index != m_session.index())
         m_session.navigate(index);
     else

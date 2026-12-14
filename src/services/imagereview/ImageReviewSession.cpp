@@ -25,6 +25,7 @@ ImageReviewSession::~ImageReviewSession()
 
 void ImageReviewSession::cancel()
 {
+    m_intake.discard();
     m_restoring.reset();
     for (auto* flag : {&m_loadingA, &m_loadingB})
         if (*flag) {
@@ -69,7 +70,7 @@ void ImageReviewSession::resetSources()
 
 void ImageReviewSession::checkpoint()
 {
-    if (loading() || m_index < 0 || m_pendingView || m_storage.isEmpty())
+    if (loading() || m_incompleteRestore || m_intake.pending() || m_index < 0 || m_pendingView || m_storage.isEmpty())
         return;
     if ((!m_a.pages.isEmpty() && !m_a.origin.kind) || (!m_b.pages.isEmpty() && !m_b.origin.kind))
         return;
@@ -82,6 +83,9 @@ void ImageReviewSession::checkpoint()
     };
     ReviewBookmark bookmark;
     bookmark.context = m_context;
+    bookmark.patches = m_b.patches;
+    if (m_record)
+        bookmark.recordKey = m_record->key();
     bookmark.original = side(true);
     bookmark.result = side(false);
     bookmark.split = m_split;
@@ -105,6 +109,31 @@ bool ImageReviewSession::resume(const QString& context, const Resolver& resolve)
         return false;
     auto a = saved->original.origin.kind ? resolve(saved->original.origin, true) : Loader{};
     auto b = saved->result.origin.kind ? resolve(saved->result.origin, false) : Loader{};
+    if (b && !saved->patches.isEmpty()) {
+        QList<QPair<ReviewOrigin, Loader>> layers;
+        for (const auto& part : saved->patches) {
+            auto loader = resolve(part, false);
+            if (!loader) {
+                b = {};
+                break;
+            }
+            layers.append({part, std::move(loader)});
+        }
+        if (b)
+            b = [base = std::move(b), layers = std::move(layers)](const auto& stop) -> ReviewSource::Result {
+                auto source = base(stop);
+                for (const auto& [origin, loader] : layers) {
+                    if (!source || stop->load())
+                        break;
+                    auto patch = loader(stop);
+                    if (!patch)
+                        return patch;
+                    patch->origin = origin;
+                    source = ReviewRevision::overlay(*source, *patch);
+                }
+                return source;
+            };
+    }
     if (!a && !b)
         return false;
     if (context.isEmpty())
@@ -130,12 +159,21 @@ void ImageReviewSession::load(bool original, Loader loader, ReviewOrigin origin)
     }
     if (m_restoring)
         cancel();
+    m_intake.discard();
     m_pendingView.reset();
     startLoad(original, std::move(loader), std::move(origin));
     emit stateChanged();
 }
 
-void ImageReviewSession::startLoad(bool original, Loader loader, ReviewOrigin origin)
+void ImageReviewSession::loadRevision(Loader loader, ReviewOrigin origin)
+{
+    if (!loader || !m_record || m_intake.pending() || loading() || m_feedback.editing())
+        return;
+    startLoad(false, std::move(loader), std::move(origin), true);
+    emit stateChanged();
+}
+
+void ImageReviewSession::startLoad(bool original, Loader loader, ReviewOrigin origin, bool revision)
 {
     auto& active = original ? m_loadingA : m_loadingB;
     if (active)
@@ -143,16 +181,22 @@ void ImageReviewSession::startLoad(bool original, Loader loader, ReviewOrigin or
     const auto flag = std::make_shared<std::atomic_bool>(false);
     active = flag;
     auto* job = new QFutureWatcher<ReviewSource::Result>(this);
-    connect(job, &QFutureWatcherBase::finished, this, [this, job, flag, original, origin = std::move(origin)] {
-        job->deleteLater();
-        if (flag->load())
-            return;
-        (original ? m_loadingA : m_loadingB).reset();
-        auto source = job->result();
-        if (source)
-            source->origin = origin;
-        finishLoad(original, std::move(source));
-    });
+    connect(job, &QFutureWatcherBase::finished, this,
+            [this, job, flag, original, revision, origin = std::move(origin)] {
+                job->deleteLater();
+                if (flag->load())
+                    return;
+                (original ? m_loadingA : m_loadingB).reset();
+                auto source = job->result();
+                if (source)
+                    source->origin = origin;
+                if (revision && source) {
+                    m_intake.stage(std::move(*source));
+                    emit stateChanged();
+                }
+                else
+                    finishLoad(original, std::move(source));
+            });
     job->setFuture(QtConcurrent::run([flag, loader = std::move(loader)]() -> ReviewSource::Result {
         try {
             return loader(flag);
@@ -241,6 +285,11 @@ void ImageReviewSession::setSource(bool original, ReviewSource source)
 
 void ImageReviewSession::rebuild(int index, const ReviewBookmark* bookmark)
 {
+    m_intake.discard();
+    // Closing a partially restored view must not replace the only reference to missing sources.
+    m_incompleteRestore = bookmark && ((bookmark->original.origin.kind && m_a.pages.isEmpty()) ||
+                                       (bookmark->result.origin.kind && m_b.pages.isEmpty()));
+    m_recheckOnly = false;
     m_state = {};
     m_history.clear();
     m_record.reset();
@@ -282,6 +331,12 @@ void ImageReviewSession::rebuild(int index, const ReviewBookmark* bookmark)
         }
     }
     publish(index, true);
+    if (bookmark && m_record && !bookmark->recordKey.isEmpty() && bookmark->recordKey != m_record->key() &&
+        !m_draft.isEmpty() && !QFileInfo::exists(m_draft)) {
+        const auto previous = QDir(m_storage).filePath(bookmark->recordKey + ".labelqt-qc.json");
+        if (QFileInfo::exists(previous))
+            m_intake.open(previous);
+    }
     if (bookmark) {
         m_pendingView = *bookmark;
         restoreView();
@@ -301,28 +356,49 @@ QString ImageReviewSession::describe(const core::ReviewRow& row) const
     return QStringLiteral("%1  |  %2  (%3)").arg(name(m_a.pages.at(row.a)), name(m_b.pages.at(row.b)), basis);
 }
 
+void ImageReviewSession::setRecheckOnly(bool enabled)
+{
+    if (enabled == m_recheckOnly || (enabled && !recheckCount()) || m_feedback.editing())
+        return;
+    m_recheckOnly = enabled;
+    const auto first = std::ranges::find_if(std::as_const(m_state.rows), [this](const auto& r) {
+        return m_state.recheck.contains(core::ReviewState::key(r));
+    });
+    const int index = enabled && !m_state.recheck.contains(core::ReviewState::key(current()))
+                          ? static_cast<int>(first - m_state.rows.cbegin())
+                          : m_index;
+    publish(index, index != m_index);
+}
+
 void ImageReviewSession::publish(int index, bool reload)
 {
     QHash<int, int> missing, open;
     int total = 0;
     for (const auto& issue : m_state.issues)
         if (!issue.resolved) {
-            ++(issue.missing() ? missing : open)[issue.image];
+            if (!issue.detached())
+                ++(issue.missing() ? missing : open)[issue.image];
             ++total;
         }
     QList<ReviewPageList::Entry> entries;
     entries.reserve(m_state.rows.size());
+    if (!recheckCount())
+        m_recheckOnly = false;
     int matched = 0, bad = 0;
-    for (const auto& row : std::as_const(m_state.rows)) {
+    for (int i = 0; i < m_state.rows.size(); ++i) {
+        const auto& row = m_state.rows.at(i);
+        const bool pending = m_state.recheck.contains(core::ReviewState::key(row));
         const auto* a = row.a >= 0 ? &m_a.pages.at(row.a) : nullptr;
         const auto* b = row.b >= 0 ? &m_b.pages.at(row.b) : nullptr;
         const bool paired = a && b;
         const int unreadable = int(a && a->size.isEmpty()) + int(b && b->size.isEmpty());
         const int count = missing.value(row.a) + open.value(row.b);
-        const auto prefix = count                            ? tr("[%1 open] ").arg(count)
+        const auto prefix = pending && !m_recheckOnly        ? tr("[Recheck] ")
+                            : count                          ? tr("[%1 open] ").arg(count)
                             : m_state.passed.contains(row.a) ? tr("[Passed] ")
                                                              : QString{};
-        entries.append({prefix + (a ? a : b)->name, prefix + describe(row), paired, unreadable > 0});
+        if (pending || !m_recheckOnly)
+            entries.append({prefix + (a ? a : b)->name, prefix + describe(row), paired, unreadable > 0, i});
         matched += paired;
         bad += unreadable;
     }
@@ -331,10 +407,18 @@ void ImageReviewSession::publish(int index, bool reload)
         m_summary = tr("%1/%2 passed, %3 open").arg(m_state.passed.size()).arg(m_state.rows.size()).arg(total) +
                     QStringLiteral("  |  ") + m_summary;
     m_index = m_state.rows.isEmpty() ? -1 : std::clamp(index, 0, static_cast<int>(m_state.rows.size()) - 1);
+    if (m_recheckOnly && !m_state.recheck.contains(core::ReviewState::key(current()))) {
+        const auto following =
+            std::ranges::lower_bound(std::as_const(entries), m_index, {}, &ReviewPageList::Entry::sourceRow);
+        m_index = following == entries.cend() ? entries.constFirst().sourceRow : following->sourceRow;
+        reload = true;
+    }
     m_pages.replace(std::move(entries));
     emit mappingChanged();
     if (reload)
         navigate(m_index);
+    else
+        emit navigationChanged();
     emit stateChanged();
 }
 
@@ -349,6 +433,7 @@ void ImageReviewSession::navigate(int row)
     m_pair.setImageSizes({}, {}, {});
     updateLabels();
     emit currentChanged();
+    emit navigationChanged();
 }
 
 QStringList ImageReviewSession::labelSources() const
@@ -450,7 +535,7 @@ QString ImageReviewSession::preview(int candidate, int count) const
 
 bool ImageReviewSession::commit(core::ReviewState next, int index)
 {
-    if (!m_record || loading())
+    if (!m_record || loading() || m_intake.pending())
         return false;
     if (next == m_state)
         return true;
@@ -498,7 +583,7 @@ void ImageReviewSession::redo()
 
 void ImageReviewSession::stepHistory(bool forward)
 {
-    if (loading() || !(forward ? canRedo() : canUndo()))
+    if (loading() || m_intake.pending() || !(forward ? canRedo() : canUndo()))
         return;
     m_feedback.cancel();
     const auto oldRows = m_state.rows;
@@ -514,18 +599,11 @@ void ImageReviewSession::stepHistory(bool forward)
     publish(m_index, oldRows != m_state.rows || oldIndex != m_index);
 }
 
-bool ImageReviewSession::importRecord(const QString& path)
+QByteArray ImageReviewSession::recordBytes() const
 {
     if (!m_record || loading())
-        return false;
-    auto incoming = *m_record;
-    auto rows = incoming.read(path);
-    if (!rows) {
-        showError(rows.error());
-        return false;
-    }
-    m_feedback.cancel();
-    return commit(std::move(*rows), m_index);
+        return {};
+    return m_record->encode(m_state).value_or(QByteArray{});
 }
 
 bool ImageReviewSession::exportRecord(const QString& path)

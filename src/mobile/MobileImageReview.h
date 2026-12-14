@@ -31,6 +31,20 @@ public:
     {
         return m_workspace.shareFeedback(m_session.feedback()->png());
     }
+    Q_INVOKABLE bool shareRecord()
+    {
+        return m_workspace.shareFeedback(m_session.recordBytes(), true);
+    }
+    Q_INVOKABLE void requestRecord()
+    {
+        m_waiting = true;
+    }
+    Q_INVOKABLE void localRecord(const QUrl& path)
+    {
+        if (path.isLocalFile())
+            m_session.intake()->open(path.toLocalFile());
+    }
+    Q_INVOKABLE void loadRevision(const QString& key, bool pack);
     Q_INVOKABLE void clear();
     Q_INVOKABLE void chooseWorkspace(const QString& key, bool original = false);
     Q_INVOKABLE void choosePack(const QString& key, bool original);
@@ -42,6 +56,7 @@ private:
     void refreshPacks();
     services::ImageReviewSession::Loader loader(const services::ReviewOrigin& origin, bool original);
     void choose(services::ReviewOrigin origin, bool original);
+    bool m_waiting{};
     MobileDocument& m_document;
     MobileWorkspaceController& m_workspace;
     services::ImageReviewSession m_session;

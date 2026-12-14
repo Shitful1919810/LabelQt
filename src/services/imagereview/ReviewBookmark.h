@@ -22,6 +22,8 @@ struct ReviewBookmark {
     bool pinned{};
     bool linked{};
     // A single, differently named result is anchored at the page where the user picked it.
+    QList<ReviewOrigin> patches;
+    QString recordKey;
     QString singleSourceKey;
     int singleAnchor{-1};
 

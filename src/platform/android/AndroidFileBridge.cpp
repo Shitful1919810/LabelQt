@@ -125,7 +125,7 @@ void AndroidFileBridge::initialize()
 #endif
 }
 
-void AndroidFileBridge::chooseFile()
+void AndroidFileBridge::chooseFile(bool reviewRecord)
 {
     Q_ASSERT(QThread::currentThread() == thread());
 #ifdef Q_OS_ANDROID
@@ -133,11 +133,13 @@ void AndroidFileBridge::chooseFile()
         emit failure(errorMessage(Unavailable));
         return;
     }
-    const bool posted = QJniObject::callStaticMethod<jboolean>(ActivityClass, "chooseFile", "(J)Z", jlong(m_receiver));
+    const bool posted = QJniObject::callStaticMethod<jboolean>(ActivityClass, "chooseFile", "(JZ)Z", jlong(m_receiver),
+                                                               jboolean(reviewRecord));
     const bool exception = clearJniException();
     if (!posted || exception)
         emit failure(errorMessage(Configuration));
 #else
+    Q_UNUSED(reviewRecord);
     emit failure(errorMessage(Unavailable));
 #endif
 }
@@ -218,7 +220,8 @@ QString AndroidFileBridge::errorMessage(int error)
     case Busy:
         return tr("The file inbox or system file chooser is busy. Finish a pending import and try again.");
     case InvalidInput:
-        return tr("Select one content URI for an archive or TXT file. Conflicting or local file URIs are not accepted.");
+        return tr(
+            "Select one content URI for an archive or TXT file. Conflicting or local file URIs are not accepted.");
     case TooLarge:
         return tr("The file or pending inbox exceeds the 2 GiB limit.");
     case PermissionDenied:

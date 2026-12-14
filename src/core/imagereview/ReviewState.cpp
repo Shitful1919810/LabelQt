@@ -5,9 +5,17 @@
 namespace labelqt::core {
 bool ReviewIssue::valid() const
 {
-    if (number < 1 || id.isNull() || image < 0 || category < Omission || category > Missing || note.size() > 240 ||
-        !note.isValidUtf16() || note.contains(QChar::Null))
+    if (number < 1 || id.isNull() || image < -1 || (detached() && (!previous || missing())) || category < Omission ||
+        category > Missing || note.size() > 240 || !note.isValidUtf16() || note.contains(QChar::Null))
         return false;
+    if (previous) {
+        auto original = *this;
+        original.previous.reset();
+        original.image = 0;
+        original.region = previous->region;
+        if (previous->name.isEmpty() || previous->digest.size() != 32 || !original.valid())
+            return false;
+    }
     if (missing())
         return region == QRectF(0, 0, 1, 1);
     return region.left() >= 0 && region.top() >= 0 && region.right() <= 1 && region.bottom() <= 1 &&
@@ -19,9 +27,15 @@ bool ReviewState::valid(int originals, int results) const
     if (!validReviewMapping(rows, originals, results) || nextNumber < 1 || nextNumber > 1000000000 ||
         issues.size() > 10000)
         return false;
+    QSet<int> keys;
+    for (const auto& row : rows)
+        keys.insert(key(row));
+    if (!keys.contains(recheck))
+        return false;
     QSet<int> approvedResults;
     for (auto it = passed.cbegin(); it != passed.cend(); ++it) {
-        if (it.key() < 0 || it.key() >= originals || it.value() < 0 || rows.at(it.key()).b != it.value())
+        if (it.key() < 0 || it.key() >= originals || it.value() < 0 || recheck.contains(it.key()) ||
+            rows.at(it.key()).b != it.value())
             return false;
         approvedResults.insert(it.value());
     }
@@ -47,8 +61,16 @@ bool ReviewState::blocked(const ReviewRow& row) const
 
 void ReviewState::remap(ReviewMapping mapping)
 {
+    QSet<int> pendingResults;
+    for (const auto& row : std::as_const(rows))
+        if (recheck.contains(key(row)) && row.b >= 0)
+            pendingResults.insert(row.b);
+    recheck.removeIf([](int k) { return k < 0; });
+    for (const auto& row : mapping)
+        if (pendingResults.contains(row.b))
+            recheck.insert(key(row));
     rows = std::move(mapping);
-    passed.removeIf([this](auto it) { return rows.value(it.key()).b != it.value(); });
+    passed.removeIf([this](auto it) { return recheck.contains(it.key()) || rows.value(it.key()).b != it.value(); });
 }
 
 bool ReviewState::put(ReviewIssue issue, const ReviewRow& row)
@@ -63,7 +85,7 @@ bool ReviewState::put(ReviewIssue issue, const ReviewRow& row)
     }
     else {
         auto it = std::ranges::find(issues, issue.id, &ReviewIssue::id);
-        if (it == issues.end() || it->number != issue.number || it->image != issue.image ||
+        if (it == issues.end() || it->number != issue.number || (!it->detached() && it->image != issue.image) ||
             it->missing() != issue.missing())
             return false;
         *it = issue;
