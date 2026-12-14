@@ -1,8 +1,8 @@
 #include "core/LabelPlusDocument.h"
 #include "mobile/MobileDocument.h"
 #include "mobile/MobileImageReview.h"
-#include "mobile/MobileSearchController.h"
 #include "mobile/MobileReviewController.h"
+#include "mobile/MobileSearchController.h"
 #include "mobile/MobileWorkspaceController.h"
 #include "platform/android/AndroidFileBridge.h"
 #include "services/proofread/TextDiffHtmlRenderer.h"
@@ -91,6 +91,42 @@ class MobileShellTests : public QObject {
         QTRY_VERIFY(b->height() > 320);
         if (!screenshots.isEmpty())
             QVERIFY(window->grabWindow().save(QDir(screenshots).filePath("review-phone.png")));
+        auto* feedback = imageReview.session()->feedback();
+        auto* mark = popup->findChild<QQuickItem*>("reviewMark");
+        auto* panel = popup->findChild<QObject*>("reviewIssuesPanel");
+        QVERIFY(mark && panel && mark->isVisible());
+        QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier, centre(mark));
+        QTRY_VERIFY(feedback->marking());
+        QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier, centre(b));
+        QTRY_VERIFY(panel->property("opened").toBool());
+        if (!screenshots.isEmpty())
+            QVERIFY(window->grabWindow().save(QDir(screenshots).filePath("review-edit.png")));
+        auto* render = panel->findChild<QQuickItem*>("reviewRender");
+        QVERIFY(render);
+        QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier, centre(render));
+        QTRY_VERIFY(panel->property("previewing").toBool());
+        QVERIFY(!QImage::fromData(feedback->png()).isNull());
+        QVERIFY(feedback->issues().isEmpty());
+        if (!screenshots.isEmpty())
+            QVERIFY(window->grabWindow().save(QDir(screenshots).filePath("review-preview.png")));
+        QVERIFY(feedback->recordPreview());
+        QVERIFY(feedback->recordPreview());
+        auto* transfer = popup->property("controller").value<QObject*>();
+        QVERIFY(transfer);
+        QVERIFY(imageReview.shareFeedback());
+        QTRY_VERIFY(!transfer->property("busy").toBool());
+        const auto output = transfer->property("lastExport").toString();
+        QVERIFY(output.endsWith("/feedback.png"));
+        QFile shared(output);
+        QVERIFY(shared.open(QIODevice::ReadOnly));
+        QCOMPARE(shared.readAll(), feedback->png());
+        QCOMPARE(feedback->issues().size(), 1);
+        QVERIFY(!feedback->canPass());
+        feedback->cancel();
+        QTRY_VERIFY(!panel->property("visible").toBool());
+        imageReview.session()->undo();
+        QVERIFY(feedback->issues().isEmpty());
+        QVERIFY(feedback->canPass());
         QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier, centre(caption));
         QTRY_VERIFY(a->isVisible() && !b->isVisible());
         auto* pin = popup->findChild<QQuickItem*>("reviewSwitch");
@@ -266,7 +302,7 @@ class MobileShellTests : public QObject {
         }
         QCOMPARE(document.controller().project().images().first().labels.first().text(), "Updated\ntext");
         auto more = labelqt::services::ReviewSource::project(document.controller().project(), 0,
-                                                            std::make_shared<std::atomic_bool>(false));
+                                                             std::make_shared<std::atomic_bool>(false));
         QVERIFY(more);
         auto extra = more->pages.first();
         extra.name = "chapter-02.png";
@@ -301,9 +337,10 @@ private slots:
         model.replace({entry});
         QQmlEngine engine;
         QQuickWindow window;
-        QQmlComponent component(&engine, QUrl::fromLocalFile(LABELQT_SOURCE_DIR "/src/mobile/qml/WorkspaceBrowser.qml"));
-        std::unique_ptr<QObject> object(component.createWithInitialProperties({
-            {"workspaceModel", QVariant::fromValue(&model)}, {"showHeading", false}}));
+        QQmlComponent component(&engine,
+                                QUrl::fromLocalFile(LABELQT_SOURCE_DIR "/src/mobile/qml/WorkspaceBrowser.qml"));
+        std::unique_ptr<QObject> object(component.createWithInitialProperties(
+            {{"workspaceModel", QVariant::fromValue(&model)}, {"showHeading", false}}));
         QVERIFY2(object, qPrintable(component.errorString()));
         auto* browser = qobject_cast<QQuickItem*>(object.get());
         QVERIFY(browser);
@@ -373,10 +410,11 @@ private slots:
         QVERIFY(document.openProject(large));
         QQmlEngine engine;
         QQmlComponent component(&engine, QUrl::fromLocalFile(LABELQT_SOURCE_DIR "/src/mobile/qml/InspectionPanel.qml"));
-        std::unique_ptr<QObject> panel(component.createWithInitialProperties({
-            {"document", QVariant::fromValue(&document)}, {"search", QVariant::fromValue(&search)},
-            {"review", QVariant::fromValue(&review)},
-            {"finishEditing", QVariant::fromValue(engine.evaluate("(function() { return true; })"))}}));
+        std::unique_ptr<QObject> panel(component.createWithInitialProperties(
+            {{"document", QVariant::fromValue(&document)},
+             {"search", QVariant::fromValue(&search)},
+             {"review", QVariant::fromValue(&review)},
+             {"finishEditing", QVariant::fromValue(engine.evaluate("(function() { return true; })"))}}));
         QVERIFY2(panel, qPrintable(component.errorString()));
         auto* scope = panel->findChild<QObject*>("searchPageScope");
         auto* first = panel->findChild<QObject*>("searchFirstPage");
@@ -442,7 +480,8 @@ private slots:
         QQmlEngine engine;
         engine.rootContext()->setContextProperty("sampleHtml", html);
         QQmlComponent component(&engine);
-        component.setData("import QtQuick\nText { width: 160; height: 64; textFormat: Text.RichText; text: sampleHtml }", QUrl{});
+        component.setData(
+            "import QtQuick\nText { width: 160; height: 64; textFormat: Text.RichText; text: sampleHtml }", QUrl{});
         QVERIFY2(component.isReady(), qPrintable(component.errorString()));
         QQuickWindow window;
         window.resize(160, 64);
@@ -710,8 +749,9 @@ private slots:
             QVERIFY(results->height() > 0);
             QVERIFY(results->mapRectToScene(results->boundingRect()).bottom() <= size.height() + 1);
             if (!screenshotDirectory.isEmpty())
-                QVERIFY(window->grabWindow().save(QDir(screenshotDirectory).filePath(
-                    QString("search-%1x%2.png").arg(size.width()).arg(size.height()))));
+                QVERIFY(window->grabWindow().save(
+                    QDir(screenshotDirectory)
+                        .filePath(QString("search-%1x%2.png").arg(size.width()).arg(size.height()))));
         }
         window->setProperty("panel", 0);
         if (!screenshotDirectory.isEmpty())
@@ -748,8 +788,9 @@ private slots:
             const auto bounds = noteSubmit->mapRectToScene(noteSubmit->boundingRect());
             QVERIFY(bounds.top() >= 0 && bounds.bottom() <= size.height());
             if (!screenshotDirectory.isEmpty())
-                QVERIFY(window->grabWindow().save(QDir(screenshotDirectory).filePath(
-                    QString("note-editor-%1x%2.png").arg(size.width()).arg(size.height()))));
+                QVERIFY(window->grabWindow().save(
+                    QDir(screenshotDirectory)
+                        .filePath(QString("note-editor-%1x%2.png").arg(size.width()).arg(size.height()))));
         }
         QVERIFY(QMetaObject::invokeMethod(noteDialog, "submitRequested"));
         QTRY_VERIFY(!noteDialog->property("visible").toBool());
@@ -764,8 +805,9 @@ private slots:
             QVERIFY(notes && notes->isVisible() && notes->height() >= 48);
             QVERIFY(notes->mapRectToScene(notes->boundingRect()).bottom() <= size.height() + 1);
             if (!screenshotDirectory.isEmpty())
-                QVERIFY(window->grabWindow().save(QDir(screenshotDirectory).filePath(
-                    QString("notes-%1x%2.png").arg(size.width()).arg(size.height()))));
+                QVERIFY(window->grabWindow().save(
+                    QDir(screenshotDirectory)
+                        .filePath(QString("notes-%1x%2.png").arg(size.width()).arg(size.height()))));
         }
         QVERIFY(QMetaObject::invokeMethod(noteDialog, "createNote"));
         QTRY_VERIFY(noteDialog->property("opened").toBool());
@@ -814,8 +856,9 @@ private slots:
             const auto bounds = pdfSubmit->mapRectToScene(pdfSubmit->boundingRect());
             QVERIFY(bounds.top() >= 0 && bounds.bottom() <= size.height());
             if (!screenshotDirectory.isEmpty())
-                QVERIFY(window->grabWindow().save(QDir(screenshotDirectory).filePath(
-                    QString("share-pdf-%1x%2.png").arg(size.width()).arg(size.height()))));
+                QVERIFY(window->grabWindow().save(
+                    QDir(screenshotDirectory)
+                        .filePath(QString("share-pdf-%1x%2.png").arg(size.width()).arg(size.height()))));
         }
         QVERIFY(QMetaObject::invokeMethod(pdfDialog, "reject"));
         QTRY_VERIFY(!pdfDialog->property("visible").toBool());

@@ -15,9 +15,9 @@ public:
     ~ReviewComparisonBar() override;
     void setShortcut(const QKeySequence& shortcut);
     void cancelHold();
+    bool handleKey(const QKeyEvent& key);
 
 protected:
-    bool eventFilter(QObject* watched, QEvent* event) override;
     void hideEvent(QHideEvent* event) override;
 
 private:

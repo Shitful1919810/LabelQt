@@ -802,6 +802,10 @@ Last error: %2</translation>
 <context>
     <name>MainWindow</name>
     <message>
+        <source>Conflicting image review shortcut disabled: %1</source>
+        <translation>Conflicting image review shortcut disabled: %1</translation>
+    </message>
+    <message>
         <source>Page labels: %1</source>
         <translation>Page labels: %1</translation>
     </message>
@@ -2187,6 +2191,22 @@ Labels: %4</translation>
 </context>
 <context>
     <name>PreferenceDialog</name>
+    <message>
+        <source>Image review: mark issue</source>
+        <translation>Image review: mark issue</translation>
+    </message>
+    <message>
+        <source>Image review: previous page</source>
+        <translation>Image review: previous page</translation>
+    </message>
+    <message>
+        <source>Image review: next page</source>
+        <translation>Image review: next page</translation>
+    </message>
+    <message>
+        <source>Use different shortcuts for image review actions.</source>
+        <translation>Use different shortcuts for image review actions.</translation>
+    </message>
     <message>
         <source>Image review: hold to compare</source>
         <translation>Image review: hold to compare</translation>
@@ -4974,6 +4994,42 @@ Missing images: %2</translation>
 <context>
     <name>ImageReviewWindow</name>
     <message>
+        <source>Replace local pairing, issues and page checks with this record?</source>
+        <translation>Replace local pairing, issues and page checks with this record?</translation>
+    </message>
+    <message>
+        <source>Mark issue</source>
+        <translation>Mark issue</translation>
+    </message>
+    <message>
+        <source>Cancel mark</source>
+        <translation>Cancel mark</translation>
+    </message>
+    <message>
+        <source>Issues</source>
+        <translation>Issues</translation>
+    </message>
+    <message>
+        <source>Undo review edit</source>
+        <translation>Undo review edit</translation>
+    </message>
+    <message>
+        <source>Redo review edit</source>
+        <translation>Redo review edit</translation>
+    </message>
+    <message>
+        <source>Revoke pass</source>
+        <translation>Revoke pass</translation>
+    </message>
+    <message>
+        <source>Pass and next</source>
+        <translation>Pass and next</translation>
+    </message>
+    <message>
+        <source>Pass</source>
+        <translation>Pass</translation>
+    </message>
+    <message>
         <source>Pages</source>
         <translation>Pages</translation>
     </message>
@@ -5020,14 +5076,6 @@ Missing images: %2</translation>
     <message>
         <source>Pairing</source>
         <translation>Pairing</translation>
-    </message>
-    <message>
-        <source>Undo pairing</source>
-        <translation>Undo pairing</translation>
-    </message>
-    <message>
-        <source>Redo pairing</source>
-        <translation>Redo pairing</translation>
     </message>
     <message>
         <source>Open record...</source>
@@ -5165,6 +5213,22 @@ Missing images: %2</translation>
 </context>
 <context>
     <name>labelqt::services::ImageReviewSession</name>
+    <message>
+        <source>[%1 open] </source>
+        <translation>[%1 open] </translation>
+    </message>
+    <message>
+        <source>[Passed] </source>
+        <translation>[Passed] </translation>
+    </message>
+    <message>
+        <source>%1/%2 passed, %3 open</source>
+        <translation>%1/%2 passed, %3 open</translation>
+    </message>
+    <message>
+        <source>Image review</source>
+        <translation>Image review</translation>
+    </message>
     <message>
         <source>Cannot save the image review position.</source>
         <translation>Cannot save the image review position.</translation>
@@ -5373,6 +5437,127 @@ Missing images: %2</translation>
     <message>
         <source>Missing: %1   Selected: %2   Pending: %3</source>
         <translation>Missing: %1   Selected: %2   Pending: %3</translation>
+    </message>
+</context>
+<context>
+    <name>labelqt::services::ReviewFeedback</name>
+    <message>
+        <source>Unsuitable font</source>
+        <translation>Unsuitable font</translation>
+    </message>
+    <message>
+        <source>Missing text</source>
+        <translation>Missing text</translation>
+    </message>
+    <message>
+        <source>Typo</source>
+        <translation>Typo</translation>
+    </message>
+    <message>
+        <source>Layout</source>
+        <translation>Layout</translation>
+    </message>
+    <message>
+        <source>Retouch</source>
+        <translation>Retouch</translation>
+    </message>
+    <message>
+        <source>Other</source>
+        <translation>Other</translation>
+    </message>
+    <message>
+        <source>Missing result</source>
+        <translation>Missing result</translation>
+    </message>
+    <message>
+        <source>Resolved</source>
+        <translation>Resolved</translation>
+    </message>
+    <message>
+        <source>Open</source>
+        <translation>Open</translation>
+    </message>
+    <message>
+        <source>Check the selection and keep the note within 240 characters.</source>
+        <translation>Check the selection and keep the note within 240 characters.</translation>
+    </message>
+    <message>
+        <source>Cannot render feedback. Check image size and reload changed files.</source>
+        <translation>Cannot render feedback. Check image size and reload changed files.</translation>
+    </message>
+</context>
+<context>
+    <name>ReviewIssuePanel</name>
+    <message>
+        <source>Redraw</source>
+        <translation>Redraw</translation>
+    </message>
+    <message>
+        <source>Issues (%1)</source>
+        <translation>Issues (%1)</translation>
+    </message>
+    <message>
+        <source>Close</source>
+        <translation>Close</translation>
+    </message>
+    <message>
+        <source>Note (optional, 240 characters)</source>
+        <translation>Note (optional, 240 characters)</translation>
+    </message>
+    <message>
+        <source>Include original crop</source>
+        <translation>Include original crop</translation>
+    </message>
+    <message>
+        <source>Save issue</source>
+        <translation>Save issue</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>Cancel</translation>
+    </message>
+    <message>
+        <source>Delete issue</source>
+        <translation>Delete issue</translation>
+    </message>
+    <message>
+        <source>Preview feedback</source>
+        <translation>Preview feedback</translation>
+    </message>
+    <message>
+        <source>Copy image</source>
+        <translation>Copy image</translation>
+    </message>
+    <message>
+        <source>Save PNG...</source>
+        <translation>Save PNG...</translation>
+    </message>
+    <message>
+        <source>Back</source>
+        <translation>Back</translation>
+    </message>
+    <message>
+        <source>Save issue and copy</source>
+        <translation>Save issue and copy</translation>
+    </message>
+    <message>
+        <source>No issues yet</source>
+        <translation>No issues yet</translation>
+    </message>
+    <message>
+        <source>New issue</source>
+        <translation>New issue</translation>
+    </message>
+</context>
+<context>
+    <name>ReviewIssues</name>
+    <message>
+        <source>Save issue and share</source>
+        <translation>Save issue and share</translation>
+    </message>
+    <message>
+        <source>Share image</source>
+        <translation>Share image</translation>
     </message>
 </context>
 </TS>

@@ -6,6 +6,8 @@
 #include <QJsonDocument>
 #include <QLockFile>
 #include <QSet>
+#include <algorithm>
+#include <array>
 
 namespace labelqt::services {
 namespace {
@@ -56,6 +58,17 @@ QUuid pairId(const QUuid& task, const QString& a, const QString& b)
     return QUuid::createUuidV5(task, (a + ":" + b).toLatin1());
 }
 
+// Append only: v2 stores category codes, independent of the order in the editor.
+using Issue = core::ReviewIssue;
+constexpr std::array categoryCodes{Issue::Omission, Issue::Typo,    Issue::Layout, Issue::Retouch,
+                                   Issue::Other,    Issue::Missing, Issue::Font};
+static_assert(categoryCodes.size() == Issue::Missing + 1);
+
+int categoryCode(int category)
+{
+    return static_cast<int>(std::ranges::find(categoryCodes, category) - categoryCodes.begin());
+}
+
 const QStringList bases{"path", "stem", "manual", "unmatched"};
 } // namespace
 
@@ -69,7 +82,7 @@ QString ReviewRecord::key() const
     return QString::fromLatin1(digest(QJsonDocument(m_manifest).toJson(QJsonDocument::Compact)).toHex());
 }
 
-std::expected<core::ReviewMapping, QString> ReviewRecord::read(const QString& path)
+std::expected<core::ReviewState, QString> ReviewRecord::read(const QString& path)
 {
     const auto invalid =
         std::unexpected(tr("Invalid review record or different image sources. The current pairing was kept."));
@@ -77,49 +90,105 @@ std::expected<core::ReviewMapping, QString> ReviewRecord::read(const QString& pa
     const auto obj = QJsonDocument::fromJson(bytes).object();
     const auto task = QUuid(obj.value("task").toString());
     const int number = obj.value("revision").toInt(-1);
-    if (obj.size() != 6 || obj.value("format") != "labelqt-qc" || obj.value("version").toInt() != 1 || task.isNull() ||
-        number < 1 || number >= 1000000000 || obj.value("sources") != m_manifest || !obj.value("pairs").isArray())
+    const int version = obj.value("version").toInt();
+    if (!((version == 1 && obj.size() == 6) || (version == 2 && obj.size() == 8)) ||
+        obj.value("format") != "labelqt-qc" || task.isNull() || number < 1 || number >= 1000000000 ||
+        obj.value("sources") != m_manifest || !obj.value("pairs").isArray())
         return invalid;
     const auto a = indexes(m_a), b = indexes(m_b);
     const auto pairs = obj.value("pairs").toArray();
     if (pairs.size() > m_a.size() + m_b.size())
         return invalid;
-    core::ReviewMapping rows;
+    core::ReviewState state;
     QSet<QUuid> seen;
     for (const auto& value : pairs) {
         const auto row = value.toObject();
         const auto basis = bases.indexOf(row.value("basis").toString());
         const auto uid = QUuid(row.value("id").toString());
-        if (row.size() != 4 || basis < 0 || !row.value("a").isString() || !row.value("b").isString() || uid.isNull() ||
-            seen.contains(uid) || uid != pairId(task, row.value("a").toString(), row.value("b").toString()))
+        if (row.size() != (version == 1 ? 4 : 5) || basis < 0 || !row.value("a").isString() ||
+            !row.value("b").isString() || uid.isNull() || seen.contains(uid) ||
+            uid != pairId(task, row.value("a").toString(), row.value("b").toString()))
             return invalid;
         seen.insert(uid);
-        rows.append({a.value(row.value("a").toString(), -2), b.value(row.value("b").toString(), -2),
-                     static_cast<core::MatchBasis>(basis)});
+        state.rows.append({a.value(row.value("a").toString(), -2), b.value(row.value("b").toString(), -2),
+                           static_cast<core::MatchBasis>(basis)});
+        if (version == 2) {
+            if (!row["passed"].isBool())
+                return invalid;
+            if (row["passed"].toBool()) {
+                const auto& pair = state.rows.last();
+                if (pair.a < 0 || pair.b < 0 ||
+                    m_manifest["original"].toArray().at(pair.a).toObject()["sha256"].toString().isEmpty() ||
+                    m_manifest["result"].toArray().at(pair.b).toObject()["sha256"].toString().isEmpty())
+                    return invalid;
+                state.passed.insert(pair.a, pair.b);
+            }
+        }
     }
-    if (!core::validReviewMapping(rows, static_cast<int>(m_a.size()), static_cast<int>(m_b.size())))
+    if (version == 2) {
+        state.nextNumber = obj["next"].toInt(-1);
+        if (!obj["issues"].isArray() || obj["issues"].toArray().size() > 10000)
+            return invalid;
+        for (const auto& entry : obj["issues"].toArray()) {
+            const auto o = entry.toObject();
+            const auto rect = o["region"].toArray();
+            if (o.size() != 7 || !o["note"].isString() || !o["resolved"].isBool() || rect.size() != 4)
+                return invalid;
+            core::ReviewIssue issue;
+            issue.id = QUuid(o["id"].toString());
+            issue.number = o["number"].toInt(-1);
+            const int code = o["category"].toInt(-1);
+            if (code < 0 || code >= static_cast<int>(categoryCodes.size()))
+                return invalid;
+            issue.category = categoryCodes[static_cast<std::size_t>(code)];
+            issue.image = (issue.missing() ? a : b).value(o["image"].toString(), -1);
+            issue.note = o["note"].toString();
+            issue.resolved = o["resolved"].toBool();
+            issue.region =
+                QRectF(rect[0].toDouble(-1), rect[1].toDouble(-1), rect[2].toDouble(-1), rect[3].toDouble(-1));
+            state.issues.append(issue);
+        }
+    }
+    if (!state.valid(static_cast<int>(m_a.size()), static_cast<int>(m_b.size())))
         return invalid;
     m_path = path;
     m_revision = digest(bytes);
     m_task = task;
     m_number = number;
-    return rows;
+    return state;
 }
 
-std::expected<void, QString> ReviewRecord::save(const QString& path, const core::ReviewMapping& rows, bool createOnly)
+std::expected<void, QString> ReviewRecord::save(const QString& path, const core::ReviewState& state, bool createOnly)
 {
     const auto error = std::unexpected(tr("Cannot save the review record. Check space or reload the latest record."));
-    if (!core::validReviewMapping(rows, static_cast<int>(m_a.size()), static_cast<int>(m_b.size())) ||
+    if (!state.valid(static_cast<int>(m_a.size()), static_cast<int>(m_b.size())) ||
         !path.endsWith(".labelqt-qc.json", Qt::CaseInsensitive) || m_number >= 999999999)
         return error;
     QJsonArray pairs;
-    for (const auto& row : rows) {
+    for (const auto& row : state.rows) {
         const auto a = m_a.value(row.a), b = m_b.value(row.b);
         const auto uid = id(pairId(m_task, a, b));
-        pairs.append(QJsonObject{{"id", uid}, {"a", a}, {"b", b}, {"basis", bases.at(static_cast<int>(row.basis))}});
+        pairs.append(QJsonObject{{"id", uid},
+                                 {"a", a},
+                                 {"b", b},
+                                 {"passed", state.passed.contains(row.a)},
+                                 {"basis", bases.at(static_cast<int>(row.basis))}});
+    }
+    QJsonArray issues;
+    for (const auto& issue : state.issues) {
+        const auto& r = issue.region;
+        issues.append(QJsonObject{{"id", id(issue.id)},
+                                  {"number", issue.number},
+                                  {"category", categoryCode(issue.category)},
+                                  {"image", (issue.missing() ? m_a : m_b).at(issue.image)},
+                                  {"resolved", issue.resolved},
+                                  {"note", issue.note},
+                                  {"region", QJsonArray{r.x(), r.y(), r.width(), r.height()}}});
     }
     const auto bytes = QJsonDocument(QJsonObject{{"format", "labelqt-qc"},
-                                                 {"version", 1},
+                                                 {"version", 2},
+                                                 {"next", state.nextNumber},
+                                                 {"issues", issues},
                                                  {"task", id(m_task)},
                                                  {"revision", m_number + 1},
                                                  {"sources", m_manifest},

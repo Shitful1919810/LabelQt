@@ -5,6 +5,7 @@ set(LABELQT_CORE_SOURCES
     core/CommandLineUtils.cpp
     core/CommandLineUtils.h
     core/imagereview/ReviewMapping.cpp
+    core/imagereview/ReviewState.cpp
     core/Label.cpp
     core/LabelPlusDocument.cpp
     core/Project.cpp
@@ -23,6 +24,8 @@ set(LABELQT_SERVICE_SOURCES
     services/imagereview/ReviewInventory.cpp
     services/transfer/TransferSupport.cpp
     services/imagereview/ReviewRecord.cpp
+    services/imagereview/ReviewFeedback.cpp
+    services/imagereview/FeedbackImage.cpp
     services/imagereview/ReviewBookmark.cpp
     services/imagereview/ImageReviewSession.cpp
     services/imagereview/ImageReviewSession.h
@@ -175,6 +178,7 @@ set(LABELQT_UI_SOURCES
     ui/canvas/ImageCanvas.cpp
     ui/canvas/ImagePageViewController.cpp
     ui/imagereview/ReviewCanvas.cpp
+    ui/imagereview/ReviewIssuePanel.cpp
     ui/imagereview/ReviewComparisonBar.cpp
     ui/imagereview/ReviewPageSidebar.cpp
     ui/imagereview/ReviewPairingDialog.cpp

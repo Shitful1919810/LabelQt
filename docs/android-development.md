@@ -10,7 +10,7 @@
 | [使用说明](android-user-guide.md) | 只介绍已实现的操作、数据边界与用户可见限制 |
 | [构建与测试](android-build.md) | 工具链、命令、存储策略、验证记录与发行门槛 |
 | [移植方案](android-port-plan.md) | 完整首版的设计基线，包含尚未实现的能力 |
-| [跨端图校方案](image-proofreading-plan.md) | G1 双图浏览、只读标签、配页及本地记录；后续反馈分享、返稿复查与 G4 图校 PDF 分享 |
+| [跨端图校方案](image-proofreading-plan.md) | G2 双图浏览、只读标签、配页、问题与 PNG 反馈；后续返稿复查与 G4 图校 PDF 分享 |
 | [TODO](../TODO.md) | 实施状态；部分能力完成不等于整个里程碑通过 |
 | [2026-11-11 审查](android-review-2026-11-11.md) | 特定时间的审查证据，不替代持续回归 |
 
@@ -72,7 +72,11 @@
 取消只释放私有 inbox 副本，图包导入不打开工程或改变 A/B。图源选择由 `ReviewSources.qml` 明确触发。
 从图包选择 A 时用 `ReviewInventory` 重建只读标签层；多份译稿由 `ImageReviewSession` 管理，QML 不解析 TXT。
 选择 B 时不加载标签。普通“翻译工程”导入仍要求至多一个 TXT，不能套用图校的容错规则。
-`image-review/` 下的配页记录与 `last-view.json` 不属于工作区、清理缓存或分享白名单。关闭图校及应用退到后台时保存最近一次视图。恢复只通过重新枚举的工作区 ID 和图包键取源，不信任记录里的路径；先清空图源才能删除在用图包。
+标注手势用 `ProjectCanvas.regionMode`，只向共享 `ReviewFeedback` 提交转正图像归一化点或框，不写工程标签。捏合、翻页、失焦或旋转不得提交半框。编辑与预览共用 `ReviewIssues.qml` 底部面板。分享由 `MobileWorkspaceController` 串行发布已预览的 PNG，沿用 ZIP/PDF 的空间预算、只读授权和过期机制，仅增加固定文件名 `feedback.png`（`image/png`），不开放工作区图片路径。系统分享并不表示送达。
+
+问题分类显示顺序由双端共用的 `ReviewFeedback` 提供，持久化编号由 `ReviewRecord` 显式映射，不可用列表下标替代。编号 4、5 仍为“其他”“缺成图”，6 为“字体不合适”。
+
+`image-review/` 下的配页与问题记录与 `last-view.json` 不属于工作区、清理缓存或分享白名单。关闭图校及应用退到后台时保存最近一次视图。恢复只通过重新枚举的工作区 ID 和图包键取源，不信任记录里的路径；先清空图源才能删除在用图包。
 
 优先复用已有服务，确有跨前端规则才抽取共享层；不创建隐藏 Widgets 来复用 UI 控制器，
 不把所有移动逻辑塞入 `Main.qml` 或单个控制器。

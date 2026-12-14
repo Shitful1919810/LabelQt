@@ -4,8 +4,8 @@
 #include "mobile/MobileDocument.h"
 #include "services/transfer/ProjectTransferService.h"
 #include <QFutureWatcher>
-#include <QTimer>
 #include <QSortFilterProxyModel>
+#include <QTimer>
 #include <atomic>
 #include <memory>
 
@@ -57,6 +57,7 @@ public:
     Q_INVOKABLE void resolveIncoming(bool confirmed, bool forReview);
     bool removeReviewPack(const QString& key);
     Q_INVOKABLE bool openWorkspace(const QString& id);
+    bool shareFeedback(const QByteArray& png);
     Q_INVOKABLE bool exportProject(const QString& fileName);
     Q_INVOKABLE bool exportProofreadingPdf(const QString& fileName, bool currentPage);
     Q_INVOKABLE bool shareLastExport();

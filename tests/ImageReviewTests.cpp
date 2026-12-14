@@ -14,6 +14,7 @@
 #include <QListView>
 #include <QMenu>
 #include <QPainter>
+#include <QPlainTextEdit>
 #include <QPushButton>
 #include <QScopeGuard>
 #include <QSignalSpy>
@@ -29,6 +30,44 @@ using labelqt::services::ImageReviewPair;
 class ImageReviewTests final : public QObject {
     Q_OBJECT
 private slots:
+    void feedbackRendering()
+    {
+        using namespace labelqt::services;
+        QTemporaryDir directory;
+        const auto path = directory.filePath("test.png");
+        QImage image(320, 480, QImage::Format_RGB32);
+        image.fill(Qt::white);
+        image.setText("Description", "private");
+        QVERIFY(image.save(path));
+        const auto images = ReviewSource::files({path}, std::make_shared<std::atomic_bool>(false));
+        QVERIFY(images);
+        ImageReviewSession session(directory.path());
+        session.setSource(true, *images);
+        session.setSource(false, *images);
+        session.pair()->setImageSizes(image.size(), image.size(), {320, 480});
+        auto* f = session.feedback();
+        f->mark();
+        f->select({0.2, 0.3, 0.2, 0.4});
+        QVERIFY(f->render(0, "Hello", false, true));
+        QTRY_VERIFY(!f->busy());
+        const auto result = QImage::fromData(f->png());
+        QCOMPARE(result.width(), 1300);
+        QVERIFY(!result.textKeys().contains("Description"));
+        QVERIFY(!session.canUndo());
+        QVERIFY(f->render(0, "Changed", false, false));
+        f->cancel();
+        QTRY_VERIFY(!f->busy());
+        QVERIFY(f->png().isEmpty());
+        image.fill(Qt::blue);
+        QVERIFY(image.save(path));
+        f->mark();
+        f->select({0.1, 0.2, 0, 0});
+        QVERIFY(f->render(0, {}, false, false));
+        QTRY_VERIFY(!f->busy());
+        QVERIFY(!session.error().isEmpty());
+        QVERIFY(f->png().isEmpty());
+    }
+
     void reopenLastComparison()
     {
         QTemporaryDir directory;
@@ -248,6 +287,85 @@ private slots:
         QVERIFY(!pair.showLabels());
     }
 
+    void keyboardPanAndReviewActions()
+    {
+        QTemporaryDir directory;
+        QStringList paths;
+        QImage page(400, 900, QImage::Format_RGB32);
+        page.fill(Qt::white);
+        for (const auto* name : {"1.png", "2.png"}) {
+            paths.append(directory.filePath(name));
+            QVERIFY(page.save(paths.last()));
+        }
+        ImageReviewWindow window({}, nullptr, directory.path());
+        window.show();
+        window.openImages(true, paths);
+        window.openImages(false, paths);
+        auto* a = window.findChild<ReviewCanvas*>("reviewOriginal");
+        auto* b = window.findChild<ReviewCanvas*>("reviewResult");
+        auto* linked = window.findChild<QToolButton*>("reviewLink");
+        auto* mark = window.findChild<QToolButton*>("reviewMark");
+        auto* list = window.findChild<QListView*>("reviewPages");
+        auto* note = window.findChild<QPlainTextEdit*>("reviewNote");
+        QVERIFY(a && b && linked && mark && list && note);
+        QTRY_VERIFY(linked->isChecked() && mark->isEnabled());
+        a->setFocus();
+        QTRY_VERIFY(a->hasFocus());
+        const auto start = a->normalizedViewCenter();
+        QTest::keyClick(a, Qt::Key_Down);
+        QVERIFY(a->normalizedViewCenter().y() > start.y());
+        QVERIFY(QLineF(a->normalizedViewCenter(), b->normalizedViewCenter()).length() < 0.005);
+        b->setFocus();
+        QTest::keyClick(b, Qt::Key_Right);
+        QVERIFY(b->normalizedViewCenter().x() > start.x());
+        QVERIFY(QLineF(a->normalizedViewCenter(), b->normalizedViewCenter()).length() < 0.005);
+        linked->click();
+        const auto frozen = b->normalizedViewCenter();
+        a->setFocus();
+        QTest::keyClick(a, Qt::Key_Up);
+        QVERIFY(a->normalizedViewCenter().y() < frozen.y());
+        QCOMPARE(b->normalizedViewCenter(), frozen);
+        QTest::keyClick(a, Qt::Key_M);
+        QVERIFY(mark->isChecked());
+        QTest::mouseClick(b->viewport(), Qt::LeftButton, Qt::NoModifier, b->viewport()->rect().center());
+        QTRY_VERIFY(note->hasFocus());
+        QTest::keyClicks(note, "m");
+        QTest::keyClick(note, Qt::Key_PageDown);
+        QCOMPARE(note->toPlainText(), "m");
+        QCOMPARE(list->currentIndex().row(), 0);
+        QTest::keyClick(note, Qt::Key_Escape);
+        QTRY_VERIFY(!note->isVisible());
+        b->setFocus();
+        QTest::keyClick(b, Qt::Key_PageDown);
+        QCOMPARE(list->currentIndex().row(), 1);
+        QTest::keyClick(b, Qt::Key_PageUp);
+        QCOMPARE(list->currentIndex().row(), 0);
+        QTest::keyClick(b, Qt::Key_PageUp);
+        QCOMPARE(list->currentIndex().row(), 0);
+        QTest::keyClick(b, Qt::Key_PageDown);
+        QCOMPARE(list->currentIndex().row(), 1);
+        QTRY_VERIFY(mark->isEnabled());
+        auto values = labelqt::core::AppPreferences{}.values();
+        values.imageReviewMarkShortcut = QKeySequence("Ctrl+J");
+        values.imageReviewNextPageShortcut = QKeySequence("N");
+        values.imageReviewPreviousPageShortcut = QKeySequence("P");
+        window.applyShortcuts(labelqt::core::AppPreferences::fromValues(values));
+        QTest::keyClick(b, Qt::Key_M);
+        QVERIFY(!mark->isChecked());
+        QTest::keyClick(b, Qt::Key_J, Qt::ControlModifier);
+        QVERIFY(mark->isChecked());
+        QTest::keyClick(b, Qt::Key_J, Qt::ControlModifier);
+        QVERIFY(!mark->isChecked());
+        QTest::keyClick(b, Qt::Key_PageUp);
+        QCOMPARE(list->currentIndex().row(), 1);
+        QTest::keyClick(b, Qt::Key_P);
+        QCOMPARE(list->currentIndex().row(), 0);
+        QTest::keyClick(b, Qt::Key_PageDown);
+        QCOMPARE(list->currentIndex().row(), 0);
+        QTest::keyClick(b, Qt::Key_N);
+        QCOMPARE(list->currentIndex().row(), 1);
+    }
+
     void singlePaneComparison()
     {
         QTemporaryDir directory;
@@ -303,7 +421,9 @@ private slots:
         QTest::keyRelease(&window, Qt::Key_Space);
         QVERIFY(a->isVisible() && !b->isVisible());
 
-        window.setHoldShortcut(QKeySequence("Ctrl+J"));
+        auto bindings = labelqt::core::AppPreferences{}.values();
+        bindings.imageReviewHoldShortcut = QKeySequence("Ctrl+J");
+        window.applyShortcuts(labelqt::core::AppPreferences::fromValues(bindings));
         QTest::keyPress(&window, Qt::Key_Space);
         QVERIFY(a->isVisible());
         QTest::keyRelease(&window, Qt::Key_Space);
@@ -324,7 +444,8 @@ private slots:
         split->click();
         QVERIFY(a->isVisible() && !b->isVisible());
         QTest::keyRelease(&window, Qt::Key_J, Qt::ControlModifier);
-        window.setHoldShortcut({});
+        bindings.imageReviewHoldShortcut = {};
+        window.applyShortcuts(labelqt::core::AppPreferences::fromValues(bindings));
         QTest::keyPress(&window, Qt::Key_Space);
         QVERIFY(a->isVisible() && !b->isVisible());
         QTest::keyRelease(&window, Qt::Key_Space);

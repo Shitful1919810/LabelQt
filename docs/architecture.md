@@ -350,7 +350,7 @@ LabelQt 会把自身需要随工程流转的内部元数据写入 LabelPlus comm
 
 ## 图校
 
-[图校](image-proofreading-plan.md)的 G1.5 工作区只读对照两套图源，与文本校对轮次和工程比较独立。
+[图校](image-proofreading-plan.md)的 G2 工作区只读对照两套图源，与文本校对轮次和工程比较独立。
 共享 `ImageReviewPair` 持有两侧 `ReviewViewport`、A 页标签值快照和独立筛选。中心为转正后图像的归一化坐标，
 缩放为相对适宽的倍率。联动传连续坐标，不读回另一栏的整数滚动条；不同宽高比不应默认视为已对齐。
 编号和筛选使用 `LabelVisibility`，不将可见行号当作标签身份。图校不持有活动页面、编辑器选择或工程撤销栈。
@@ -359,6 +359,8 @@ LabelQt 会把自身需要随工程流转的内部元数据写入 LabelPlus comm
 - `ReviewInventory` 按实际图片自然排序，跳过 `_history` 和 Finder 资源；通过 `LabelPlusDocument::readFromBytes` 解析候选 TXT。只按 TXT 相对路径在已扫描清单中唯一查找，不按文件主名猜、不打开 TXT 提供的图片路径。每个有效译稿是独立标签层，切换时不换图、不改变配页记录。只有 A 持有标签。
 - `ReviewArchive` 复用 `TransferArchive` 路径和展开预算。桌面仅保留临时图片，`ReviewPage` 与异步预览共持临时目录；Android 额外保存提供标签的 TXT。图校不把归档导入主工程，也不会写回归档。
 - `ImageReviewSession` 管理取消标记、页序、当前行与独立 `UndoStack`；配页持久化失败不前进。`ReviewRecord` 只在本机已绑定清单中解析 ID，校验完整覆盖、重复项和版本。保存使用记录锁、原始字节摘要与原子写入，另存不覆盖。
+- `ReviewState` 保存配页、问题及通过关系，问题锚定冻结清单中的 B 条目（缺成图锚定 A），不锚定行号。改配只撤销受影响配对的通过状态。所有编辑经 `ImageReviewSession::commit` 先持久化再发布；撤销/重做遇到冲突恢复原历史位置。v2 记录兼读 v1 配页。
+- `ReviewFeedback` 统一维护两端的临时选区、编辑、定位、预览与重试。后台 `FeedbackImage` 核对同一份字节的摘要后按转正坐标裁切、绘制新 PNG，不截图；切页、取消或换源丢弃迟到结果。预览本身不落盘。
 - `ReviewBookmark` 在 `image-review/last-view.json` 原子覆盖最近一次阅读位置，独立于可交换的配页记录。桌面只记录原始文件、目录、归档或工程路径，移动端只记工作区和图包键。恢复时由平台解析为只读加载任务，活动工程优先使用值快照。两侧任务一起发布，重新配页后按页名定位；解码完成后仅对摘要一致的图片还原视口。导航、手动换源和关闭取消迟到的恢复，不修改正在编辑的工程。
 - 会话的 `ReviewPageList` 为两端提供同一份只读页名、配页说明、配对和可读状态。只在配页清单变化时重建，翻页只改选中行。桌面 `ReviewPageSidebar` 和移动 `ReviewPageList.qml` 不从翻译文本推断状态，配页不产生审阅结论。
 - 桌面 `MainWindow` 只负责单实例入口和显式取工程快照。`ImageReviewWindow` 每侧至多一个后台解码和一个待替换路径，
@@ -367,7 +369,7 @@ LabelQt 会把自身需要随工程流转的内部元数据写入 LabelPlus comm
 - 移动端 `MobileImageReview` 接受工作区或独立图包，`ImageReviewPage.qml` 复用 `ProjectCanvas.qml`；
   选择 B 不调用打开工程、导入、保存或导出。详见 [移动端开发约定](android-development.md)。
 
-问题标注、返稿与跨端记录交换尚未实现。G4 图校报告计划独立构建问题清单，
+返稿与跨端记录交换尚未实现。G4 图校报告计划独立构建问题清单，
 桌面 HTML/PDF 与移动 PDF 共用内容规则，并复用现有报告的通用渲染和安全发布能力，尚未实现。
 
 ## 偏好设置
@@ -385,7 +387,8 @@ LabelQt 会把自身需要随工程流转的内部元数据写入 LabelPlus comm
 - `labelMarker`、`groupStyles`：标签标记默认样式和按分组覆盖的样式。
 - `labelTable`、`labelTextEditor`、`markerTextBubble`、`canvasLabelTextEditor`：表格、文本框、气泡和临时编辑框的字体、透明度和显示细节。`markerTextBubble.maxLineCharacters` 控制气泡单行软换行阈值；真实换行应保留可见换行标记。
 - `input`：主窗口和图校的快捷键、修饰键。`AppPreferences` 按同一张字段表读写键位并区分窗口作用域，偏好页通过成员绑定读写草稿。
-- `input.imageReviewHoldShortcut`：图校单图临时对照，默认 `Space`。接受一个按键组合，空串禁用，非法或多段序列回退默认值。与主窗口查找、自动化快捷键互不冲突。`ReviewComparisonBar` 仅处理图校窗口及其焦点控件的按下、释放和取消，`ImageReviewPair` 为双端提供常显面和按住反转状态。
+- `input.imageReviewHoldShortcut`、`input.imageReviewMarkShortcut`、`input.imageReviewNextPageShortcut`、`input.imageReviewPreviousPageShortcut`：单图临时对照、标问题、下一页和上一页，默认 `Space`、`M`、`PgDown`、`PgUp`。各接受一个按键组合，空串禁用，非法或多段序列回退默认值。图校内不允许重复，读到冲突配置时保留前者、禁用后者并提示。与主窗口查找、自动化快捷键分开处理。
+- `ImageReviewWindow` 负责图校窗口内的快捷键分发，避开文本输入和弹出菜单；`ReviewComparisonBar` 处理临时对照的按下、释放和取消。`ReviewCanvas` 将方向键和鼠标拖动产生的滚动量交给同一视口；`ImageReviewPair` 为双端提供视口联动、常显面和按住反转状态。
 - `backupPath`、`backupIntervalSeconds`：自动备份配置。
 - `backupMaximumCount`：每工程自动备份保留上限，0 为全部保留；只清理经核实的自动记录。
 - `input.findProjectShortcut`、`nextSearchMatchShortcut`、`previousSearchMatchShortcut`：查找导航键位；冲突检查统一由 AppPreferences 提供，避免 UI 和运行时各自定义优先级。

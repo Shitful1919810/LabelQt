@@ -10,6 +10,7 @@ Popup {
     required property var controller
     signal importRequested()
     readonly property var session: review.session
+    readonly property var feedback: session.feedback
     readonly property var pair: review.pair
     readonly property bool tablet: availableWidth >= 720 && availableHeight >= 410
     readonly property bool wide: tablet && session.sideBySide
@@ -38,13 +39,18 @@ Popup {
         updateSizes();
     }
     onClosed: {
+        issues.close();
         sources.close();
         pairing.close();
         pages.close();
         filter.close();
         review.clear();
     }
-    onWideChanged: pair.setPeeking(false)
+    onWidthChanged: if (feedback && feedback.marking) feedback.cancel()
+    onWideChanged: {
+        pair.setPeeking(false);
+        if (feedback && feedback.marking) feedback.cancel();
+    }
     background: Rectangle {
         color: root.palette.window
     }
@@ -56,8 +62,10 @@ Popup {
     Connections {
         target: Qt.application
         function onStateChanged(state) {
-            if (state !== Qt.ApplicationActive)
+            if (state !== Qt.ApplicationActive) {
                 root.pair.setPeeking(false);
+                if (root.feedback.marking) root.feedback.cancel();
+            }
         }
     }
 
@@ -80,11 +88,18 @@ Popup {
         height: Math.max(0, parent.height - y)
         pageIndex: root.session.index
         pageCount: root.session.pageCount
-        swipeEnabled: !root.session.loading && root.pair.originalPinned === root.pair.originalOnTop
+        swipeEnabled: !root.feedback.marking && !root.session.loading && root.pair.originalPinned === root.pair.originalOnTop
         onPageRequested: index => root.session.navigate(index)
         onDecodedSizeChanged: Qt.callLater(root.updateSizes)
     }
 
+    ReviewIssues {
+        id: issues
+        objectName: "reviewIssuesPanel"
+        session: root.session
+        review: root.review
+        controller: root.controller
+    }
     ReviewSources {
         id: sources
         objectName: "reviewSources"
@@ -106,7 +121,8 @@ Popup {
     contentItem: ColumnLayout {
         spacing: 0
         Keys.onBackPressed: event => {
-            root.close();
+            if (root.feedback.marking) root.feedback.cancel();
+            else root.close();
             event.accepted = true;
         }
         GridLayout {
@@ -133,6 +149,13 @@ Popup {
                     Layout.minimumWidth: 0
                 }
                 IconButton {
+                    objectName: "reviewIssues"
+                    iconName: "messages-square"
+                    visible: root.session.hasBoth
+                    text: qsTranslate("ReviewIssuePanel","Issues (%1)").arg(root.feedback.issues.length)
+                    onClicked: issues.showList()
+                }
+                IconButton {
                     objectName: "reviewSplit"
                     visible: root.tablet
                     iconName: "columns-2"
@@ -145,7 +168,7 @@ Popup {
                     objectName: "reviewSync"
                     iconName: checked ? "link-2" : "unlink-2"
                     text: qsTr("Sync pan and zoom")
-                    display: root.availableWidth >= 400 && !root.landscape && (!root.tablet || root.availableWidth >= 960) ? AbstractButton.TextBesideIcon : AbstractButton.IconOnly
+                    display: root.availableWidth >= 460 && !root.landscape && (!root.tablet || root.availableWidth >= 960) ? AbstractButton.TextBesideIcon : AbstractButton.IconOnly
                     Layout.preferredWidth: display === AbstractButton.IconOnly ? 48 : Math.min(196, contentItem.implicitWidth + 26)
                     checked: root.pair.linked
                     enabled: root.pair.ready
@@ -341,6 +364,42 @@ Popup {
                     sharedView: root.pair.result
                     visible: root.hasResult
                     imageSource: root.session.resultSource
+                    regionMode: root.feedback.marking
+                    onRegionChosen: region => root.feedback.select(region)
+                    Repeater {
+                        model: root.feedback.markers
+                        delegate: Rectangle {
+                            required property var modelData
+                            readonly property rect area: modelData.region
+                            readonly property bool point: area.width === 0
+                            x: result.picture.x + area.x * result.picture.width - (point ? 10 : 0)
+                            y: result.picture.y + area.y * result.picture.height - (point ? 10 : 0)
+                            width: point ? 20 : area.width * result.picture.width
+                            height: point ? 20 : area.height * result.picture.height
+                            color: "transparent"
+                            radius: point ? 10 : 0
+                            border.color: "#d9520c"
+                            border.width: 2
+                            Label {
+                                visible: parent.x < result.width && parent.x + parent.width > 0
+                                         && parent.y < result.height && parent.y + parent.height > 0
+                                x: Math.max(-parent.x, Math.min(0, result.width - parent.x - width))
+                                y: parent.y < 26 ? Math.min(parent.height, result.height - parent.y - height) : -26
+                                text: parent.modelData.number
+                                color: "white"
+                                horizontalAlignment: Text.AlignHCenter
+                                width: Math.max(26, implicitWidth + 8)
+                                height: 26
+                                verticalAlignment: Text.AlignVCenter
+                                background: Rectangle { color: "#c64609"; radius: 3 }
+                                TapHandler {
+                                    enabled: !result.regionMode
+                                    margin: 10
+                                    onTapped: root.feedback.open(parent.parent.modelData.number)
+                                }
+                            }
+                        }
+                    }
                 }
             }
             ChooseSource {
@@ -388,7 +447,7 @@ Popup {
             pair: root.pair
             wide: root.wide
             canSwitch: root.canSwitch
-            visible: canSwitch || hasLabels || choosing || root.session.pageCount > 1
+            visible: root.session.hasBoth || canSwitch || hasLabels || choosing || root.session.pageCount > 1
             originalViewport: Qt.size(original.width, original.height)
             originalReady: original.decodedSize.width > 0
             Layout.fillWidth: true

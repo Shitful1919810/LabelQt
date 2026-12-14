@@ -1,5 +1,6 @@
 #include "ReviewCanvas.h"
 #include <QMouseEvent>
+#include <QPainter>
 #include <QScrollBar>
 #include <QWheelEvent>
 #include <cmath>
@@ -39,9 +40,31 @@ void ReviewCanvas::resizeEvent(QResizeEvent* event)
 
 void ReviewCanvas::mouseMoveEvent(QMouseEvent* event)
 {
-    const auto scrollPosition = [this] { return QPoint(horizontalScrollBar()->value(), verticalScrollBar()->value()); };
+    if (m_origin) {
+        m_end = normalized(event->pos());
+        viewport()->update();
+        return;
+    }
     const auto before = scrollPosition();
     ImageCanvas::mouseMoveEvent(event);
+    syncPan(before);
+}
+
+void ReviewCanvas::keyPressEvent(QKeyEvent* event)
+{
+    const auto before = scrollPosition();
+    ImageCanvas::keyPressEvent(event);
+    syncPan(before);
+}
+
+QPoint ReviewCanvas::scrollPosition() const
+{
+    return {horizontalScrollBar()->value(), verticalScrollBar()->value()};
+}
+
+void ReviewCanvas::syncPan(QPoint before)
+{
+    // Only consume user-driven deltas. Resize and centerOn also scroll, but must never feed back into the pair.
     const auto delta = scrollPosition() - before;
     if (!m_size.isEmpty() && !delta.isNull()) {
         const auto size = m_size * transform().m11();
@@ -60,4 +83,102 @@ void ReviewCanvas::wheelEvent(QWheelEvent* event)
     const auto delta = event->angleDelta().y() ? event->angleDelta().y() : event->pixelDelta().y();
     m_view.zoomAt(anchor, offset, m_view.zoom() * std::pow(1.0015, delta), size);
     event->accept();
+}
+
+void ReviewCanvas::setAnnotations(const QVariantList& issues, bool marking)
+{
+    m_marking = marking;
+    if (!marking)
+        m_origin.reset();
+    viewport()->setCursor(marking ? Qt::CrossCursor : Qt::OpenHandCursor);
+    m_marks.clear();
+    for (const auto& item : issues) {
+        const auto data = item.toMap();
+        m_marks.append({data["region"].toRectF(), data["number"].toInt()});
+    }
+    viewport()->update();
+}
+QPointF ReviewCanvas::normalized(QPoint point) const
+{
+    const auto pos = mapToScene(point);
+    return {qBound(0., pos.x() / m_size.width(), 1.), qBound(0., pos.y() / m_size.height(), 1.)};
+}
+QRectF ReviewCanvas::box(const QRectF& r) const
+{
+    const auto rect = viewportTransform().mapRect(QRectF{r.x() * m_size.width(), r.y() * m_size.height(),
+                                                         r.width() * m_size.width(), r.height() * m_size.height()});
+    return rect.isNull() ? rect.adjusted(-10, -10, 10, 10) : rect;
+}
+QRect ReviewCanvas::badge(const Mark& mark) const
+{
+    const auto rect = box(mark.region);
+    if (!rect.intersects(viewport()->rect()))
+        return {};
+    const int w = qMax(24, fontMetrics().horizontalAdvance(QString::number(mark.number)) + 12);
+    return {qBound(0, qRound(rect.left()), qMax(0, viewport()->width() - w)),
+            qBound(0, qRound(rect.top() < 25 ? rect.bottom() : rect.top() - 24), qMax(0, viewport()->height() - 24)), w,
+            24};
+}
+void ReviewCanvas::paintEvent(QPaintEvent* event)
+{
+    ImageCanvas::paintEvent(event);
+    if (m_size.isEmpty())
+        return;
+    QPainter p(viewport());
+    p.setRenderHint(QPainter::Antialiasing);
+    const QColor accent("#d9520c");
+    for (const auto& mark : m_marks) {
+        p.setPen(QPen(accent, 2));
+        if (mark.region.isNull())
+            p.drawEllipse(box(mark.region));
+        else
+            p.drawRect(box(mark.region));
+        const auto tag = badge(mark);
+        p.fillRect(tag, accent);
+        p.setPen(Qt::white);
+        p.drawText(tag, Qt::AlignCenter, QString::number(mark.number));
+    }
+    if (m_origin) {
+        p.setPen(QPen(accent, 2, Qt::DashLine));
+        p.setBrush(QColor(246, 102, 12, 30));
+        p.drawRect(box(QRectF(*m_origin, m_end).normalized()));
+    }
+}
+void ReviewCanvas::mousePressEvent(QMouseEvent* event)
+{
+    if (event->button() == Qt::LeftButton && !m_size.isEmpty()) {
+        if (m_marking) {
+            if (QRectF(QPointF{}, m_size).contains(mapToScene(event->pos()))) {
+                m_origin = normalized(event->pos());
+                m_end = *m_origin;
+            }
+            return;
+        }
+        for (auto it = m_marks.crbegin(); it != m_marks.crend(); ++it)
+            if (badge(*it).contains(event->pos())) {
+                emit activated(it->number);
+                return;
+            }
+    }
+    ImageCanvas::mousePressEvent(event);
+}
+void ReviewCanvas::hideEvent(QHideEvent* event)
+{
+    m_origin.reset();
+    ImageCanvas::hideEvent(event);
+}
+void ReviewCanvas::mouseReleaseEvent(QMouseEvent* event)
+{
+    if (event->button() == Qt::LeftButton && m_marking) {
+        if (m_origin && !m_size.isEmpty()) {
+            auto rect = QRectF(*m_origin, normalized(event->pos())).normalized();
+            if (!rect.isValid() || box(rect).width() < 4 || box(rect).height() < 4)
+                rect = QRectF(*m_origin, QSizeF(0, 0));
+            m_origin.reset();
+            viewport()->update();
+            emit selected(rect);
+        }
+        return;
+    }
+    ImageCanvas::mouseReleaseEvent(event);
 }

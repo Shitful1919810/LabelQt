@@ -3,10 +3,8 @@
 #include "ui/ShortcutUtils.h"
 #include "ui/widgets/WorkspaceTools.h"
 
-#include <QApplication>
-#include <QComboBox>
-#include <QFocusEvent>
 #include <QHBoxLayout>
+#include <QKeyEvent>
 #include <QToolButton>
 
 using labelqt::services::ImageReviewPair;
@@ -36,15 +34,6 @@ ReviewComparisonBar::ReviewComparisonBar(ImageReviewPair& pair, QWidget* parent)
     });
     m_hold->setEnabled(pair.ready());
     updateButtons();
-
-    // Watch only this dialog and its focused child. Hiding a canvas on press may transfer focus before release.
-    parent->installEventFilter(this);
-    connect(qApp, &QApplication::focusChanged, this, [this, parent](QWidget* previous, QWidget* current) {
-        if (previous && previous != parent && previous->window() == parent)
-            previous->removeEventFilter(this);
-        if (current && current != parent && current->window() == parent)
-            current->installEventFilter(this);
-    });
 }
 
 ReviewComparisonBar::~ReviewComparisonBar()
@@ -88,21 +77,11 @@ void ReviewComparisonBar::hideEvent(QHideEvent* event)
     QWidget::hideEvent(event);
 }
 
-bool ReviewComparisonBar::eventFilter(QObject* watched, QEvent* event)
+bool ReviewComparisonBar::handleKey(const QKeyEvent& key)
 {
-    const auto type = event->type();
-    // Popups grab the keyboard without necessarily deactivating the owning window.
-    if ((watched == parentWidget() && (type == QEvent::WindowDeactivate || type == QEvent::Hide)) ||
-        (type == QEvent::FocusOut && static_cast<QFocusEvent*>(event)->reason() == Qt::PopupFocusReason)) {
-        cancelHold();
-        return false;
-    }
-    if (type != QEvent::ShortcutOverride && type != QEvent::KeyPress && type != QEvent::KeyRelease)
-        return false;
     if (!isVisible() || !m_pair.ready() || m_shortcut.isEmpty())
         return false;
-
-    const auto& key = *static_cast<QKeyEvent*>(event);
+    const auto type = key.type();
     const auto combination = labelqt::ui::normalizedShortcutKeyCombination(key);
     if (type == QEvent::KeyRelease) {
         // Modifiers may have been released first.
@@ -114,15 +93,12 @@ bool ReviewComparisonBar::eventFilter(QObject* watched, QEvent* event)
         }
     }
     else {
-        const auto* focus = QApplication::focusWidget();
-        if (combination != m_shortcut[0] || QApplication::activePopupWidget() ||
-            qobject_cast<const QComboBox*>(focus) || (focus && focus->testAttribute(Qt::WA_InputMethodEnabled)))
+        if (combination != m_shortcut[0])
             return false;
         if (type == QEvent::KeyPress && !key.isAutoRepeat()) {
             m_keyDown = true;
             m_pair.setPeeking(true);
         }
     }
-    event->accept();
     return true;
 }

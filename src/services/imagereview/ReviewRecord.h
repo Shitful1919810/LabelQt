@@ -1,6 +1,6 @@
 #pragma once
 #include "ReviewSource.h"
-#include "core/imagereview/ReviewMapping.h"
+#include "core/imagereview/ReviewState.h"
 #include <QJsonObject>
 
 namespace labelqt::services {
@@ -11,8 +11,8 @@ class ReviewRecord {
 public:
     ReviewRecord(const ReviewSource& a, const ReviewSource& b);
     QString key() const;
-    std::expected<core::ReviewMapping, QString> read(const QString& path);
-    std::expected<void, QString> save(const QString& path, const core::ReviewMapping& rows, bool createOnly = false);
+    std::expected<core::ReviewState, QString> read(const QString& path);
+    std::expected<void, QString> save(const QString& path, const core::ReviewState& state, bool createOnly = false);
 
 private:
     QJsonObject m_manifest;

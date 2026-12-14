@@ -190,7 +190,7 @@ Qt::KeyboardModifiers modifiersFromString(const QString& text, const QString& ke
     return modifiers;
 }
 
-enum class ShortcutUsage { MainWindow, ImageReviewHold };
+enum class ShortcutUsage { MainWindow, ImageReview };
 
 struct ShortcutSetting {
     const char* key;
@@ -223,7 +223,13 @@ constexpr ShortcutSetting shortcutSettings[] = {
     {"previousSearchMatchShortcut", &AppPreferencesValues::previousSearchMatchShortcut,
      AppPreferenceWarningType::PreviousSearchMatchShortcutInvalid},
     {"imageReviewHoldShortcut", &AppPreferencesValues::imageReviewHoldShortcut,
-     AppPreferenceWarningType::ImageReviewHoldShortcutInvalid, ShortcutUsage::ImageReviewHold},
+     AppPreferenceWarningType::ImageReviewHoldShortcutInvalid, ShortcutUsage::ImageReview},
+    {"imageReviewMarkShortcut", &AppPreferencesValues::imageReviewMarkShortcut,
+     AppPreferenceWarningType::ImageReviewMarkShortcutInvalid, ShortcutUsage::ImageReview},
+    {"imageReviewNextPageShortcut", &AppPreferencesValues::imageReviewNextPageShortcut,
+     AppPreferenceWarningType::ImageReviewNextPageShortcutInvalid, ShortcutUsage::ImageReview},
+    {"imageReviewPreviousPageShortcut", &AppPreferencesValues::imageReviewPreviousPageShortcut,
+     AppPreferenceWarningType::ImageReviewPreviousPageShortcutInvalid, ShortcutUsage::ImageReview},
 };
 
 void readShortcuts(const QJsonObject& input, AppPreferencesValues& values, QVector<AppPreferenceWarning>& warnings)
@@ -236,14 +242,14 @@ void readShortcuts(const QJsonObject& input, AppPreferencesValues& values, QVect
 
         const auto text = value.toString().trimmed();
         const auto sequence = QKeySequence::fromString(text, QKeySequence::PortableText);
-        // An explicitly cleared hold key disables keyboard comparison. A hold cannot be a multi-step sequence.
-        const bool hold = setting.usage == ShortcutUsage::ImageReviewHold;
-        if (hold && value.isString() && text.isEmpty()) {
+        // Review commands handle one key combination at a time; an empty binding disables the command.
+        const bool review = setting.usage == ShortcutUsage::ImageReview;
+        if (review && value.isString() && text.isEmpty()) {
             values.*setting.field = QKeySequence{};
             continue;
         }
         if (sequence.isEmpty() || sequence.toString(QKeySequence::PortableText).isEmpty() ||
-            (hold && sequence.count() != 1)) {
+            (review && sequence.count() != 1)) {
             warnings.append(makeWarning(setting.invalid, QStringLiteral("input.") + key));
             continue;
         }
@@ -818,9 +824,36 @@ AppPreferencesLoadResult AppPreferences::loadFromDocument(const QJsonDocument& d
         preferences.m_values.groupStyles = std::move(groupStyles.value());
     }
 
+    const auto duplicates = preferences.conflictingImageReviewShortcuts();
+    for (const auto& setting : shortcutSettings) {
+        const auto key = QString::fromLatin1(setting.key);
+        if (duplicates.contains(key)) {
+            preferences.m_values.*setting.field = {};
+            warnings.append(makeWarning(AppPreferenceWarningType::ImageReviewShortcutConflict, key));
+        }
+    }
     for (const auto& key : preferences.conflictingSearchShortcuts())
         warnings.append(makeWarning(AppPreferenceWarningType::SearchShortcutConflict, key));
     return {preferences, warnings};
+}
+
+QStringList AppPreferences::conflictingImageReviewShortcuts() const
+{
+    // Keep earlier bindings, especially a user's existing hold key when upgrading.
+    QList<QKeySequence> used;
+    QStringList conflicts;
+    for (const auto& setting : shortcutSettings) {
+        if (setting.usage != ShortcutUsage::ImageReview)
+            continue;
+        const auto& sequence = m_values.*setting.field;
+        if (sequence.isEmpty())
+            continue;
+        if (used.contains(sequence))
+            conflicts.append(QString::fromLatin1(setting.key));
+        else
+            used.append(sequence);
+    }
+    return conflicts;
 }
 
 QStringList AppPreferences::conflictingSearchShortcuts() const
@@ -1156,6 +1189,21 @@ QKeySequence AppPreferences::nextSearchMatchShortcut() const
 QKeySequence AppPreferences::previousSearchMatchShortcut() const
 {
     return m_values.previousSearchMatchShortcut;
+}
+
+QKeySequence AppPreferences::imageReviewMarkShortcut() const
+{
+    return m_values.imageReviewMarkShortcut;
+}
+
+QKeySequence AppPreferences::imageReviewPreviousPageShortcut() const
+{
+    return m_values.imageReviewPreviousPageShortcut;
+}
+
+QKeySequence AppPreferences::imageReviewNextPageShortcut() const
+{
+    return m_values.imageReviewNextPageShortcut;
 }
 
 QKeySequence AppPreferences::imageReviewHoldShortcut() const

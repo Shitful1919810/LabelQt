@@ -132,7 +132,7 @@ private slots:
     void dialogDiskDirtyCanMatchRuntime();
     void dialogCloseAndReloadProtectDraft();
     void dialogSearchAndOptionalJson();
-    void imageReviewHoldShortcut();
+    void imageReviewShortcuts();
     void dialogOpacitySlidersPreservePercentValues();
 };
 
@@ -685,7 +685,7 @@ void PreferenceStoreTests::dialogSearchAndOptionalJson()
     changeDraft(dialog);
 }
 
-void PreferenceStoreTests::imageReviewHoldShortcut()
+void PreferenceStoreTests::imageReviewShortcuts()
 {
     QTemporaryDir dir;
     const auto path = dir.filePath("preference.json");
@@ -694,6 +694,19 @@ void PreferenceStoreTests::imageReviewHoldShortcut()
     QVERIFY(editor);
     QCOMPARE(editor->maximumSequenceLength(), 1);
     QCOMPARE(editor->keySequence(), QKeySequence(Qt::Key_Space));
+    auto* mark = dialog.findChild<QKeySequenceEdit*>("imageReviewMarkShortcut");
+    auto* next = dialog.findChild<QKeySequenceEdit*>("imageReviewNextPageShortcut");
+    auto* previous = dialog.findChild<QKeySequenceEdit*>("imageReviewPreviousPageShortcut");
+    QVERIFY(mark && next && previous);
+    QCOMPARE(previous->keySequence(), QKeySequence(Qt::Key_PageUp));
+    QCOMPARE(mark->keySequence(), QKeySequence(Qt::Key_M));
+    QCOMPARE(next->keySequence(), QKeySequence(Qt::Key_PageDown));
+    mark->setKeySequence(QKeySequence("Ctrl+J"));
+    next->setKeySequence(QKeySequence("Ctrl+J"));
+    applyButton(dialog)->click();
+    QVERIFY(dialog.hasUnsavedChanges());
+    next->setKeySequence(QKeySequence("Ctrl+Right"));
+    previous->setKeySequence(QKeySequence("Ctrl+Left"));
     // The main editor's search keys live in a different window.
     const auto shortcut = AppPreferences{}.nextSearchMatchShortcut();
     editor->setKeySequence(shortcut);
@@ -702,12 +715,29 @@ void PreferenceStoreTests::imageReviewHoldShortcut()
     const auto saved = AppPreferences::loadFromFile(path);
     QVERIFY(saved.warnings.isEmpty());
     QCOMPARE(saved.preferences.imageReviewHoldShortcut(), shortcut);
+    QCOMPARE(saved.preferences.imageReviewMarkShortcut(), QKeySequence("Ctrl+J"));
+    QCOMPARE(saved.preferences.imageReviewNextPageShortcut(), QKeySequence("Ctrl+Right"));
+    QCOMPARE(saved.preferences.imageReviewPreviousPageShortcut(), QKeySequence("Ctrl+Left"));
+    previous->clear();
+    mark->clear();
+    next->clear();
     QCOMPARE(saved.preferences.nextSearchMatchShortcut(), shortcut);
     editor->clear();
     applyButton(dialog)->click();
     const auto disabled = AppPreferences::loadFromFile(path);
     QVERIFY(disabled.warnings.isEmpty());
     QVERIFY(disabled.preferences.imageReviewHoldShortcut().isEmpty());
+    QVERIFY(disabled.preferences.imageReviewMarkShortcut().isEmpty());
+    QVERIFY(disabled.preferences.imageReviewNextPageShortcut().isEmpty());
+    QVERIFY(disabled.preferences.imageReviewPreviousPageShortcut().isEmpty());
+    const auto customNext = AppPreferences::loadFromJson(R"({"input":{"imageReviewNextPageShortcut":"PgUp"}})");
+    QCOMPARE(customNext.preferences.imageReviewNextPageShortcut(), QKeySequence(Qt::Key_PageUp));
+    QVERIFY(customNext.preferences.imageReviewPreviousPageShortcut().isEmpty());
+    QCOMPARE(customNext.warnings.size(), 1);
+    const auto legacy = AppPreferences::loadFromJson(R"({"input":{"imageReviewHoldShortcut":"M"}})");
+    QCOMPARE(legacy.preferences.imageReviewHoldShortcut(), QKeySequence(Qt::Key_M));
+    QVERIFY(legacy.preferences.imageReviewMarkShortcut().isEmpty());
+    QCOMPARE(legacy.warnings.size(), 1);
 
     for (const auto* invalid : {"Ctrl+A, B", "NoSuchKey"}) {
         const auto loaded = AppPreferences::loadFromJson(

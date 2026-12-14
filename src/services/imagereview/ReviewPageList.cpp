@@ -36,6 +36,12 @@ QHash<int, QByteArray> ReviewPageList::roleNames() const
 
 void ReviewPageList::replace(QList<Entry> entries)
 {
+    if (entries.size() == m_entries.size()) {
+        m_entries = std::move(entries);
+        if (!m_entries.isEmpty())
+            emit dataChanged(index(0, 0), index(rowCount() - 1, 0));
+        return;
+    }
     beginResetModel();
     m_entries = std::move(entries);
     endResetModel();

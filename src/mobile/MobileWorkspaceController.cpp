@@ -1,4 +1,5 @@
 #include "MobileWorkspaceController.h"
+#include "core/AtomicFileWriter.h"
 #include "services/proofread/ReviewRoundService.h"
 #include "services/transfer/ProofreadReportShareService.h"
 #include <QFile>
@@ -325,6 +326,24 @@ bool MobileWorkspaceController::exportProofreadingPdf(const QString& fileName, b
     return true;
 }
 
+bool MobileWorkspaceController::shareFeedback(const QByteArray& png)
+{
+    if (m_busy || png.isEmpty())
+        return false;
+    m_busy = true;
+    m_operation = Operation::Export;
+    m_lastExport.clear();
+    m_message.clear();
+    emit changed();
+    m_job.setFuture(QtConcurrent::run([root = m_root, png] {
+        const auto result = services::WorkspaceStorageService(root).createSharedFile(
+            "feedback.png", [&](const QString& path) { return core::AtomicFileWriter::writeNew(path, png); }, {},
+            [&] { return png.size(); });
+        return Result{result ? QString{} : result.error(), result ? *result : QString{},
+                      services::ProjectTransferService(root).listWorkspaces()};
+    }));
+    return true;
+}
 bool MobileWorkspaceController::exportProject(const QString& fileName)
 {
     if (m_busy || !m_document.opened() || !m_document.save())

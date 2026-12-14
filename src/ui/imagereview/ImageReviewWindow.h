@@ -7,6 +7,7 @@
 #include <QDialog>
 
 class ReviewCanvas;
+class ReviewIssuePanel;
 class ReviewComparisonBar;
 class QCheckBox;
 class QLabel;
@@ -28,10 +29,12 @@ public:
 #endif
     void begin(const labelqt::core::Project& project, int index);
     void setProjectAvailable(bool available);
-    void setHoldShortcut(const QKeySequence& shortcut);
+    void applyShortcuts(const labelqt::core::AppPreferences& preferences);
     void setProject(const labelqt::core::Project& project, int index);
 
 protected:
+    bool eventFilter(QObject* watched, QEvent* event) override;
+    void reject() override;
     void hideEvent(QHideEvent* event) override;
     void resizeEvent(QResizeEvent* event) override;
 
@@ -69,7 +72,13 @@ private:
     bool m_remember{};
     Pane m_a, m_b;
     ReviewPageSidebar* m_sidebar;
+    ReviewIssuePanel* m_issues;
     QToolButton *m_pages, *m_split, *m_linked, *m_fit, *m_previous, *m_next;
+    struct Binding {
+        QToolButton* button{};
+        QKeySequence sequence;
+    };
+    Binding m_markIssue, m_previousPage, m_nextPage;
     ReviewComparisonBar* m_comparison;
     QCheckBox* m_showLabels;
     GroupFilterComboBox* m_filter;

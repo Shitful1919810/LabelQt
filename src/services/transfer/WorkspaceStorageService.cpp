@@ -119,12 +119,14 @@ qint64 shareCacheSize(const QString& root)
 
 std::expected<QString, QString> WorkspaceStorageService::archiveFileName(QString name)
 {
-    return outputName(std::move(name), ".zip", tr("Enter a valid ZIP file name without folders or reserved characters."));
+    return outputName(std::move(name), ".zip",
+                      tr("Enter a valid ZIP file name without folders or reserved characters."));
 }
 
 std::expected<QString, QString> WorkspaceStorageService::pdfFileName(QString name)
 {
-    return outputName(std::move(name), ".pdf", tr("Enter a valid PDF file name without folders or reserved characters."));
+    return outputName(std::move(name), ".pdf",
+                      tr("Enter a valid PDF file name without folders or reserved characters."));
 }
 
 std::expected<QString, QString> WorkspaceStorageService::validateSharedFile(const QString& path) const
@@ -140,7 +142,7 @@ std::expected<QString, QString> WorkspaceStorageService::validateSharedFile(cons
         noLinks(path);
         require(file.isFile() && file.isReadable() && file.size() > 0 &&
                     file.canonicalFilePath() == file.absoluteFilePath() &&
-                    (file.suffix().compare("zip", Qt::CaseInsensitive) == 0 ||
+                    (file.fileName() == "feedback.png" || file.suffix().compare("zip", Qt::CaseInsensitive) == 0 ||
                      file.suffix().compare("pdf", Qt::CaseInsensitive) == 0),
                 error);
         return file.absoluteFilePath();
@@ -155,8 +157,10 @@ std::expected<QString, QString> WorkspaceStorageService::createSharedFile(
     const std::function<bool()>& canceled, const std::function<qint64()>& estimatePeakBytes) const
 {
     try {
-        const auto name =
-            fileName.endsWith(".pdf", Qt::CaseInsensitive) ? pdfFileName(fileName) : archiveFileName(fileName);
+        const std::expected<QString, QString> name =
+            fileName == "feedback.png"                       ? std::expected<QString, QString>(fileName)
+            : fileName.endsWith(".pdf", Qt::CaseInsensitive) ? pdfFileName(fileName)
+                                                             : archiveFileName(fileName);
         require(name.has_value(), name ? QString{} : name.error());
         const auto root = privateRoot(m_root, true);
         const auto cacheFull = ProjectTransferService::tr(

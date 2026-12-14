@@ -298,7 +298,8 @@ public class LabelQtActivity extends QtActivity {
                     throw new BridgeException(SHARE_FAILED);
                 String name = file.getName().toLowerCase(Locale.ROOT);
                 String mime = name.endsWith(".zip") ? "application/zip"
-                        : name.endsWith(".pdf") ? "application/pdf" : null;
+                        : name.endsWith(".pdf") ? "application/pdf"
+                        : name.equals("feedback.png") ? "image/png" : null;
                 if (mime == null)
                     throw new BridgeException(UNSUPPORTED_TYPE);
                 Uri uri = FileProvider.getUriForFile(activity, activity.getPackageName() + ".files", file);

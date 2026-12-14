@@ -6,7 +6,11 @@ import QtQuick.Controls 6.8
 Item {
     id: root
 
-    enum Drag { Idle, Pending, Marker, PageTurn, Pan }
+    enum Drag { Idle, Pending, Marker, PageTurn, Pan, Region }
+    property bool regionMode: false
+    readonly property rect picture: Qt.rect(page.x, page.y, view.imageWidth, view.imageHeight)
+    signal regionChosen(rect region)
+    onRegionModeChanged: cancelInteraction()
 
     property url imageSource
     property var labelModel: null
@@ -145,6 +149,13 @@ Item {
         if (view.blockEdits || !view.ready)
             return;
         cancelFocusRequest();
+        if (regionMode) {
+            if (insideImage(point)) {
+                const p = normalized(point);
+                regionChosen(Qt.rect(p.x, p.y, 0, 0));
+            }
+            return;
+        }
         const hits = hitMarkers(point);
         if (hits.length === 1) {
             labelTapped(hits[0].key);
@@ -189,6 +200,11 @@ Item {
         if (view.blockEdits || !view.ready)
             return;
         view.dragStart = point;
+        if (regionMode) {
+            if (insideImage(point))
+                view.dragKind = ProjectCanvas.Region;
+            return;
+        }
         view.dragCenter = Qt.point(view.centerX, view.centerY);
         view.dragKind = ProjectCanvas.Pending;
         if (sharedView || toolMode !== 2 || selectedLabel.length === 0)
@@ -224,6 +240,14 @@ Item {
     function updateDrag(point) {
         if (!view.ready || view.dragKind === ProjectCanvas.Idle)
             return;
+        if (view.dragKind === ProjectCanvas.Region) {
+            const p = normalized(view.dragStart);
+            const end = normalized(point);
+            const x2 = clamp(end.x, 0, 1);
+            const y2 = clamp(end.y, 0, 1);
+            view.area = Qt.rect(Math.min(p.x, x2), Math.min(p.y, y2), Math.abs(p.x - x2), Math.abs(p.y - y2));
+            return;
+        }
         const x = point.x - view.dragStart.x;
         const y = point.y - view.dragStart.y;
         if (view.dragKind === ProjectCanvas.Pending) {
@@ -247,6 +271,14 @@ Item {
 
     function finishDrag(point) {
         updateDrag(point);
+        if (view.dragKind === ProjectCanvas.Region) {
+            const r = view.area;
+            cancelDrag();
+            if (regionMode && !view.blockEdits && view.ready)
+                regionChosen(r.width * view.imageWidth < 4 || r.height * view.imageHeight < 4
+                             ? Qt.rect(r.x, r.y, 0, 0) : r);
+            return;
+        }
         if (view.dragKind === ProjectCanvas.PageTurn) {
             const next = pageIndex + view.step;
             const turn = view.armed && !view.blockEdits && view.ready && swipeEnabled && toolMode === 0;
@@ -343,6 +375,7 @@ Item {
         property real pull: 0
         readonly property real threshold: root.clamp(root.width * 0.22, 56, 120)
         readonly property bool armed: Math.abs(pull) >= threshold
+        property rect area
         property point dragStart
         property point dragCenter
         property string moveKey: ""
@@ -525,9 +558,20 @@ Item {
         onTapped: (point, button) => root.tapAt(root.mapFromItem(null, point.scenePosition))
         onDoubleTapped: (point, button) => {
             const local = root.mapFromItem(null, point.scenePosition);
-            if (!view.blockEdits && root.toolMode === 0 && root.hitMarkers(local).length === 0)
+            if (!root.regionMode && !view.blockEdits && root.toolMode === 0 && root.hitMarkers(local).length === 0)
                 root.zoomAt(local, view.zoom < 2 ? 2.5 : 1);
         }
+    }
+
+    Rectangle {
+        visible: view.dragKind === ProjectCanvas.Region
+        x: page.x + view.area.x * view.imageWidth
+        y: page.y + view.area.y * view.imageHeight
+        width: view.area.width * view.imageWidth
+        height: view.area.height * view.imageHeight
+        border.color: "#d9520c"
+        border.width: 2
+        color: "#20f6660c"
     }
 
     DragHandler {

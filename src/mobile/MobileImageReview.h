@@ -27,6 +27,10 @@ public:
     }
     QVariantList packs() const;
     Q_INVOKABLE bool begin();
+    Q_INVOKABLE bool shareFeedback()
+    {
+        return m_workspace.shareFeedback(m_session.feedback()->png());
+    }
     Q_INVOKABLE void clear();
     Q_INVOKABLE void chooseWorkspace(const QString& key, bool original = false);
     Q_INVOKABLE void choosePack(const QString& key, bool original);

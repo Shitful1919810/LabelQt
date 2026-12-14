@@ -800,6 +800,10 @@ Last error: %2</source>
 <context>
     <name>MainWindow</name>
     <message>
+        <source>Conflicting image review shortcut disabled: %1</source>
+        <translation>重複する画像校正のショートカットを無効にしました：%1</translation>
+    </message>
+    <message>
         <source>Page labels: %1</source>
         <translation>ページのラベル  %1</translation>
     </message>
@@ -2178,6 +2182,22 @@ Labels: %4</source>
 </context>
 <context>
     <name>PreferenceDialog</name>
+    <message>
+        <source>Image review: mark issue</source>
+        <translation>画像校正：指摘を追加</translation>
+    </message>
+    <message>
+        <source>Image review: previous page</source>
+        <translation>画像校正：前のページ</translation>
+    </message>
+    <message>
+        <source>Image review: next page</source>
+        <translation>画像校正：次のページ</translation>
+    </message>
+    <message>
+        <source>Use different shortcuts for image review actions.</source>
+        <translation>画像校正のショートカットが重複しています。</translation>
+    </message>
     <message>
         <source>Image review: hold to compare</source>
         <translation>画像校正：長押しで比較</translation>
@@ -4961,6 +4981,42 @@ Missing images: %2</source>
 <context>
     <name>ImageReviewWindow</name>
     <message>
+        <source>Replace local pairing, issues and page checks with this record?</source>
+        <translation>この記録で現在のページ対応、指摘、確認状態を置き換えますか？</translation>
+    </message>
+    <message>
+        <source>Mark issue</source>
+        <translation>指摘を追加</translation>
+    </message>
+    <message>
+        <source>Cancel mark</source>
+        <translation>選択を中止</translation>
+    </message>
+    <message>
+        <source>Issues</source>
+        <translation>指摘</translation>
+    </message>
+    <message>
+        <source>Undo review edit</source>
+        <translation>画像校正を元に戻す</translation>
+    </message>
+    <message>
+        <source>Redo review edit</source>
+        <translation>画像校正をやり直す</translation>
+    </message>
+    <message>
+        <source>Revoke pass</source>
+        <translation>確認を取り消す</translation>
+    </message>
+    <message>
+        <source>Pass and next</source>
+        <translation>確認して次へ</translation>
+    </message>
+    <message>
+        <source>Pass</source>
+        <translation>確認済みにする</translation>
+    </message>
+    <message>
         <source>Pages</source>
         <translation>ページ一覧</translation>
     </message>
@@ -5007,14 +5063,6 @@ Missing images: %2</source>
     <message>
         <source>Pairing</source>
         <translation>ページ対応</translation>
-    </message>
-    <message>
-        <source>Undo pairing</source>
-        <translation>対応を元に戻す</translation>
-    </message>
-    <message>
-        <source>Redo pairing</source>
-        <translation>対応をやり直す</translation>
     </message>
     <message>
         <source>Open record...</source>
@@ -5152,6 +5200,22 @@ Missing images: %2</source>
 </context>
 <context>
     <name>labelqt::services::ImageReviewSession</name>
+    <message>
+        <source>[%1 open] </source>
+        <translation>[未解決 %1] </translation>
+    </message>
+    <message>
+        <source>[Passed] </source>
+        <translation>[確認済] </translation>
+    </message>
+    <message>
+        <source>%1/%2 passed, %3 open</source>
+        <translation>確認済み %1/%2、未解決 %3 件</translation>
+    </message>
+    <message>
+        <source>Image review</source>
+        <translation>画像校正</translation>
+    </message>
     <message>
         <source>Cannot save the image review position.</source>
         <translation>画像校正の表示位置を保存できません。</translation>
@@ -5360,6 +5424,127 @@ Missing images: %2</source>
     <message>
         <source>Missing: %1   Selected: %2   Pending: %3</source>
         <translation>欠落 %1   選択 %2   保留 %3</translation>
+    </message>
+</context>
+<context>
+    <name>labelqt::services::ReviewFeedback</name>
+    <message>
+        <source>Unsuitable font</source>
+        <translation>フォントが不適切</translation>
+    </message>
+    <message>
+        <source>Missing text</source>
+        <translation>入れ忘れ</translation>
+    </message>
+    <message>
+        <source>Typo</source>
+        <translation>誤字・脱字</translation>
+    </message>
+    <message>
+        <source>Layout</source>
+        <translation>組版</translation>
+    </message>
+    <message>
+        <source>Retouch</source>
+        <translation>画像修正</translation>
+    </message>
+    <message>
+        <source>Other</source>
+        <translation>その他</translation>
+    </message>
+    <message>
+        <source>Missing result</source>
+        <translation>仕上がりなし</translation>
+    </message>
+    <message>
+        <source>Resolved</source>
+        <translation>解決済み</translation>
+    </message>
+    <message>
+        <source>Open</source>
+        <translation>未解決</translation>
+    </message>
+    <message>
+        <source>Check the selection and keep the note within 240 characters.</source>
+        <translation>選択範囲を確認し、説明は240文字以内にしてください。</translation>
+    </message>
+    <message>
+        <source>Cannot render feedback. Check image size and reload changed files.</source>
+        <translation>画像サイズを確認し、変更したファイルを再読み込みしてください。</translation>
+    </message>
+</context>
+<context>
+    <name>ReviewIssuePanel</name>
+    <message>
+        <source>Redraw</source>
+        <translation>範囲を再選択</translation>
+    </message>
+    <message>
+        <source>Issues (%1)</source>
+        <translation>指摘 (%1)</translation>
+    </message>
+    <message>
+        <source>Close</source>
+        <translation>閉じる</translation>
+    </message>
+    <message>
+        <source>Note (optional, 240 characters)</source>
+        <translation>説明（任意、240文字まで）</translation>
+    </message>
+    <message>
+        <source>Include original crop</source>
+        <translation>原画の同じ範囲を添付</translation>
+    </message>
+    <message>
+        <source>Save issue</source>
+        <translation>指摘を保存</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>キャンセル</translation>
+    </message>
+    <message>
+        <source>Delete issue</source>
+        <translation>指摘を削除</translation>
+    </message>
+    <message>
+        <source>Preview feedback</source>
+        <translation>フィードバック画像を確認</translation>
+    </message>
+    <message>
+        <source>Copy image</source>
+        <translation>画像のみコピー</translation>
+    </message>
+    <message>
+        <source>Save PNG...</source>
+        <translation>PNG を保存...</translation>
+    </message>
+    <message>
+        <source>Back</source>
+        <translation>編集に戻る</translation>
+    </message>
+    <message>
+        <source>Save issue and copy</source>
+        <translation>保存してコピー</translation>
+    </message>
+    <message>
+        <source>No issues yet</source>
+        <translation>指摘はありません</translation>
+    </message>
+    <message>
+        <source>New issue</source>
+        <translation>新しい指摘</translation>
+    </message>
+</context>
+<context>
+    <name>ReviewIssues</name>
+    <message>
+        <source>Save issue and share</source>
+        <translation>保存して共有</translation>
+    </message>
+    <message>
+        <source>Share image</source>
+        <translation>画像のみ共有</translation>
     </message>
 </context>
 </TS>

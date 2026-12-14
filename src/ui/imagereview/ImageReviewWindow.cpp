@@ -1,11 +1,14 @@
 #include "ImageReviewWindow.h"
 #include "ReviewCanvas.h"
 #include "ReviewComparisonBar.h"
+#include "ReviewIssuePanel.h"
 #include "ReviewPageSidebar.h"
 #include "ReviewPairingDialog.h"
 #include "services/project/ProjectCreationService.h"
 #include "services/project/SessionStateStore.h"
+#include "ui/ShortcutUtils.h"
 #include "ui/widgets/WorkspaceTools.h"
+#include <QFocusEvent>
 #ifdef LABELQT_DESKTOP_ARCHIVES
 #include "services/transfer/ReviewArchive.h"
 #endif
@@ -22,6 +25,7 @@
 #include <QFileInfo>
 #include <QLabel>
 #include <QMenu>
+#include <QMessageBox>
 #include <QPushButton>
 #include <QToolButton>
 #include <QVBoxLayout>
@@ -86,6 +90,8 @@ ImageReviewWindow::ImageReviewWindow(const labelqt::core::AppPreferences& prefer
     layout->setContentsMargins(0, 0, 0, 0);
     layout->setSpacing(0);
     m_sidebar = new ReviewPageSidebar(m_session, this);
+    m_issues = new ReviewIssuePanel(m_session, this);
+    m_issues->hide();
     setupToolbar(layout);
     layout->addWidget(workspaceui::divider(this, Qt::Horizontal));
     auto* panes = new QHBoxLayout;
@@ -94,9 +100,26 @@ ImageReviewWindow::ImageReviewWindow(const labelqt::core::AppPreferences& prefer
     panes->addWidget(m_sidebar);
     setupPane(panes, m_a, preferences);
     setupPane(panes, m_b, preferences);
+    panes->addWidget(m_issues);
+    auto* feedback = m_session.feedback();
+    connect(m_b.canvas, &ReviewCanvas::selected, feedback, &labelqt::services::ReviewFeedback::select);
+    connect(m_b.canvas, &ReviewCanvas::activated, feedback, &labelqt::services::ReviewFeedback::open);
+    connect(feedback, &labelqt::services::ReviewFeedback::changed, this, [this, feedback] {
+        m_b.canvas->setAnnotations(feedback->markers(), feedback->marking());
+        if (!m_session.hasBoth())
+            m_issues->hide();
+    });
     layout->addWidget(workspaceui::divider(this, Qt::Horizontal));
     setupNavigation(layout);
-    setHoldShortcut(preferences.imageReviewHoldShortcut());
+    applyShortcuts(preferences);
+    // Holding compare hides one canvas and can transfer focus before the release.
+    installEventFilter(this);
+    connect(qApp, &QApplication::focusChanged, this, [this](QWidget* previous, QWidget* current) {
+        if (previous && previous != this && previous->window() == this)
+            previous->removeEventFilter(this);
+        if (current && current != this && current->window() == this)
+            current->installEventFilter(this);
+    });
     connect(&m_pair, &ImageReviewPair::comparisonChanged, this, &ImageReviewWindow::updatePanes);
     connect(&m_pair, &ImageReviewPair::linkChanged, this, &ImageReviewWindow::refreshTools);
     connect(&m_pair, &ImageReviewPair::labelsChanged, this, &ImageReviewWindow::refreshLabels);
@@ -125,14 +148,27 @@ ImageReviewWindow::ImageReviewWindow(const labelqt::core::AppPreferences& prefer
 
 ImageReviewWindow::~ImageReviewWindow()
 {
+    disconnect(qApp, nullptr, this, nullptr);
+    removeEventFilter(this);
+    if (auto* focus = QApplication::focusWidget(); focus && focus->window() == this)
+        focus->removeEventFilter(this);
     for (auto* child : findChildren<QObject*>())
         disconnect(child, nullptr, this, nullptr);
     // These controls borrow the pair, which is destroyed before QDialog's children.
+    delete m_issues;
     delete m_comparison;
     delete m_a.canvas;
     delete m_b.canvas;
 }
 
+void ImageReviewWindow::reject()
+{
+    if (m_session.feedback()->marking() || m_issues->editing() || !m_session.feedback()->png().isEmpty()) {
+        m_session.feedback()->cancel();
+        return;
+    }
+    QDialog::reject();
+}
 void ImageReviewWindow::setupToolbar(QVBoxLayout* layout)
 {
     auto* tools = new QHBoxLayout;
@@ -203,16 +239,44 @@ void ImageReviewWindow::setupToolbar(QVBoxLayout* layout)
     m_next->setObjectName("reviewNextLabel");
     connect(m_showLabels, &QCheckBox::clicked, &m_pair, &ImageReviewPair::setShowLabels);
     connect(m_filter, &GroupFilterComboBox::selectedGroupsChanged, &m_pair, &ImageReviewPair::setFilter);
-    connect(m_previous, &QToolButton::clicked, this, [this] { m_pair.locate(m_pair.row() - 1, m_a.canvas->viewport()->size()); });
-    connect(m_next, &QToolButton::clicked, this, [this] { m_pair.locate(m_pair.row() + 1, m_a.canvas->viewport()->size()); });
+    connect(m_previous, &QToolButton::clicked, this,
+            [this] { m_pair.locate(m_pair.row() - 1, m_a.canvas->viewport()->size()); });
+    connect(m_next, &QToolButton::clicked, this,
+            [this] { m_pair.locate(m_pair.row() + 1, m_a.canvas->viewport()->size()); });
     tools->addStretch();
-    auto* options = add("ellipsis", tr("Pairing"));
+    auto* feedback = m_session.feedback();
+    auto* mark = add("square-dashed-mouse-pointer", tr("Mark issue"), true);
+    m_markIssue.button = mark;
+    mark->setObjectName("reviewMark");
+    mark->setCheckable(true);
+    auto* issues = add("messages-square", ReviewIssuePanel::tr("Issues (%1)").arg(0), true);
+    issues->setObjectName("reviewIssues");
+    connect(mark, &QToolButton::clicked, feedback, &labelqt::services::ReviewFeedback::mark);
+    connect(issues, &QToolButton::clicked, this, [this, feedback] {
+        if (m_issues->isVisible())
+            feedback->cancel();
+        m_issues->setVisible(!m_issues->isVisible());
+    });
+    const auto refreshIssues = [this, feedback, mark, issues] {
+        mark->setVisible(m_session.hasBoth());
+        mark->setEnabled(feedback->canMark() || feedback->marking());
+        mark->setChecked(feedback->marking());
+        mark->setText(feedback->marking() ? tr("Cancel mark")
+                      : m_session.hasResult()
+                          ? tr("Mark issue")
+                          : QCoreApplication::translate("labelqt::services::ReviewFeedback", "Missing result"));
+        issues->setVisible(m_session.hasBoth());
+        issues->setText(ReviewIssuePanel::tr("Issues (%1)").arg(feedback->issues().size()));
+    };
+    connect(feedback, &labelqt::services::ReviewFeedback::changed, this, refreshIssues);
+    refreshIssues();
+    auto* options = add("ellipsis", tr("Image review"));
     options->setPopupMode(QToolButton::InstantPopup);
     auto* menu = new QMenu(options);
     options->setMenu(menu);
-    auto* undo = menu->addAction(workspaceui::icon("undo-2", palette()), tr("Undo pairing"), &m_session,
+    auto* undo = menu->addAction(workspaceui::icon("undo-2", palette()), tr("Undo review edit"), &m_session,
                                  &ImageReviewSession::undo);
-    auto* redo = menu->addAction(workspaceui::icon("redo-2", palette()), tr("Redo pairing"), &m_session,
+    auto* redo = menu->addAction(workspaceui::icon("redo-2", palette()), tr("Redo review edit"), &m_session,
                                  &ImageReviewSession::redo);
     menu->addSeparator();
     menu->addAction(workspaceui::icon("folder-open", palette()), tr("Open record..."), this,
@@ -319,11 +383,13 @@ void ImageReviewWindow::setupNavigation(QVBoxLayout* layout)
     layout->addLayout(row);
     auto* previous =
         workspaceui::tool(this, "chevron-left", QCoreApplication::translate("ImageReviewPage", "Previous pair"));
+    m_previousPage.button = previous;
     previous->setObjectName("reviewPreviousPage");
     auto* position = new QLabel(this);
     position->setAlignment(Qt::AlignCenter);
     position->setMinimumWidth(fontMetrics().horizontalAdvance("000 / 000"));
     auto* next = workspaceui::tool(this, "chevron-right", QCoreApplication::translate("ImageReviewPage", "Next pair"));
+    m_nextPage.button = next;
     next->setObjectName("reviewNextPage");
     auto* summary = new workspaceui::Caption(this);
     m_warning = new QLabel(tr("Different aspect ratios"), this);
@@ -342,6 +408,22 @@ void ImageReviewWindow::setupNavigation(QVBoxLayout* layout)
     row->addWidget(cancel);
     row->addWidget(m_comparison);
     row->addWidget(correct);
+    auto* feedback = m_session.feedback();
+    auto* pass = new QPushButton(workspaceui::icon("check", palette()), QString{}, this);
+    pass->setAutoDefault(false);
+    pass->setObjectName("reviewPass");
+    pass->setMinimumHeight(32);
+    row->addWidget(pass);
+    connect(pass, &QPushButton::clicked, feedback, &labelqt::services::ReviewFeedback::togglePass);
+    const auto refreshPass = [this, pass, feedback] {
+        pass->setVisible(m_session.hasBoth());
+        pass->setEnabled(feedback->canPass());
+        pass->setText(feedback->passed()                              ? tr("Revoke pass")
+                      : m_session.index() + 1 < m_session.pageCount() ? tr("Pass and next")
+                                                                      : tr("Pass"));
+    };
+    connect(feedback, &labelqt::services::ReviewFeedback::changed, this, refreshPass);
+    refreshPass();
     auto* error = new QLabel(this);
     error->setWordWrap(true);
     error->setTextFormat(Qt::PlainText);
@@ -367,15 +449,56 @@ void ImageReviewWindow::setupNavigation(QVBoxLayout* layout)
     refresh();
 }
 
-void ImageReviewWindow::setHoldShortcut(const QKeySequence& shortcut)
+void ImageReviewWindow::applyShortcuts(const labelqt::core::AppPreferences& preferences)
 {
-    m_comparison->setShortcut(shortcut);
+    m_comparison->setShortcut(preferences.imageReviewHoldShortcut());
+    const auto bind = [](Binding& binding, const QKeySequence& key, const QString& title) {
+        binding.sequence = key;
+        binding.button->setToolTip(key.isEmpty() ? title : title + " (" + key.toString(QKeySequence::NativeText) + ")");
+    };
+    bind(m_markIssue, preferences.imageReviewMarkShortcut(), tr("Mark issue"));
+    bind(m_previousPage, preferences.imageReviewPreviousPageShortcut(),
+         QCoreApplication::translate("ImageReviewPage", "Previous pair"));
+    bind(m_nextPage, preferences.imageReviewNextPageShortcut(),
+         QCoreApplication::translate("ImageReviewPage", "Next pair"));
+}
+
+bool ImageReviewWindow::eventFilter(QObject* watched, QEvent* event)
+{
+    const auto type = event->type();
+    if ((watched == this && (type == QEvent::WindowDeactivate || type == QEvent::Hide)) ||
+        (type == QEvent::FocusOut && static_cast<QFocusEvent*>(event)->reason() == Qt::PopupFocusReason)) {
+        m_comparison->cancelHold();
+        return false;
+    }
+    if (type != QEvent::ShortcutOverride && type != QEvent::KeyPress && type != QEvent::KeyRelease)
+        return false;
+    const auto& key = *static_cast<QKeyEvent*>(event);
+    const auto* focus = QApplication::focusWidget();
+    if (type != QEvent::KeyRelease && (QApplication::activePopupWidget() || qobject_cast<const QComboBox*>(focus) ||
+                                       (focus && focus->testAttribute(Qt::WA_InputMethodEnabled))))
+        return false;
+    if (m_comparison->handleKey(key)) {
+        event->accept();
+        return true;
+    }
+    if (type == QEvent::KeyRelease || m_issues->editing() || !m_session.feedback()->png().isEmpty())
+        return false;
+    const auto combination = labelqt::ui::normalizedShortcutKeyCombination(key);
+    for (const auto* binding : {&m_markIssue, &m_previousPage, &m_nextPage}) {
+        if (binding->sequence.isEmpty() || binding->sequence[0] != combination || !binding->button->isVisible())
+            continue;
+        event->accept();
+        if (type == QEvent::KeyPress && !key.isAutoRepeat() && binding->button->isEnabled())
+            binding->button->click();
+        return true;
+    }
+    return false;
 }
 
 bool ImageReviewWindow::showingOriginal() const
 {
-    return !m_session.hasResult() ||
-           (m_session.hasOriginal() && (m_split->isChecked() || m_pair.originalOnTop()));
+    return !m_session.hasResult() || (m_session.hasOriginal() && (m_split->isChecked() || m_pair.originalOnTop()));
 }
 
 ImageReviewWindow::Pane& ImageReviewWindow::primaryPane()
@@ -435,7 +558,10 @@ void ImageReviewWindow::chooseRecord(bool save)
             path += ".labelqt-qc.json";
         m_session.exportRecord(path);
     }
-    else
+    else if (!m_session.hasVerdicts() ||
+             QMessageBox::question(this, tr("Open record..."),
+                                   tr("Replace local pairing, issues and page checks with this record?"),
+                                   QMessageBox::Yes | QMessageBox::No, QMessageBox::No) == QMessageBox::Yes)
         m_session.importRecord(path);
 }
 
@@ -511,6 +637,7 @@ void ImageReviewWindow::hideEvent(QHideEvent* event)
 {
     if (m_remember)
         m_session.checkpoint();
+    m_session.feedback()->cancel();
     QDialog::hideEvent(event);
 }
 
@@ -575,8 +702,8 @@ void ImageReviewWindow::refreshTools()
 {
     updateZoom();
     // Temporary comparison must not reflow the toolbar or move the hold target under the pointer.
-    const bool project = !m_pair.groups().isEmpty() &&
-                         (m_split->isChecked() || !m_session.hasResult() || m_pair.originalPinned());
+    const bool project =
+        !m_pair.groups().isEmpty() && (m_split->isChecked() || !m_session.hasResult() || m_pair.originalPinned());
     const bool available = project && !m_a.canvas->imageSize().isEmpty();
     m_split->setEnabled(m_session.hasBoth());
     m_linked->setEnabled(m_pair.ready());

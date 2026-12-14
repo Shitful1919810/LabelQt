@@ -3112,7 +3112,7 @@ void MainWindow::applyPreferences(labelqt::core::AppPreferencesLoadResult result
     if (m_searchPanel)
         m_searchPanel->setPreferences(m_preferences);
     if (m_imageReview)
-        m_imageReview->setHoldShortcut(m_preferences.imageReviewHoldShortcut());
+        m_imageReview->applyShortcuts(m_preferences);
     m_preferenceWarnings = std::move(result.warnings);
     labelqt::services::TextDiffService::setCleanupMode(m_preferences.textDiffCleanupMode());
     m_labelTableMaxTextRows = m_preferences.labelTableMaxTextRows();
@@ -3273,6 +3273,8 @@ QString MainWindow::preferenceWarningText(const labelqt::core::AppPreferenceWarn
     case AppPreferenceWarningType::MoveLabelModifierInvalid:
     case AppPreferenceWarningType::PreviousLabelModifierInvalid:
         return tr("%1 must be a modifier name or modifier combination; using the default value.").arg(warning.key);
+    case AppPreferenceWarningType::ImageReviewShortcutConflict:
+        return tr("Conflicting image review shortcut disabled: %1").arg(warning.key);
     case AppPreferenceWarningType::UndoShortcutInvalid:
     case AppPreferenceWarningType::RedoShortcutInvalid:
     case AppPreferenceWarningType::NextLabelShortcutInvalid:
@@ -3286,6 +3288,9 @@ QString MainWindow::preferenceWarningText(const labelqt::core::AppPreferenceWarn
     case AppPreferenceWarningType::FindProjectShortcutInvalid:
     case AppPreferenceWarningType::NextSearchMatchShortcutInvalid:
     case AppPreferenceWarningType::PreviousSearchMatchShortcutInvalid:
+    case AppPreferenceWarningType::ImageReviewMarkShortcutInvalid:
+    case AppPreferenceWarningType::ImageReviewPreviousPageShortcutInvalid:
+    case AppPreferenceWarningType::ImageReviewNextPageShortcutInvalid:
     case AppPreferenceWarningType::ImageReviewHoldShortcutInvalid:
         return tr("%1 must be a valid key sequence; using the default value.").arg(warning.key);
     case AppPreferenceWarningType::BackupPathWrongType:

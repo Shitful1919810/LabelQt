@@ -67,6 +67,10 @@ enum class AppPreferenceWarningType {
     NextSearchMatchShortcutInvalid,
     PreviousSearchMatchShortcutInvalid,
     ImageReviewHoldShortcutInvalid,
+    ImageReviewMarkShortcutInvalid,
+    ImageReviewNextPageShortcutInvalid,
+    ImageReviewPreviousPageShortcutInvalid,
+    ImageReviewShortcutConflict,
     BackupPathWrongType,
     BackupIntervalWrongType,
     BackupIntervalOutOfRange,
@@ -152,6 +156,9 @@ struct AppPreferencesValues {
     QKeySequence nextSearchMatchShortcut{QStringLiteral("F3")};
     QKeySequence previousSearchMatchShortcut{QStringLiteral("Shift+F3")};
     QKeySequence imageReviewHoldShortcut{Qt::Key_Space};
+    QKeySequence imageReviewMarkShortcut{Qt::Key_M};
+    QKeySequence imageReviewNextPageShortcut{Qt::Key_PageDown};
+    QKeySequence imageReviewPreviousPageShortcut{Qt::Key_PageUp};
     QString backupPath{QStringLiteral("bak")};
     int backupIntervalSeconds{200};
     int backupMaximumCount{0};
@@ -208,6 +215,10 @@ public:
     QKeySequence nextSearchMatchShortcut() const;
     QKeySequence previousSearchMatchShortcut() const;
     QKeySequence imageReviewHoldShortcut() const;
+    QKeySequence imageReviewMarkShortcut() const;
+    QKeySequence imageReviewNextPageShortcut() const;
+    QKeySequence imageReviewPreviousPageShortcut() const;
+    QStringList conflictingImageReviewShortcuts() const;
     QStringList conflictingSearchShortcuts() const;
     QString backupPath() const;
     int backupIntervalSeconds() const noexcept;

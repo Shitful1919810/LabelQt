@@ -241,26 +241,27 @@ void ImageReviewSession::setSource(bool original, ReviewSource source)
 
 void ImageReviewSession::rebuild(int index, const ReviewBookmark* bookmark)
 {
+    m_state = {};
     m_history.clear();
     m_record.reset();
     m_draft.clear();
-    m_rows = core::matchReviewPages(m_a.names(), m_b.names());
+    m_state.rows = core::matchReviewPages(m_a.names(), m_b.names());
     if (hasBoth()) {
         m_record.emplace(m_a, m_b);
         const auto key = m_record->key();
         // A single, differently named result targets the page where the user picked it.
-        if (m_b.singleFile && m_b.pages.size() == 1 && m_rows.last().a < 0) {
+        if (m_b.singleFile && m_b.pages.size() == 1 && m_state.rows.last().a < 0) {
             m_b.initial = index;
             if (bookmark)
                 m_b.initial = bookmark->singleSourceKey == key ? bookmark->singleAnchor : -1;
             if (m_b.initial >= 0 && m_b.initial < m_a.pages.size())
-                m_rows = core::pairReviewPages(m_rows, m_b.initial, 0);
+                m_state.rows = core::pairReviewPages(m_state.rows, m_b.initial, 0);
         }
         if (!m_storage.isEmpty() && QDir().mkpath(m_storage)) {
             m_draft = QDir(m_storage).filePath(key + ".labelqt-qc.json");
             if (QFileInfo::exists(m_draft)) {
                 if (auto saved = m_record->read(m_draft))
-                    m_rows = std::move(*saved);
+                    m_state = std::move(*saved);
                 else
                     m_error = saved.error();
             }
@@ -274,12 +275,13 @@ void ImageReviewSession::rebuild(int index, const ReviewBookmark* bookmark)
         const auto it = std::ranges::find(pages, name, &ReviewPage::name);
         if (it != pages.end()) {
             const auto target = it - pages.begin();
-            const auto row = std::ranges::find(m_rows, target, byOriginal ? &core::ReviewRow::a : &core::ReviewRow::b);
-            if (row != m_rows.end())
-                index = static_cast<int>(row - m_rows.begin());
+            const auto row =
+                std::ranges::find(m_state.rows, target, byOriginal ? &core::ReviewRow::a : &core::ReviewRow::b);
+            if (row != m_state.rows.end())
+                index = static_cast<int>(row - m_state.rows.begin());
         }
     }
-    apply(m_rows, index);
+    publish(index, true);
     if (bookmark) {
         m_pendingView = *bookmark;
         restoreView();
@@ -299,34 +301,48 @@ QString ImageReviewSession::describe(const core::ReviewRow& row) const
     return QStringLiteral("%1  |  %2  (%3)").arg(name(m_a.pages.at(row.a)), name(m_b.pages.at(row.b)), basis);
 }
 
-void ImageReviewSession::apply(ReviewMapping next, int index)
+void ImageReviewSession::publish(int index, bool reload)
 {
-    m_rows = std::move(next);
+    QHash<int, int> missing, open;
+    int total = 0;
+    for (const auto& issue : m_state.issues)
+        if (!issue.resolved) {
+            ++(issue.missing() ? missing : open)[issue.image];
+            ++total;
+        }
     QList<ReviewPageList::Entry> entries;
-    entries.reserve(m_rows.size());
+    entries.reserve(m_state.rows.size());
     int matched = 0, bad = 0;
-    for (const auto& row : std::as_const(m_rows)) {
+    for (const auto& row : std::as_const(m_state.rows)) {
         const auto* a = row.a >= 0 ? &m_a.pages.at(row.a) : nullptr;
         const auto* b = row.b >= 0 ? &m_b.pages.at(row.b) : nullptr;
         const bool paired = a && b;
         const int unreadable = int(a && a->size.isEmpty()) + int(b && b->size.isEmpty());
-        entries.append({(a ? a : b)->name, describe(row), paired, unreadable > 0});
+        const int count = missing.value(row.a) + open.value(row.b);
+        const auto prefix = count                            ? tr("[%1 open] ").arg(count)
+                            : m_state.passed.contains(row.a) ? tr("[Passed] ")
+                                                             : QString{};
+        entries.append({prefix + (a ? a : b)->name, prefix + describe(row), paired, unreadable > 0});
         matched += paired;
         bad += unreadable;
     }
-    m_summary = tr("%1 paired, %2 unpaired, %3 unreadable").arg(matched).arg(m_rows.size() - matched).arg(bad);
-    m_index = m_rows.isEmpty() ? -1 : std::clamp(index, 0, static_cast<int>(m_rows.size()) - 1);
+    m_summary = tr("%1 paired, %2 unpaired, %3 unreadable").arg(matched).arg(m_state.rows.size() - matched).arg(bad);
+    if (hasVerdicts())
+        m_summary = tr("%1/%2 passed, %3 open").arg(m_state.passed.size()).arg(m_state.rows.size()).arg(total) +
+                    QStringLiteral("  |  ") + m_summary;
+    m_index = m_state.rows.isEmpty() ? -1 : std::clamp(index, 0, static_cast<int>(m_state.rows.size()) - 1);
     m_pages.replace(std::move(entries));
     emit mappingChanged();
-    navigate(m_index);
+    if (reload)
+        navigate(m_index);
     emit stateChanged();
 }
 
 void ImageReviewSession::navigate(int row)
 {
-    if (row < 0 && !m_rows.isEmpty())
+    if (row < 0 && !m_state.rows.isEmpty())
         return;
-    if (row >= m_rows.size())
+    if (row >= m_state.rows.size())
         return;
     m_pendingView.reset();
     m_index = row;
@@ -420,50 +436,55 @@ int ImageReviewSession::maximumCount(int candidate) const
 
 QString ImageReviewSession::preview(int candidate, int count) const
 {
-    const auto next = core::pairReviewPages(m_rows, m_index, candidate, count);
+    const auto next = core::pairReviewPages(m_state.rows, m_index, candidate, count);
     QStringList lines;
     QSet<int> previouslyUnpaired;
-    for (const auto& row : m_rows)
+    for (const auto& row : m_state.rows)
         if (row.a < 0)
             previouslyUnpaired.insert(row.b);
     for (const auto& row : next)
-        if (row.a >= 0 ? row != m_rows.at(row.a) : !previouslyUnpaired.contains(row.b))
+        if (row.a >= 0 ? row != m_state.rows.at(row.a) : !previouslyUnpaired.contains(row.b))
             lines.append(describe(row));
     return lines.join('\n');
 }
 
-void ImageReviewSession::edit(ReviewMapping next, int index)
+bool ImageReviewSession::commit(core::ReviewState next, int index)
 {
-    if (next == m_rows || !m_record)
-        return;
-    const auto before = m_rows;
+    if (!m_record || loading())
+        return false;
+    if (next == m_state)
+        return true;
+    if (auto result = m_record->save(m_draft, next); !result) {
+        showError(result.error());
+        return false;
+    }
+    const bool reload = next.rows != m_state.rows || m_index != index;
+    m_error.clear();
     m_history.push(
-        tr("Pair pages"),
-        [this, before, old = m_index] {
-            m_rows = before;
+        tr("Image review"),
+        [this, before = m_state, old = m_index] {
+            m_state = before;
             m_index = old;
         },
         [this, next, index] {
-            m_rows = next;
+            m_state = next;
             m_index = index;
         });
-    apply(std::move(next), index);
+    m_state = std::move(next);
+    publish(index, reload);
+    return true;
 }
 
 bool ImageReviewSession::assign(int candidate, int count)
 {
     if (loading() || !hasBoth() || candidate < -1 || count < 1)
         return false;
-    const auto next = core::pairReviewPages(m_rows, m_index, candidate, count);
-    if (next == m_rows)
+    const auto next = core::pairReviewPages(m_state.rows, m_index, candidate, count);
+    if (next == m_state.rows)
         return true;
-    if (auto result = m_record->save(m_draft, next); !result) {
-        showError(result.error());
-        return false;
-    }
-    m_error.clear();
-    edit(next, choosingOriginal() ? candidate : m_index);
-    return true;
+    auto state = m_state;
+    state.remap(next);
+    return commit(std::move(state), choosingOriginal() ? candidate : m_index);
 }
 
 void ImageReviewSession::undo()
@@ -479,16 +500,18 @@ void ImageReviewSession::stepHistory(bool forward)
 {
     if (loading() || !(forward ? canRedo() : canUndo()))
         return;
+    m_feedback.cancel();
+    const auto oldRows = m_state.rows;
     const auto oldIndex = m_index;
     forward ? m_history.redo() : m_history.undo();
-    if (auto result = m_record->save(m_draft, m_rows); !result) {
+    if (auto result = m_record->save(m_draft, m_state); !result) {
         forward ? m_history.undo() : m_history.redo();
         m_index = oldIndex;
         showError(result.error());
         return;
     }
     m_error.clear();
-    apply(m_rows, m_index);
+    publish(m_index, oldRows != m_state.rows || oldIndex != m_index);
 }
 
 bool ImageReviewSession::importRecord(const QString& path)
@@ -501,14 +524,8 @@ bool ImageReviewSession::importRecord(const QString& path)
         showError(rows.error());
         return false;
     }
-    if (auto result = m_record->save(m_draft, *rows); !result) {
-        showError(result.error());
-        return false;
-    }
-    m_error.clear();
-    edit(*rows, m_index);
-    emit stateChanged();
-    return true;
+    m_feedback.cancel();
+    return commit(std::move(*rows), m_index);
 }
 
 bool ImageReviewSession::exportRecord(const QString& path)
@@ -516,7 +533,7 @@ bool ImageReviewSession::exportRecord(const QString& path)
     if (!m_record || loading())
         return false;
     auto output = *m_record;
-    auto result = output.save(path, m_rows, true);
+    auto result = output.save(path, m_state, true);
     showError(result ? QString{} : result.error());
     return result.has_value();
 }

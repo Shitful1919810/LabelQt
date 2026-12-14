@@ -493,10 +493,18 @@ QWidget* PreferenceDialog::createKeyMappingPage(QWidget* parent)
     addShortcut(rightLayout, tr("Next search match"), &Values::nextSearchMatchShortcut);
     addShortcut(rightLayout, tr("Previous search match"), &Values::previousSearchMatchShortcut);
 
-    auto* hold = addShortcut(leftLayout, tr("Image review: hold to compare"), &Values::imageReviewHoldShortcut);
-    hold->setObjectName("imageReviewHoldShortcut");
-    hold->setMaximumSequenceLength(1);
-    hold->setClearButtonEnabled(true);
+    const auto addReview = [&](QFormLayout* form, const QString& title, const QString& key, QKeySequence Values::*field) {
+        auto* editor = addShortcut(form, title, field);
+        editor->setObjectName(key);
+        editor->setMaximumSequenceLength(1);
+        editor->setClearButtonEnabled(true);
+    };
+    addReview(leftLayout, tr("Image review: hold to compare"), "imageReviewHoldShortcut", &Values::imageReviewHoldShortcut);
+    addReview(leftLayout, tr("Image review: mark issue"), "imageReviewMarkShortcut", &Values::imageReviewMarkShortcut);
+    addReview(rightLayout, tr("Image review: previous page"), "imageReviewPreviousPageShortcut",
+              &Values::imageReviewPreviousPageShortcut);
+    addReview(rightLayout, tr("Image review: next page"), "imageReviewNextPageShortcut",
+              &Values::imageReviewNextPageShortcut);
     return keyMappingPage;
 }
 
@@ -975,6 +983,10 @@ bool PreferenceDialog::savePreferences()
 
     const auto draft = preferencesFromUi();
     const QJsonDocument document = draft.toJsonDocument();
+    if (!draft.conflictingImageReviewShortcuts().isEmpty()) {
+        setMessage(tr("Use different shortcuts for image review actions."), true);
+        return false;
+    }
     const auto conflicts = draft.conflictingSearchShortcuts();
     if (!conflicts.isEmpty()) {
         setMessage(tr("Search shortcuts conflict with other actions: %1").arg(conflicts.join(QStringLiteral(", "))),

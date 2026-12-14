@@ -3,6 +3,8 @@
 #include "services/transfer/TransferSupport.h"
 #include <QAbstractItemModelTester>
 #include <QImage>
+#include <QJsonArray>
+#include <QJsonDocument>
 #include <QSemaphore>
 #include <QSignalSpy>
 #include <QTemporaryDir>
@@ -334,6 +336,123 @@ private slots:
         file.write(bytes.left(25));
         file.close();
         QVERIFY(!other.importRecord(path));
+    }
+    void issueLifecycle()
+    {
+        QTemporaryDir dir;
+        services::ImageReviewSession s(dir.path());
+        auto init = [&] {
+            s.setSource(true, source({"1.jpg", "2.jpg"}));
+            s.setSource(false, source({"1.png", "2.png"}));
+        };
+        auto ready = [&] { s.pair()->setImageSizes({120, 160}, {120, 160}, {200, 400}); };
+        init();
+        ready();
+        auto* f = s.feedback();
+        f->mark();
+        f->select({0.1, 0.2, 0.4, 0.3});
+        QVERIFY(!f->save(1, QString(241, 'a'), false));
+        QVERIFY(f->save(1, "note", false));
+        QCOMPARE(f->markers().size(), 1);
+        QVERIFY(!f->canPass());
+        f->open(1);
+        QVERIFY(f->redraw(1, "fixed", true));
+        f->select({0.7, 0.8, 0, 0});
+        QVERIFY(f->save(1, "fixed", true));
+        QCOMPARE(f->issues().size(), 1);
+        QCOMPARE(f->issues().first().toMap()["region"].toRectF(), QRectF(0.7, 0.8, 0, 0));
+        QVERIFY(f->canPass());
+        f->togglePass();
+        QCOMPARE(s.index(), 1);
+        s.navigate(0);
+        QVERIFY(f->passed());
+        f->open(1);
+        QVERIFY(f->save(1, "again", false));
+        QVERIFY(!f->passed());
+        s.undo();
+        QVERIFY(f->passed());
+        s.redo();
+        QVERIFY(!f->passed());
+        QVERIFY(s.assign(1, 1));
+        QVERIFY(f->markers().isEmpty());
+        f->open(1);
+        QCOMPARE(s.resultName(), "1.png");
+        QVERIFY(!s.hasOriginal());
+        QVERIFY(f->remove());
+        QVERIFY(f->issues().isEmpty());
+        s.undo();
+        QCOMPARE(f->issues().size(), 1);
+        init();
+        QCOMPARE(f->issues().size(), 1);
+        s.navigate(1);
+        QVERIFY(!s.hasResult());
+        s.pair()->setImageSizes({120, 160}, {}, {200, 400});
+        f->mark();
+        QVERIFY(f->save(core::ReviewIssue::Missing, {}, false));
+        QCOMPARE(f->issues().size(), 2);
+        QVERIFY(s.assign(0, 1));
+        ready();
+        QVERIFY(!f->canPass());
+        QCOMPARE(f->markers().size(), 1);
+        QVERIFY(!s.canRedo());
+    }
+    void categoryCodes()
+    {
+        using Issue = core::ReviewIssue;
+        QTemporaryDir dir;
+        const auto a = source({"a.png", "b.png"}), b = source({"a.jpg"});
+        services::ReviewRecord record(a, b);
+        core::ReviewState state;
+        state.rows = core::matchReviewPages(a.names(), b.names());
+        for (auto category : {Issue::Other, Issue::Missing, Issue::Font}) {
+            const int index = category == Issue::Missing ? 1 : 0;
+            QVERIFY(state.put({QUuid::createUuid(), state.nextNumber, index, category, {0, 0, 1, 1}, {}, false},
+                              state.rows[index]));
+        }
+        const auto path = dir.filePath("codes.labelqt-qc.json");
+        QVERIFY(record.save(path, state));
+        QFile file(path);
+        QVERIFY(file.open(QIODevice::ReadOnly));
+        const auto issues = QJsonDocument::fromJson(file.readAll()).object()["issues"].toArray();
+        QCOMPARE(issues.size(), 3);
+        for (int i = 0; i < 3; ++i)
+            QCOMPARE(issues.at(i).toObject()["category"].toInt(), 4 + i);
+        const auto read = record.read(path);
+        QVERIFY(read && *read == state);
+    }
+
+    void recordCompatibility()
+    {
+        QTemporaryDir dir;
+        const auto a = source({"a.png"}), b = source({"a.jpg"});
+        services::ReviewRecord record(a, b);
+        core::ReviewState state;
+        state.rows = core::matchReviewPages(a.names(), b.names());
+        const auto path = dir.filePath("test.labelqt-qc.json");
+        QVERIFY(record.save(path, state));
+        QFile file(path);
+        QVERIFY(file.open(QIODevice::ReadOnly));
+        auto obj = QJsonDocument::fromJson(file.readAll()).object();
+        file.close();
+        const auto write = [&] {
+            QVERIFY(file.open(QIODevice::WriteOnly));
+            QVERIFY(file.write(QJsonDocument(obj).toJson()) > 0);
+            file.close();
+        };
+        obj["issues"] = QJsonArray{QJsonObject{}};
+        write();
+        QVERIFY(!record.read(path));
+        obj.remove("issues");
+        obj.remove("next");
+        obj["version"] = 1;
+        auto pair = obj["pairs"].toArray().first().toObject();
+        pair.remove("passed");
+        obj["pairs"] = QJsonArray{pair};
+        write();
+        auto old = record.read(path);
+        QVERIFY(old && *old == state);
+        QVERIFY(record.save(path, state));
+        QVERIFY(record.read(path));
     }
     void scanAndCancel()
     {

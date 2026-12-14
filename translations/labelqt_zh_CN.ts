@@ -800,6 +800,10 @@ Last error: %2</source>
 <context>
     <name>MainWindow</name>
     <message>
+        <source>Conflicting image review shortcut disabled: %1</source>
+        <translation>已禁用冲突的图校快捷键：%1</translation>
+    </message>
+    <message>
         <source>Page labels: %1</source>
         <translation>本页标签  %1</translation>
     </message>
@@ -2178,6 +2182,22 @@ Labels: %4</source>
 </context>
 <context>
     <name>PreferenceDialog</name>
+    <message>
+        <source>Image review: mark issue</source>
+        <translation>图校：标问题</translation>
+    </message>
+    <message>
+        <source>Image review: previous page</source>
+        <translation>图校：上一页</translation>
+    </message>
+    <message>
+        <source>Image review: next page</source>
+        <translation>图校：下一页</translation>
+    </message>
+    <message>
+        <source>Use different shortcuts for image review actions.</source>
+        <translation>图校操作的快捷键不能重复。</translation>
+    </message>
     <message>
         <source>Image review: hold to compare</source>
         <translation>图校：按住对照</translation>
@@ -4961,6 +4981,42 @@ Missing images: %2</source>
 <context>
     <name>ImageReviewWindow</name>
     <message>
+        <source>Replace local pairing, issues and page checks with this record?</source>
+        <translation>使用这份记录替换本机的配页、问题和通过状态？</translation>
+    </message>
+    <message>
+        <source>Mark issue</source>
+        <translation>标问题</translation>
+    </message>
+    <message>
+        <source>Cancel mark</source>
+        <translation>取消标注</translation>
+    </message>
+    <message>
+        <source>Issues</source>
+        <translation>问题</translation>
+    </message>
+    <message>
+        <source>Undo review edit</source>
+        <translation>撤销图校操作</translation>
+    </message>
+    <message>
+        <source>Redo review edit</source>
+        <translation>重做图校操作</translation>
+    </message>
+    <message>
+        <source>Revoke pass</source>
+        <translation>撤回通过</translation>
+    </message>
+    <message>
+        <source>Pass and next</source>
+        <translation>通过并下一页</translation>
+    </message>
+    <message>
+        <source>Pass</source>
+        <translation>通过</translation>
+    </message>
+    <message>
         <source>Pages</source>
         <translation>页单</translation>
     </message>
@@ -5007,14 +5063,6 @@ Missing images: %2</source>
     <message>
         <source>Pairing</source>
         <translation>配页</translation>
-    </message>
-    <message>
-        <source>Undo pairing</source>
-        <translation>撤销配页</translation>
-    </message>
-    <message>
-        <source>Redo pairing</source>
-        <translation>重做配页</translation>
     </message>
     <message>
         <source>Open record...</source>
@@ -5152,6 +5200,22 @@ Missing images: %2</source>
 </context>
 <context>
     <name>labelqt::services::ImageReviewSession</name>
+    <message>
+        <source>[%1 open] </source>
+        <translation>[未结 %1] </translation>
+    </message>
+    <message>
+        <source>[Passed] </source>
+        <translation>[通过] </translation>
+    </message>
+    <message>
+        <source>%1/%2 passed, %3 open</source>
+        <translation>已通过 %1/%2，未解决 %3 项</translation>
+    </message>
+    <message>
+        <source>Image review</source>
+        <translation>图校</translation>
+    </message>
     <message>
         <source>Cannot save the image review position.</source>
         <translation>无法保存图校位置。</translation>
@@ -5360,6 +5424,127 @@ Missing images: %2</source>
     <message>
         <source>Missing: %1   Selected: %2   Pending: %3</source>
         <translation>缺图 %1   已选 %2   待处理 %3</translation>
+    </message>
+</context>
+<context>
+    <name>labelqt::services::ReviewFeedback</name>
+    <message>
+        <source>Unsuitable font</source>
+        <translation>字体不合适</translation>
+    </message>
+    <message>
+        <source>Missing text</source>
+        <translation>漏嵌</translation>
+    </message>
+    <message>
+        <source>Typo</source>
+        <translation>错字或漏字</translation>
+    </message>
+    <message>
+        <source>Layout</source>
+        <translation>排版</translation>
+    </message>
+    <message>
+        <source>Retouch</source>
+        <translation>修图</translation>
+    </message>
+    <message>
+        <source>Other</source>
+        <translation>其他</translation>
+    </message>
+    <message>
+        <source>Missing result</source>
+        <translation>缺成图</translation>
+    </message>
+    <message>
+        <source>Resolved</source>
+        <translation>已解决</translation>
+    </message>
+    <message>
+        <source>Open</source>
+        <translation>待处理</translation>
+    </message>
+    <message>
+        <source>Check the selection and keep the note within 240 characters.</source>
+        <translation>请检查选区，说明不超过 240 字。</translation>
+    </message>
+    <message>
+        <source>Cannot render feedback. Check image size and reload changed files.</source>
+        <translation>无法生成反馈图，请检查图片大小，文件有变化时请重新载入。</translation>
+    </message>
+</context>
+<context>
+    <name>ReviewIssuePanel</name>
+    <message>
+        <source>Redraw</source>
+        <translation>重画选区</translation>
+    </message>
+    <message>
+        <source>Issues (%1)</source>
+        <translation>问题 (%1)</translation>
+    </message>
+    <message>
+        <source>Close</source>
+        <translation>关闭</translation>
+    </message>
+    <message>
+        <source>Note (optional, 240 characters)</source>
+        <translation>补充说明（选填，限 240 字）</translation>
+    </message>
+    <message>
+        <source>Include original crop</source>
+        <translation>附上原图对应区域</translation>
+    </message>
+    <message>
+        <source>Save issue</source>
+        <translation>保存问题</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>取消</translation>
+    </message>
+    <message>
+        <source>Delete issue</source>
+        <translation>删除问题</translation>
+    </message>
+    <message>
+        <source>Preview feedback</source>
+        <translation>预览反馈图</translation>
+    </message>
+    <message>
+        <source>Copy image</source>
+        <translation>仅复制图片</translation>
+    </message>
+    <message>
+        <source>Save PNG...</source>
+        <translation>另存 PNG...</translation>
+    </message>
+    <message>
+        <source>Back</source>
+        <translation>返回修改</translation>
+    </message>
+    <message>
+        <source>Save issue and copy</source>
+        <translation>记录并复制</translation>
+    </message>
+    <message>
+        <source>No issues yet</source>
+        <translation>暂无问题</translation>
+    </message>
+    <message>
+        <source>New issue</source>
+        <translation>新问题</translation>
+    </message>
+</context>
+<context>
+    <name>ReviewIssues</name>
+    <message>
+        <source>Save issue and share</source>
+        <translation>记录并分享</translation>
+    </message>
+    <message>
+        <source>Share image</source>
+        <translation>仅分享图片</translation>
     </message>
 </context>
 </TS>

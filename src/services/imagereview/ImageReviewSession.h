@@ -1,6 +1,7 @@
 #pragma once
 #include "ImageReviewPair.h"
 #include "ReviewBookmark.h"
+#include "ReviewFeedback.h"
 #include "ReviewPageList.h"
 #include "ReviewRecord.h"
 #include "core/UndoStack.h"
@@ -13,6 +14,7 @@ namespace labelqt::services {
 class ImageReviewSession final : public QObject {
     Q_OBJECT
     Q_PROPERTY(QAbstractItemModel* pages READ pages CONSTANT)
+    Q_PROPERTY(ReviewFeedback* feedback READ feedback CONSTANT)
     Q_PROPERTY(int pageCount READ pageCount NOTIFY mappingChanged)
     Q_PROPERTY(QStringList candidates READ candidates NOTIFY currentChanged)
     Q_PROPERTY(int index READ index NOTIFY currentChanged)
@@ -41,6 +43,10 @@ public:
     using Loader = std::function<ReviewSource::Result(const ReviewSource::Cancel&)>;
     using Resolver = std::function<Loader(const ReviewOrigin&, bool original)>;
     bool resume(const QString& context, const Resolver& resolve);
+    ReviewFeedback* feedback()
+    {
+        return &m_feedback;
+    }
     void checkpoint();
     Q_INVOKABLE void resetSources();
     bool sideBySide() const
@@ -141,6 +147,10 @@ public:
     Q_INVOKABLE void redo();
     Q_INVOKABLE void cancel();
     void showError(QString error);
+    bool hasVerdicts() const
+    {
+        return !m_state.passed.isEmpty() || !m_state.issues.isEmpty();
+    }
     bool importRecord(const QString& path);
     bool exportRecord(const QString& path);
 signals:
@@ -153,7 +163,7 @@ signals:
 private:
     core::ReviewRow current() const
     {
-        return m_rows.value(m_index);
+        return m_state.rows.value(m_index);
     }
     void startLoad(bool original, Loader loader, ReviewOrigin origin);
     void finishLoad(bool original, ReviewSource::Result source);
@@ -161,8 +171,9 @@ private:
     void rebuild(int index, const ReviewBookmark* bookmark = nullptr);
     void updateLabels(bool resetFilter = false);
     void stepHistory(bool forward);
-    void apply(core::ReviewMapping next, int index);
-    void edit(core::ReviewMapping next, int index);
+    friend class ReviewFeedback;
+    void publish(int index, bool reload);
+    bool commit(core::ReviewState next, int index);
     QString describe(const core::ReviewRow& row) const;
     struct Restore {
         ReviewBookmark bookmark;
@@ -176,7 +187,8 @@ private:
     ReviewSource m_a, m_b;
     ReviewSource::Cancel m_loadingA, m_loadingB;
     ImageReviewPair m_pair;
-    core::ReviewMapping m_rows;
+    core::ReviewState m_state;
+    ReviewFeedback m_feedback{*this};
     ReviewPageList m_pages;
     QString m_error, m_summary, m_storage, m_draft;
     std::optional<ReviewRecord> m_record;

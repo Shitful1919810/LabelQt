@@ -27,13 +27,13 @@ SubmitDialog {
         }
         IconButton {
             iconName: "undo-2"
-            text: qsTranslate("ImageReviewWindow","Undo pairing")
+            text: qsTranslate("ImageReviewWindow","Undo review edit")
             enabled: root.session.canUndo
             onClicked: { root.session.undo(); root.close() }
         }
         IconButton {
             iconName: "redo-2"
-            text: qsTranslate("ImageReviewWindow","Redo pairing")
+            text: qsTranslate("ImageReviewWindow","Redo review edit")
             enabled: root.session.canRedo
             onClicked: { root.session.redo(); root.close() }
         }
