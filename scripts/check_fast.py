@@ -18,6 +18,7 @@ def main() -> int:
 
     run([sys.executable, str(repo / "scripts" / "check_translations.py")], repo)
     run([sys.executable, str(repo / "scripts" / "test_translations.py")], repo)
+    run([sys.executable, str(repo / "scripts" / "test_module_map.py")], repo)
     run([sys.executable, str(repo / "scripts" / "test_build_manual.py")], repo)
     run([sys.executable, str(repo / "scripts" / "test_build_android.py")], repo)
     run([sys.executable, str(repo / "scripts" / "test_android_benchmark.py")], repo)

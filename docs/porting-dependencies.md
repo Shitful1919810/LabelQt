@@ -4,7 +4,7 @@
 
 ## Android 技术预览
 
-Android 构建说明见 [android-build.md](android-build.md)，完整目标见 [实施方案](android-port-plan.md)。
+Android 构建说明见 [android-build.md](android-build.md)。
 已按目标拆分 Widgets 与 Qml/Quick/QuickControls2，Android 不启用 Python runner 和其专属密钥依赖，
 但保留共用身份、版本和提交机制。系统输入法不需要额外引入 Qt Virtual Keyboard。
 
@@ -54,7 +54,7 @@ cmake --build --preset linux-debug
 ctest --preset linux-debug
 ```
 
-如果本机 ccache 干扰 CMake 检测 `Threads`，可以按 `AGENTS.md` / `CONTRIBUTING.md` 中的方式临时设置 `CCACHE_DISABLE=1`。
+如果本机 ccache 干扰 CMake 检测 `Threads`，可以按 [开发工具](devtools.md) 中的方式临时设置 `CCACHE_DISABLE=1`。
 
 ## C++ 可选依赖
 
@@ -84,7 +84,7 @@ python script.py --input input.json --output output.json
 
 当前 `scripts/official/sdk`、`scripts/official/test` 和 [v3 命令 SDK](../sdk/README.md) 运行时仅依赖 Python 标准库。
 旧 OCR/AI 翻译及其配置脚本已删除，不再提供或要求 Pillow/PaddleOCR/manga-ocr/Transformers。
-未来模型/网络后端遵循[分阶段实施方案](automation-v3-plan.md)，分别声明依赖和许可证；不随 SDK 隐式安装模型栈。
+模型和网络后端须分别声明依赖和许可证；不随 SDK 隐式安装模型栈。
 
 ## 运行时文件布局
 

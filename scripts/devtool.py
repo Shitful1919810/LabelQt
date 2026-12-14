@@ -52,8 +52,7 @@ MODULE_TOPICS = (
         notes=("QML 只发命令；编辑、撤销、校对复用共享服务。",
                "JNI 只复制授权流到私有 inbox；ZIP 服务不得接受 URI 或直接修改活动工程。",
                "主机 QML 测试不能替代 APK 真机、中文 IME 和 QQ 收发验收。"),
-        docs=("docs/android-development.md", "docs/android-user-guide.md", "docs/android-build.md",
-              "docs/android-port-plan.md", "docs/architecture.md"),
+        docs=("docs/android-development.md", "docs/android-user-guide.md", "docs/android-build.md"),
     ),
     ModuleTopic(
         name="recovery",
@@ -81,13 +80,14 @@ MODULE_TOPICS = (
                "src/ui/project/PageOrder*", "src/ui/project/PageThumbnailView.*",
                "src/ui/project/PageRepairPanel.*", "src/ui/project/ImageRenamePreviewWidget.*"),
         notes=("pending 由草稿持有，输入只预览；移除页面同步剪裁指令。",),
-        docs=("docs/product-workflows.md",),
+        docs=("docs/product-workflows.md", "docs/persistence-safety.md"),
     ),
     ModuleTopic(
         name="label-edit",
         keywords=("label", "edit", "undo", "clipboard", "paste", "marker"),
         files=(
             "src/services/label/LabelEditController.*",
+            "src/services/label/LabelVisibility.*",
             "src/core/UndoStack.*",
             "src/ui/labeltable/LabelTableModel.*",
             "src/ui/labeltable/LabelEditDelegates.*",
@@ -130,19 +130,18 @@ MODULE_TOPICS = (
     ),
     ModuleTopic(
         name="image-review",
-        keywords=("imagereview", "图校", "image-proofreading"),
+        keywords=("imagereview", "图校", "image-proofreading", "review", "report"),
         files=("src/core/imagereview/*", "src/services/imagereview/*", "src/ui/imagereview/*",
                "src/ui/widgets/WorkspaceTools.*", "src/mobile/MobileImageReview.*",
                "src/mobile/qml/ImageReviewPage.qml", "src/mobile/qml/ProjectCanvas.qml",
-               "src/mobile/qml/ReviewReportSheet.qml", "src/mobile/qml/PageListDialog.qml", "src/mobile/qml/ReviewPageList.qml",
-               "src/mobile/qml/ScrollDialog.qml", "src/mobile/qml/ReviewActionBar.qml", "resources/lucide/*",
-               "src/mobile/qml/ReviewSources.qml", "src/mobile/qml/ReviewPairing.qml",
+               "src/mobile/qml/Review*.qml", "src/mobile/qml/PageListDialog.qml",
+               "src/mobile/qml/ScrollDialog.qml", "resources/lucide/*",
                "src/mobile/qml/IncomingFileDialog.qml", "src/services/transfer/ReviewPackStore.*",
                "src/services/transfer/ReviewArchive.*", "src/services/transfer/TransferArchive.cpp",
                "src/ui/canvas/ImageCanvas.*", "src/services/io/ImagePageCache.*",
                "tests/ImageReview*Tests.cpp", "tests/MobileShellTests.cpp", "tests/ProjectTransferTests.cpp"),
         notes=("图校独立于文本比较；ImageReviewSession 共享配页与撤销，ImageReviewPair 协调视口与只读标签。",),
-        docs=("docs/image-proofreading-plan.md", "docs/architecture.md", "docs/android-development.md"),
+        docs=("docs/architecture.md", "docs/product-workflows.md", "docs/android-development.md"),
     ),
     ModuleTopic(
         name="proofread-diff",
@@ -205,7 +204,7 @@ MODULE_TOPICS = (
             "外部写入走 ProjectTaskService 的范围/版本校验，再交 LabelEditController 统一提交与撤销。",
             "脚本 secret 必须走 QtKeychain，不写入 JSON、日志或 preference。",
         ),
-        docs=("docs/automation-foundation.md", "sdk/README.md", "docs/automation-scripting.md", "docs/automation-v3-plan.md"),
+        docs=("docs/automation-foundation.md", "sdk/README.md", "docs/automation-scripting.md"),
     ),
     ModuleTopic(
         name="project-workflow",
@@ -223,6 +222,7 @@ MODULE_TOPICS = (
             "打开、保存、新建、合并、页序调整等流程应留在 services/controller。",
             "LabelPlus comment 内部数据必须通过 ProjectMetadataService。",
         ),
+        docs=("docs/persistence-safety.md", "docs/product-workflows.md"),
     ),
     ModuleTopic(
         name="preferences-i18n",
@@ -236,7 +236,7 @@ MODULE_TOPICS = (
             "translations/labelqt_*.ts",
         ),
         notes=(
-            "新增用户可见文本必须使用 tr() 并同步四种 .ts。",
+            "新增用户可见文本用 tr() 或 QML qsTr()/qsTranslate()，同步四种 .ts。",
             "可配置行为应通过 AppPreferences 和 preference.json。",
             "偏好持久化与外改冲突由 PreferenceStore 负责，不复用工程恢复事务。",
         ),
@@ -351,15 +351,23 @@ def print_module_topic(topic: ModuleTopic) -> None:
 def module_map_command(args: argparse.Namespace) -> int:
     query = " ".join(args.query).lower().strip()
     if not query:
-        for topic in MODULE_TOPICS:
-            print_module_topic(topic)
+        if args.all:
+            for topic in MODULE_TOPICS:
+                print_module_topic(topic)
+        else:
+            print("Topics:", ", ".join(topic.name for topic in MODULE_TOPICS))
+            print("Use module-map <topic or keywords> for details, or module-map --all.")
         return 0
 
-    matches: list[ModuleTopic] = []
-    for topic in MODULE_TOPICS:
-        haystack = " ".join((topic.name, *topic.keywords, *topic.files, *topic.notes)).lower()
-        if all(term in haystack for term in query.split()):
-            matches.append(topic)
+    matches = [topic for topic in MODULE_TOPICS if query == topic.name]
+    if not matches:
+        matches = [topic for topic in MODULE_TOPICS if query in topic.keywords]
+    if not matches:
+        terms = query.split()
+        for topic in MODULE_TOPICS:
+            haystack = " ".join((topic.name, *topic.keywords, *topic.files, *topic.notes)).lower()
+            if all(term in haystack for term in terms):
+                matches.append(topic)
 
     if not matches:
         print(f"No module topic matched: {query}", file=sys.stderr)
@@ -678,7 +686,8 @@ def build_parser() -> argparse.ArgumentParser:
     android_parser.set_defaults(func=build_android_command)
 
     module_parser = subparsers.add_parser("module-map", help="Find likely files for a task area.")
-    module_parser.add_argument("query", nargs="*", help="Topic keywords, for example proofread or automation.")
+    module_parser.add_argument("--all", action="store_true", help="Expand the full index when no query is given.")
+    module_parser.add_argument("query", nargs="*", help="Topic name or keywords; omit to list topic names.")
     module_parser.set_defaults(func=module_map_command)
 
     automation_parser = subparsers.add_parser(

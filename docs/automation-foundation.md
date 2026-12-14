@@ -1,7 +1,6 @@
-# 自动化基础契约（已实现）
+# 桌面自动化基础契约
 
-本分支先实现稳定身份、运行期版本、作用域快照、任务依赖和统一提交入口。
-当前支持 [v3 命令 SDK](../sdk/README.md) 与 v2 批处理，两者共用审核和提交路径。持续通信/常驻 worker 仍见后续 [API 边界](automation-api-boundaries.md)。
+[v3 命令 SDK](../sdk/README.md) 与 [v2 批处理](automation-scripting.md) 共用审核和提交路径。
 
 ## 模块边界
 
@@ -138,18 +137,15 @@ v3 的 `structure` 支持 `createGroups`（ref/name）、`renameGroups`（id/nam
 原生页面/元数据写入仍须经所属工作流发布 `markDirty()` 检查点，且撤销和重做都要发布；
 不要跨检查点缓存活动工程中的可写元素引用。新增写入路径需要对应 ABA/撤销回归测试。
 
-## 脚本与后续阶段
+## 脚本执行
 
-已删除旧 SDK、旧 OCR/翻译脚本、`AutomationOperationApplier`、
-`AutomationOperationTranslator` 和 `MainWindow::applyAutomationOperations`。
 runner 只接收 `ProjectTaskSnapshot`，不接收或长期持有 `Project`。
 脚本清单必须声明范围/字段，结果按 UUID 直接解码为 `LabelChange` 并交任务服务预检。
-协议和 SDK 说明见 [自动化开发指南](automation-scripting.md)。开发顺序以 [第三方自动化实施方案](automation-v3-plan.md) 为准。
 清单解析器统一处理脚本发现、入口约束及安装摘要复核。运行器负责分阶段建立环境和临时目录；
 批量编辑在创建撤销命令之前复用 `LabelPlusDocument::validateLabelText`，拒绝 TXT 无法保存的标签文本。
 
 当前仍是独立进程、一次输入/输出文件，不提供运行期再 capture、
-逐步提交或常驻模型。后续工作包括模型提供者、素材固定快照及任务调度。
+逐步提交或常驻模型。
 图片摘要复核不等于文件锁，也不是对外部进程任意文件写入的安全沙箱。
 
 ## 验证

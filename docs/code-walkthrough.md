@@ -16,66 +16,20 @@
 8. 如果命令行给了工程文件，就打开该文件；否则尝试恢复最近一次工程。
 
 可执行目标在 `src/CMakeLists.txt` 中定义。Windows 动态与静态 preset 在各自构建目录中复用同一个
-`LabelQt` 目标；静态 preset 只增加静态 Qt 校验、插件和运行库配置，不再复制整套应用目标。源码按三组加入目标：
-
-- `LABELQT_CORE_SOURCES`：数据、格式、偏好、翻译、撤销。
-- `LABELQT_SERVICE_SOURCES`：工程、自动化、图片缓存、会话、密钥等服务。
-- `LABELQT_UI_SOURCES`：Qt Widgets 界面和 UI 控制器。
+`LabelQt` 目标；静态 preset 只增加静态 Qt 校验、插件和运行库配置，不再复制整套应用目标。共享模型和服务在
+`LabelQtShared`，归档适配在 `LabelQtArchive`，Widgets 和自动化在 `LabelQtDesktop`。
+移动目标见 `src/mobile/CMakeLists.txt` 和 [移动端职责边界](android-development.md#职责边界)。
 
 CMake 会把根目录 `preference.json` 和 `scripts/official` 同步到构建出的可执行文件目录，方便开发构建和 Windows 便携包直接使用默认配置与官方脚本。发行打包阶段会排除开发专用的 `scripts/official/test`。运行时找不到 exe 旁边的官方脚本时，会使用安装到 `/usr/share/labelqt/scripts/official` 的只读脚本；用户自定义脚本则回退到用户数据目录。Linux 安装包不安装可编辑的 `preference.json`。翻译 `.qm` 通过 Qt 资源编进程序，不依赖运行目录下的 `i18n` 文件夹。
 
 ## 用户手册子工程
 
-`manual/` 是独立的 Typst 用户手册子工程，面向普通使用者，不参与主程序 CMake 构建，也不影响 C++ 测试和发行包生成。
-
-主要文件：
-
-- `manual/main.typ`：手册入口、全局页面和字体设置。
-- `manual/style.typ`：提示框、菜单路径样式和截图 helper。
-- `manual/chapters/`：按主题拆分的手册章节。
-- `manual/assets/`：手册截图素材。
-- `scripts/build_manual.py`：调用 Typst 生成 PDF 的轻量脚本。
-
-默认构建命令：
-
-```bash
-python scripts/build_manual.py
-```
-
-输出为 `dist/LabelQt-user-manual-zh_CN.pdf`。发布版本通常使用带版本号的输出名：
-
-```bash
-python scripts/build_manual.py --with-screenshots --output dist/LabelQt-v0.1.0-user-manual-zh_CN.pdf
-```
-
-`--with-screenshots` 嵌入 `manual/assets/` 中已有截图，缺失部分保持占位；不传参数时全部占位。
-`--list-missing-screenshots` 查询缺图，发布前改用 `--require-screenshots` 强制素材齐全。
-截图位通过 Typst metadata 自动收集，准备步骤见 [截图清单](../manual/SCREENSHOTS.md)，README 直接复用这些图源。
-手册使用思源宋体和黑体，缺少时回退到 Noto CJK 或系统字体；variable font 警告不代表构建失败，但发布前仍需检查排版。
+[manual/](../manual/README.md) 使用 Typst，独立于 CMake。运行 `python scripts/build_manual.py` 构建 PDF。
 
 ## 推荐阅读顺序
 
-如果只想先熟悉主线，建议按这个顺序读：
-
-1. `src/main.cpp`
-2. `src/core/Project.h`、`src/core/Label.h`
-3. `src/core/LabelPlusDocument.cpp`
-4. `src/core/AppPreferences.h`
-5. `src/ui/MainWindow.h`
-6. `src/ui/MainWindow.cpp` 的构造函数、`createActions()`、`createCentralWidget()` 和项目打开/保存相关函数
-7. `src/services/project/ProjectController.cpp`
-8. `src/services/label/LabelEditController.cpp`
-9. `src/ui/canvas/ImageCanvas.cpp`
-10. `src/ui/canvas/ImagePageViewController.cpp`
-11. `src/ui/labeltable/LabelTableModel.cpp`
-12. `src/ui/automation/AutomationController.cpp`
-13. `src/services/proofread/ProjectComparisonService.cpp`
-14. `src/services/proofread/LabelSequenceDiffService.cpp`
-15. `src/services/proofread/TextDiffService.cpp`
-16. `src/ui/proofread/ProofreadChangesDialog.cpp`
-17. `tests/LabelTests.cpp`
-
-读 `MainWindow.cpp` 时不要从头到尾硬啃。更有效的方式是围绕一个功能追信号和槽，例如“点击标签标记多选”“新增标签”“运行自动化脚本”“调整页面顺序”。
+从 `python scripts/devtool.py module-map <主题>` 找入口，按一次操作追踪“界面信号 → 控制器 → 服务 → 模型刷新”。
+例如标签编辑从 `LabelTableModel` 到 `LabelEditController`，图校从 `ImageReviewWindow` 或 `MobileImageReview` 到 `ImageReviewSession`。不必通读 `MainWindow.cpp`。
 
 ## 核心数据模型
 
@@ -90,7 +44,7 @@ python scripts/build_manual.py --with-screenshots --output dist/LabelQt-v0.1.0-u
 - `position`：相对于图片宽高的归一化坐标。
 - `deleted`：软删除标记。
 
-UI 上显示的序号是可见标签序号，也就是跳过已删除标签后的 `visibleIndex`。内部操作仍使用真实下标 `labelIndex`，这样删除后撤销/重做和自动化脚本操作可以稳定定位原对象。
+显示编号是 `LabelVisibility` 投影后的可见行号加一。当前页编辑须映射回存储下标；跨会话、批注和自动化任务按稳定 ID 定位，不能用显示编号或数组下标代替。
 
 ### `Project` 与 `ImageEntry`
 
@@ -194,15 +148,11 @@ UI 上显示的序号是可见标签序号，也就是跳过已删除标签后�
 - `src/services/project/ProjectImageRenameService.cpp`
 - `src/ui/project/ImageRenamePreviewWidget.cpp`
 
-“按页面顺序重命名图片”会真实修改磁盘图片文件，因此不属于普通可撤销编辑。`ImageRenamePreviewWidget` 负责收集格式串、起始序号和生成待执行的图片条目更新计划；`ProjectImageRenameService` 负责生成计划、校验非法文件名、用临时文件执行两阶段重命名，并在成功后更新 `ImageEntry::name` / `ImageEntry::path`。对于原路径已经缺失的页面，同一套计划不会重命名磁盘文件，而是把该页面指向按格式串匹配到的已有图片，并使用目标图片的实际扩展名。当前第一版格式串只支持：
+界面组合格式串（`{index}`、`{index:03}`、`{stem}`）和起始序号。`ProjectImageRenameService` 生成并校验计划；
+有图保留目录和扩展名，缺图采用匹配文件的真实扩展名。预览不写盘，排队目标由 `PageManagementDraft` 按页面身份保存。
 
-- `{index}`
-- `{index:03}` 这类补零序号
-- `{stem}`
-
-已有图片重命名时扩展名和原图片所在目录始终保留，不允许通过格式串修改；缺失页引用修复时允许采用匹配到的已有图片扩展名。操作成功后会清空普通撤销栈，并迁移合并来源与旧版基线。新轮次保留历史页名，预览通过页面身份找到当前有效图片。
-
-`PageOrderDialog` 的列表和缩略图共用页序与选择。“待应用目标”显示已排队的目标，“输入预览”显示当前格式串的效果。默认只处理选中页，无选择时不会退回全工程；全部页面需显式选择。`PageRepairPanel` 负责收集缺图候选。两条路径均在“加入待处理”时更新草稿，只有确认窗口后才一起提交页序与文件计划。`ProjectController` 负责前后保存，`FileRenameTransaction` 负责文件移动及失败回滚，成功后清空撤销历史；纯页序调整可普通撤销。异常与恢复边界见 [持久化安全说明](persistence-safety.md)。
+确认时 `ProjectController` 协调前后保存，`FileRenameTransaction` 执行移动和失败回滚。文件或引用变更提交成功后清空普通撤销历史，纯页序变更可撤销。
+见 [页面管理](product-workflows.md#页面管理) 和 [持久化安全](persistence-safety.md)。
 
 ### `ProjectMergeService`
 
@@ -241,8 +191,8 @@ UI 上显示的序号是可见标签序号，也就是跳过已删除标签后�
 列表看成类似文本 diff 的行序列，先用保序精确文本对齐建立骨架，再对剩余项按文本相似度、类别、坐标和原序号进行启发式配对。单个 label 文本内部的高亮由 `TextDiffService` 和 `diff-match-patch` 完成，HTML 片段由
 `TextDiffHtmlRenderer` 生成。
 
-`ProofreadChangesDialog` 只负责展示差异、同步两侧只读预览、跳转到主界面 label，以及调用
-`ProofreadReportService` 导出 HTML 报告。它不参与 label 匹配，也不修改工程。报告按页分组展示变更，并把压缩后的页面图像内嵌到 HTML。导出由 `ProofreadChangesDialog` 放到后台执行并显示进度提示，避免大图报告生成时阻塞界面。左右预览窗口分别从基线工程和当前工程读取图片路径，页面匹配只影响 label 对比，不把两侧图片路径混成一个来源。
+`ProofreadChangesDialog` 展示筛选结果，按两侧独立图源预览并请求后台导出。
+`ProofreadReportService` 负责 [HTML 与 PDF 报告](proofreading-reports.md)，不参与匹配或修改工程。
 
 外部工程对比可能需要读取多张大图生成指纹。主界面入口会显示“正在比较工程”的模态进度提示，并通过 Qt Concurrent 在后台生成 `ProjectComparisonPlan` 和差异列表；计算期间主界面不会假死，也不会允许用户同时修改当前工程造成结果错位。
 
@@ -373,7 +323,7 @@ UI 上显示的序号是可见标签序号，也就是跳过已删除标签后�
 用于调整页面顺序：
 
 - 右侧列表显示当前顺序。
-- 支持拖拽、上移、下移、删除。
+- 列表与缩略图共用选择和草稿。拖放调整页序，按钮或 Delete 直接移除选中页，可在窗口内撤销。
 - 左侧用只读 `ImageCanvas` 预览当前页和标签。
 - 对最终顺序的校验和应用由 `ProjectPageOrderService` / `ProjectWorkflowController` 完成。
 
@@ -428,7 +378,7 @@ v3 完成快照后开放编辑与保存。v2 运行期间只能浏览。两者�
 新命令使用 [v3 SDK](../sdk/README.md)，入口函数通过 `ctx.edit` 提议修改、`ctx.report` 生成诊断，正常返回时由 runner 交付。
 兼容的 v2 脚本在 `scripts/official`：
 
-- `sdk/labelqt_task.py`：原生 v2 值快照、字段提案和一次性输出 SDK。
+- `scripts/official/sdk/labelqt_task.py`：原生 v2 值快照、字段提案和一次性输出 SDK。
 - `test`：只读统计、所选文本处理与当前页新增示例。旧 OCR/翻译和配置脚本已移除。
 
 Python 脚本不应该直接写 `.txt` 工程文件。v2 使用 `Task.update/create/finish` 构造按 ID 定位的 `changes`。
@@ -452,40 +402,9 @@ Python 脚本不应该直接写 `.txt` 工程文件。v2 使用 `Task.update/cre
 读写协调；复杂表格子页已经拆成独立 widget。新增偏好页时，优先新增独立页面或子控件，不要把大量表格构造和
 JSON 转换逻辑直接写进 `PreferenceDialog`。
 
-## 国际化
+## 国际化与测试
 
-翻译源文件：
-
-- `translations/labelqt_zh_CN.ts`
-- `translations/labelqt_zh_TW.ts`
-- `translations/labelqt_ja_JP.ts`
-- `translations/labelqt_en_US.ts`
-
-规则：
-
-- 新增用户可见 UI 文本必须 `tr()`。
-- 同步四份 `.ts`。
-- 运行 `python scripts/check_translations.py`。
-- 构建时 `.qm` 会进入资源路径 `/i18n`。
-
-## 测试
-
-当前测试入口是 `tests/LabelTests.cpp`。它覆盖的范围比早期多很多：
-
-- Label 坐标裁剪。
-- LabelPlus 读写。
-- 偏好解析、默认值和损坏 JSON 回退。
-- 自动化快捷键解析。
-- 自动化操作的应用和回滚。
-- 标签导航。
-- `LabelTableModel` 和 `PageOrderListModel` 的模型合约。
-- 会话多选恢复。
-- 缺失图片扫描。
-- 校对基线、工程对比、页内 label 序列 diff、文本 diff 和 HTML 报告导出。
-- `ImageCanvas` Ctrl 点击/拖动交互。
-- 合并工程、来源注释和页面顺序服务。
-
-GUI 显示问题不一定都能单元测试，但容易回归的模型逻辑和鼠标/键盘状态机应尽量写轻量 Qt Test。
+见 [国际化](architecture.md#国际化) 和 [测试选择](../tests/README.md)。
 
 ## 修改功能时的落点
 
@@ -503,8 +422,8 @@ GUI 显示问题不一定都能单元测试，但容易回归的模型逻辑和�
 - 图校临时对照：`ReviewComparisonBar` 处理桌面输入，`ImageReviewPair` 在两端共享对照方向。
 - 自动化脚本发现/运行：`AutomationController` / `AutomationService`。
 - 自动化脚本 JSON 词汇：`AutomationManifestParser` / `docs/automation-scripting.md`。
-- 自动化操作：`ProjectTaskService` / `LabelEditController::commitChanges()`，补作用域与冲突测试。
+- 自动化操作：`ProjectTaskService` / `LabelEditController::commitPlan()`，补作用域与冲突测试。
 - 校对与工程对比：`ProjectComparisonService` / `LabelSequenceDiffService` / `TextDiffService`。
-- 校对 HTML 报告：`ProofreadReportService`。
+- 校对报告：`ProofreadReportService`；图校报告：`ImageReviewReportService`。
 - 偏好设置：`AppPreferences`、`PreferenceDialog` 和对应子控件。
-- 新 UI 文本：`tr()` + 四份翻译。
+- 新 UI 文本：`tr()` / `qsTr()` / `qsTranslate()` + 四份翻译。

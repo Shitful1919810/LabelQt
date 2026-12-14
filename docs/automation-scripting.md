@@ -9,7 +9,6 @@
 当前是一次性文件传输，不是常驻 worker/双向 IPC。运行期间界面仍保护工程编辑；
 宿主底座已具备字段级冲突判断，但这不意味着按页并行 UI 已开放。
 完整身份、版本和线程规则见 [基础契约](automation-foundation.md)。
-后续路线见 [第三方自动化实施方案](automation-v3-plan.md)。本页描述阶段 0 加固后的 v2。
 
 ## 安装与示例
 
@@ -209,5 +208,4 @@ ctest --preset linux-debug --output-on-failure
 ```
 
 `AutomationProtocolTests` 覆盖严格协议、范围和真实 Python SDK → C++ 提交 → 撤销/重做；
-`AutomationTaskTests` 覆盖并发依赖、身份和会话失效。未来的持续通信/profile 设计仍见
-[API 边界](automation-api-boundaries.md)，其示例不是本版本已经提供的 SDK 接口。
+`AutomationTaskTests` 覆盖并发依赖、身份和会话失效。

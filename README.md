@@ -6,7 +6,7 @@ LabelQt 是一个使用 C++/Qt 6 开发的跨平台 LabelPlus 文本工程编辑
 
 本项目为独立实现，不包含原 WPF 项目的源代码。
 
-Android 分支已有 Qt Quick 技术预览和 ARM64 APK 构建目标，复用 C++ 编辑、撤销和校对内核。
+Android 提供 Qt Quick 技术预览和 ARM64 APK 构建目标，复用 C++ 编辑、撤销和校对内核。
 预览只编辑导入的本机副本，通过系统分享面板发送可编辑的工程 ZIP 或只读的校对 PDF，不包含 Python 自动化。
 支持 ZIP、7z、RAR/RAR5、tar/tar.gz 导入；含一个 TXT 时打开既有工程，没有 TXT 的原图包可直接新建工程。
 Android 的 7z 解码使用固定版本 liblzma，依赖和许可见 [移植依赖](docs/porting-dependencies.md)。
@@ -15,7 +15,7 @@ Android 的 7z 解码使用固定版本 liblzma，依赖和许可见 [移植依�
 - 使用手机编辑与分享：[Android 使用说明](docs/android-user-guide.md)。
 - 构建 APK 与安装测试：[Android 构建](docs/android-build.md)。
 - 开发及 Agent 协作：[Android 工程约定](docs/android-development.md)。
-- 后续功能与验收安排：[移植方案](docs/android-port-plan.md)。
+- [待办与验收](TODO.md#android-技术预览)。
 
 ![LabelQt 主界面：图像标注与标签文本编辑](manual/assets/main-window.png)
 
@@ -58,7 +58,7 @@ Android 的 7z 解码使用固定版本 liblzma，依赖和许可见 [移植依�
 - 页面管理支持列表和缩略图拖动排序、局部撤销、分批改名和指定缺失图片。
 - 支持工程全文查找、分组和页码范围、替换预览与整批撤销。
 - 校对支持原译稿/完成稿快照、独立标签及页面批注、彩色审阅状态和筛选后导出 HTML 或 PDF 报告；外部工程对比支持人工配对。见 [校对轮次说明](docs/proofreading-rounds.md)。
-- [图校](docs/image-proofreading-plan.md)：桌面从“编辑 → 图校”选择工程、图片、目录或压缩包，Android 从首页、校对页或工程菜单选择本地工程或图包。原图目录或压缩包内的工程 TXT 可提供只读标签，多份译稿可切换。支持自动配页、手动纠偏与恢复、联动浏览和本机续看；可在成图上点选或框选问题，逐页确认，复制、保存或分享单条 PNG 反馈图。收到返稿后，可预览整包替换或局部补图的影响，专看待复查页。桌面和 Android 可用 `.labelqt-qc.json` 接续图校，图片需另备。从“问题”清单可按页码、类别和状态汇总报告，选择整页批注或逐项详图，桌面导出离线 HTML 或 PDF，Android 分享 PDF。
+- [图校](docs/product-workflows.md#图校)：桌面从“编辑 → 图校”选择工程、图片、目录或压缩包，Android 从首页、校对页或工程菜单选择本地工程或图包。原图目录或压缩包内的工程 TXT 可提供只读标签，多份译稿可切换。支持自动配页、手动纠偏与恢复、联动浏览和本机续看；可在成图上点选或框选问题，逐页确认，复制、保存或分享单条 PNG 反馈图。收到返稿后，可预览整包替换或局部补图的影响，专看待复查页。桌面和 Android 可用 `.labelqt-qc.json` 接续图校，图片需另备。从“问题”清单可按页码、类别和状态汇总报告，选择整页批注或逐项详图，桌面导出离线 HTML 或 PDF，Android 分享 PDF。
 - 支持通过“自动化”菜单运行外部 Python 命令，按页和分组批处理、定位诊断、勾选并应用修改。提供 v3 SDK、离线示例及 v2 批处理兼容入口。
 - 偏好设置窗口支持通过系统字体选择器分别调整标签列表和大文本编辑框字体。
 - 支持通过偏好设置启用内置 Breeze 风格 QSS 主题。
@@ -489,7 +489,6 @@ cmake --build --preset windows-vs-release --target deploy_windows
 - [v3 SDK 与示例](sdk/README.md)：安装本地命令、构建 wheel、静态校验、离线试跑及 API。可直接试用[文本工具](sdk/examples/text-tools)和[分组工具](sdk/examples/group-tools)。
 - [v2 兼容指南](docs/automation-scripting.md)：清单、范围、输入/输出、SDK 用法、密钥与示例。
 - [宿主基础契约](docs/automation-foundation.md)：身份、版本、依赖、统一提交与线程规则。
-- [第三方自动化实施计划](docs/automation-v3-plan.md)：v2 加固、命令审核、分组编辑、翻译与自动打标的交付顺序。
 - `scripts/official/test` 提供字数统计、所选文本处理和新增标签示例，仅用于开发构建，不进入发行包。
 - `scripts/official/sdk/labelqt_task.py` 仅依赖 Python 标准库；没有捆绑模型或网络服务。
 
@@ -518,7 +517,7 @@ find src tests -type f \( -name '*.cpp' -o -name '*.h' -o -name '*.hpp' \) -prin
 
 项目使用 Qt 推荐的 Linguist 工作流：
 
-- 新增用户可见 UI 文本时使用 `tr()`。
+- 新增可见文本使用 `tr()`，QML 用 `qsTr()` / `qsTranslate()`。
 - 同步更新 `translations/` 下的四份 `labelqt_*.ts` 翻译文件。
 - 使用 `release_translations` 生成 `.qm` 翻译资源。
 - 程序启动时会根据系统区域设置自动加载匹配翻译。
@@ -527,7 +526,9 @@ find src tests -type f \( -name '*.cpp' -o -name '*.h' -o -name '*.hpp' \) -prin
 
 ```text
 src/core        平台无关的数据模型、LabelPlus 解析与保存、偏好设置、撤销栈
-src/ui          Qt Widgets 用户界面
+src/ui          Qt Widgets 桌面界面
+src/mobile      Qt Quick 移动界面
+src/platform    Android 平台桥
 src/services    工程工作流、会话状态、自动备份、自动化与图片缓存等服务层
 translations    Qt Linguist 翻译源文件
 tests           Qt Test 单元测试
@@ -536,10 +537,4 @@ scripts         开发辅助脚本，以及 official/custom 自动化脚本目�
 sdk             v3 Python 命令 SDK、CLI、示例与离线测试数据
 ```
 
-更多开发约定请参见：
-
-- `CONTRIBUTING.md`
-- `docs/architecture.md`
-- `docs/code-walkthrough.md`
-- `AGENTS.md`
-- [系统性 BUG、文档与 UI 审查（2026-09-07）](docs/system-review-2026-09-07.md)
+开发入口：[贡献指南](CONTRIBUTING.md) · [Agent 约定](AGENTS.md) · [开发工具](docs/devtools.md) · [架构](docs/architecture.md) · [代码导览](docs/code-walkthrough.md) · [测试](tests/README.md)

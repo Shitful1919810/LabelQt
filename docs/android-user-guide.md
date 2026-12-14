@@ -2,7 +2,7 @@
 
 本文介绍当前已经可用的移动版，不是未来功能清单。适用于 Android 9 及以上的 ARM64 设备；
 手机和宽屏设备使用不同布局。当前 APK 为技术预览，重要工程请保留外部备份。
-构建与安装见 [Android 构建](android-build.md)，后续范围见 [移植方案](android-port-plan.md)。
+构建与安装见 [Android 构建](android-build.md)。
 
 ## 先了解数据保存在哪里
 

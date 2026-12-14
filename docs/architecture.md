@@ -8,42 +8,9 @@ LabelQt 是一个独立的 C++/Qt 6 应用，桌面使用 Widgets，Android 技�
 
 ## Android 呈现边界
 
-Android 技术预览已引入独立 Qt Quick 前端；完整范围与验收基线见 [Android 移植实施方案](android-port-plan.md)，
-构建入口见 [Android 构建](android-build.md)，当前操作见 [使用说明](android-user-guide.md)，
-工程约定见 [Android 开发](android-development.md) 及 `AGENTS.md` / `CONTRIBUTING.md`。
-
-采用共用 C++ Core/Services、桌面 Widgets 与移动 Qt Quick 两套呈现。Android 预览编辑导入的本机副本，
-以标准 ZIP 导出和系统分享交接，不直接写回外部文档 URI。TXT/HTML 独立导出仍是后续任务。
-现有选择、编辑器及图片显示控制器中的无控件规则应按需抽取共享，具体 Widgets/Quick 绑定留在各前端；
-不得复制正文编辑、撤销、校对或文件事务逻辑，也不得为关掉移动 Python 而删除共用版本和提交机制。
-
-桌面 HTML/PDF 与移动 PDF 报告共用 `ProofreadReportService` / `ProofreadReportContent`，
-QtGui 原生分页渲染独立于两套前端。移动报告适配位于 `ProofreadReportShareService`，
-与 ZIP 共用 `WorkspaceStorageService` 的只读分享文件发布事务，详见 [报告设计](proofreading-reports.md)。
-
-- `LabelQtShared` 编译 Core 与平台无关服务；`LabelQtDesktop` 编译 Widgets、Python runner 与 QtKeychain。
-  桌面测试链接生产目标，不再各自维护一份服务源文件清单。Android 不链接 Widgets、Python runner 或 QtKeychain。
-- `ProjectTransferService` 负责导入/导出编排、元数据所有权验证、图源重定位和暂存发布；
-  `TransferArchive` 负责格式识别、白名单解码和 ZIP/RAR 预检，`TransferSupport` 负责共用路径、名称与 IO 校验。
-  无 TXT 的原图包复用 `ProjectCreationService` 构建新工程；桌面目录新建也复用该服务，不复制工程初始化规则。
-  它们只接受本地文件和工程值快照，不接受 URI、不修改活动工程。`LabelQtArchive` 为移动端和启用归档的桌面端共享 libarchive 适配。
-- `MobileDocument` 是活动工程的命令与呈现适配器：稳定 ID 选择、文本提交、自动保存、只读列表模型；
-  标签变更委托 `LabelEditController`，持久化委托 `ProjectController`，撤销使用同一个 `UndoStack`。
-- `WorkspaceStorageService` 管理本机清单改名、确认删除后的目录移出及可丢弃文件的保留/容量策略；
-  原 ZIP 名独立于显示名持久化，清理不能遍历删除工作区或未解决事务。分享路径为 `outgoing/<UUID>/<用户文件名>`。
-- `MobileWorkspaceController` 串行协调导入、导出、工作区管理和后台清理；后台只捕获值，不持有活动文档指针。
-  删除活动工程先保存，目录移出成功后交给 `MobileDocument` 关闭会话及定时器，避免自动保存重新创建已删除文件。
-- `MobileWorkspaceModel` 按工作区 ID 稳定排序并增量更新名称/保存时间，不因状态提示或自动保存重建 QML 条目菜单。
-- `WorkspaceBrowser.qml` 由首页与工程抽屉共同使用，只展示列表并发出请求；文件管理仍由服务处理，首次扫描走后台队列。
-- `MobileLabelModel` 在可见 ID 序列不变时按实际变化的 role 更新，不因选择或正文编辑重建所有 marker；
-  过滤、换页、结构变化才重置。样式索引来自完整工程分组而非筛选结果，使用已有偏好设置颜色/形状。
-  分组筛选保留用户意图，但实际可见集合与当前分组取交集，撤销移除的分组不能成为新增标签的目标。
-- `SubmitDialog.qml` 复用需校验的提交交互：确认按钮只发出请求，操作成功才由调用方接受并关闭；
-  不使用会自动关闭弹窗的默认 AcceptRole 处理文件名校验或提交失败。
-- `MobileReviewController` 通过 `ReviewRoundEditService` 提交校对与批注；异步 diff 必须匹配会话与版本才交付。
-- `ProjectCanvas.qml` 只负责显示、坐标换算、触控手势与取消，拖动结束才发一次命令，不在 QML 内改工程。
-- `AndroidFileBridge` / `LabelQtActivity` 负责 Intent、系统选择器、有界流复制和只读分享授权；JNI 回调排入
-  Qt 所属线程。私有 inbox 与 outgoing 分离，FileProvider 不能访问工作区、恢复材料或应用根目录。
+`LabelQtShared` 提供共享模型和服务，`LabelQtArchive` 封装 libarchive；`LabelQtDesktop` 持有 Widgets、脚本运行器和 QtKeychain。
+Android 技术预览通过 Qt Quick 编辑本机副本，不直接写回外部 URI。两个前端共享编辑、撤销、持久化、文本校对和图校规则。
+平台桥、传输、界面和生命周期的具体职责见 [移动工程约定](android-development.md#职责边界)。
 
 ## 总体分层
 
@@ -148,7 +115,7 @@ src/ui/widgets            可复用小控件、主题、对话框窗口标志等
   页面匹配、label 匹配或 diff 规则。外部工程对比先生成 `ProjectComparisonPlan`，优先按规范化文件名匹配页面，再尝试轻量图片指纹匹配，必要时可按页序匹配。图片指纹读取和缓存也属于这个服务，不应散落到 UI。
 - `LabelSequenceDiffService`：负责单页内的新旧 label 序列对齐。它不读取工程文件，也不生成 UI 文案。
 - `TextDiffService` / `TextDiffHtmlRenderer`：前者使用 `diff-match-patch` 生成单个 label 文本差异，后者把差异渲染成 HTML。
-- `ProofreadReportService`：生成校对 HTML 报告并保存到文件。文件选择和成功/失败提示仍属于 UI。
+- `ProofreadReportService`：生成校对 [HTML 与 PDF 报告](proofreading-reports.md)。文件选择和成功/失败提示仍属于 UI。
 - `SessionStateStore`：通过 `QSettings` 保存本机布局、最近工程、每个工程的页码/缩放/视图中心/选中标签等会话状态。
 - `LabelEditController`：新增、删除、移动、改文本、改类别、批量切换、重排标签和分组编辑，并注册撤销/重做。
 - `LabelNavigator`：在当前分组筛选下查找上一条/下一条可见标签，跨页导航逻辑放这里而不是写在 UI 事件处理里。
@@ -219,26 +186,9 @@ src/ui/widgets            可复用小控件、主题、对话框窗口标志等
 
 ## `MainWindow` 的职责上限
 
-`MainWindow` 可以做：
-
-- 创建 UI 控件和菜单。
-- 连接控件、控制器和服务。
-- 收集 UI 上下文并调用服务。
-- 根据服务或控制器返回的结果刷新控件。
-- 显示状态栏提示、消息框和文件选择对话框。
-
-`MainWindow` 不应该做：
-
-- 手写 LabelPlus 文本格式解析/序列化。
-- 手写自动化 `script.json`、输入 JSON 或输出 JSON 解析。
-- 持有图片异步加载 request 状态。
-- 直接实现标签编辑规则和撤销命令。
-- 直接操作 `QSettings` key。
-- 解析合并来源注释块。
-- 新增第二套快捷键解析。
-- 在多个函数里重复维护表格/画布选择同步。
-
-如果新功能需要新增一批 `m_` 成员变量，先判断它是否应该成为一个控制器或服务类。
+`MainWindow` 只创建界面、连接信号、收集上下文、调用服务和呈现反馈。
+解析、编辑与撤销、图片请求、会话持久化、快捷键和选择同步交给上述专用模块。
+新增状态前先确认它是否属于已有控制器。
 
 ## UI 刷新规则
 
@@ -286,7 +236,6 @@ src/ui/widgets            可复用小控件、主题、对话框窗口标志等
 
 自动化采用外部 Python 进程及 [v3 命令 SDK](../sdk/README.md)，兼容 v2 批处理。桌面资源只携带 SDK 运行代码，不嵌入解释器。
 协议、字段范围和运行时并发规则以 [自动化基础契约](automation-foundation.md) 为准，避免在此重复维护 API 示例。
-桌面扩展的后续演进见 [分阶段实施方案](automation-v3-plan.md)，未交付的接口不作为当前契约。
 
 脚本只读取受范围约束的快照，结果由 `ProjectTaskService` 校验依赖并交给统一编辑入口提交。
 禁止工作线程直接修改活动工程；密钥走 QtKeychain，不写进快照、输出或日志。
@@ -350,7 +299,7 @@ LabelQt 会把自身需要随工程流转的内部元数据写入 LabelPlus comm
 
 ## 图校
 
-[图校](image-proofreading-plan.md)的 G3 工作区只读对照两套图源，与文本校对轮次和工程比较独立。
+[图校](product-workflows.md#图校)工作区只读对照两套图源，与文本校对轮次和工程比较独立。
 共享 `ImageReviewPair` 持有两侧 `ReviewViewport`、A 页标签值快照和独立筛选。中心为转正后图像的归一化坐标，
 缩放为相对适宽的倍率。联动传连续坐标，不读回另一栏的整数滚动条；不同宽高比不应默认视为已对齐。
 编号和筛选使用 `LabelVisibility`，不将可见行号当作标签身份。图校不持有活动页面、编辑器选择或工程撤销栈。
@@ -456,17 +405,7 @@ LabelQt 会把自身需要随工程流转的内部元数据写入 LabelPlus comm
 
 ## 国际化
 
-项目使用 Qt Linguist：
-
-- 所有用户可见 UI 文本使用 `tr()`。
-- 更新 UI 文本时同步四份翻译文件：
-  - `translations/labelqt_zh_CN.ts`
-  - `translations/labelqt_zh_TW.ts`
-  - `translations/labelqt_ja_JP.ts`
-  - `translations/labelqt_en_US.ts`
-- 运行 `python scripts/check_translations.py`。
-- 构建时通过 `qt_add_translations()` 将 `.qm` 编进资源路径 `/i18n`。
-
+界面使用 C++ `tr()` 或 QML `qsTr()` / `qsTranslate()`，同步四份 `translations/labelqt_*.ts`，并执行 [翻译检查](devtools.md#验证)。
 `TranslationManager` 会从 `:/i18n` 和可执行文件旁的 `i18n` 目录发现语言。当前发行方式主要依赖内置资源，因此二进制旁边没有 `i18n` 目录时仍可切换已编入的语言。
 
 ## 测试策略
@@ -474,24 +413,8 @@ LabelQt 会把自身需要随工程流转的内部元数据写入 LabelPlus comm
 持久化、重命名事务、正文保真和自动化窗口生命周期的失败语义见 [持久化安全说明](persistence-safety.md)。
 重命名后的工程保存必须属于事务提交步骤，成功前不发布候选工程，也不清空撤销历史。
 
-GUI 项目不应只依赖人工点击。当前测试包括 `LabelQtTests`、`ProofreadChangeTableModelTests`、
-`PersistenceSafetyTests`、`ProductWorkflowTests`、`AutomationTaskTests`、`AutomationProtocolTests`、
-`RiskRegressionTests` 和 `ExternalProjectChangeTests`，覆盖主要功能、校对表格合约、
-持久化失败路径、生命周期、外部文件变化、跨模块工作流及自动化身份/并发提交。主要覆盖：
-
-- LabelPlus 读写 round-trip。
-- `AppPreferences` 默认值、错误回退和序列化。
-- `LabelNavigator` 跨页导航和分组筛选。
-- `AutomationTaskTests` 的稳定身份、字段冲突、线程归属、取消与原子批量提交。
-- `AutomationProtocolTests` 的 v2 严格协议、范围和真实 Python SDK 到共用编辑撤销的端到端测试。
-- `AutomationCommandTests` 的 v3 清单、范围与分组、诊断、审核、版本冲突和外部改动测试。
-- `LabelTableModel`、`PageOrderListModel` 的 `QAbstractItemModelTester` 合约测试。
-- `SessionStateStore` 多选恢复。
-- 缺失图片扫描。
-- `ImageCanvas` 中 Ctrl 点击与 Ctrl 拖动标签标记的交互测试。
-- 合并工程、页面来源注释、页面顺序调整。
-
-新增模型/视图行为时，优先加 `QAbstractItemModelTester`。新增容易回归的鼠标/键盘交互时，优先加轻量 `QTest`，并保持测试可在 offscreen 平台运行。
+按 [测试说明](../tests/README.md) 选择共享、Widgets 或移动宿主回归。
+模型变化优先用 `QAbstractItemModelTester`，高风险交互用可离屏运行的 QTest。
 
 ## 依赖与许可边界
 

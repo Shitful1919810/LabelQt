@@ -1,23 +1,8 @@
 # Android 开发与协作约定
 
-本文补充根目录 [AGENTS.md](../AGENTS.md)、[CONTRIBUTING.md](../CONTRIBUTING.md) 和
-[架构文档](architecture.md)，适用于人工开发与 Agent。Android 当前是技术预览，不是完整发行版。
-
-## 文档分工
-
-| 文档 | 用途 |
-| --- | --- |
-| [使用说明](android-user-guide.md) | 只介绍已实现的操作、数据边界与用户可见限制 |
-| [构建与测试](android-build.md) | 工具链、命令、存储策略、验证记录与发行门槛 |
-| [移植方案](android-port-plan.md) | 完整首版的设计基线，包含尚未实现的能力 |
-| [跨端图校方案](image-proofreading-plan.md) | G3 双图浏览、问题反馈、返稿复查与记录接续；G4 图校 PDF 分享 |
-| [TODO](../TODO.md) | 实施状态；部分能力完成不等于整个里程碑通过 |
-| [2026-11-11 审查](android-review-2026-11-11.md) | 特定时间的审查证据，不替代持续回归 |
-
-进入模块前先执行 `python scripts/devtool.py module-map android`，再按
-`label-edit`、`selection`、`proofread`、`recovery` 等主题定位共享服务。
-修改产品行为时同步使用说明；修改职责、文件协议、构建或资源策略时同步相应开发文档。
-不要把规划中的能力写成现成按钮，也不要把主机测试通过写成真机验收通过。
+Android 是技术预览。先用 `python scripts/devtool.py module-map android` 定位入口，按任务阅读下列章节。
+改行为同步 [使用说明](android-user-guide.md)，改职责或安全规则同步本文，改工具链及配额同步 [构建说明](android-build.md)。
+未交付能力和未验收项只记入 [TODO](../TODO.md#android-技术预览)。
 
 ## 工作区布局
 
@@ -52,7 +37,11 @@
 只考虑当前分辨率，API 34 之前只请求设备列出的可用值；没有合适的高刷档时保留系统选择。
 不覆盖其他组件设置的窗口模式，不访问 Qt 私有 Surface，不加 QML 定时刷新。测试策略和日志仅对可调试 APK 生效。
 
-构建保持 `LabelQtShared`、`LabelQtDesktop` 与移动目标的边界。
+移动端共用身份、版本、`LabelEditController` 和原生 `ProjectEditDelta`，不构建桌面脚本协议、任务服务、Python runner 和 QtKeychain。跨端规则下沉共享层，不用隐藏 Widgets 或在 `Main.qml` 复制工作流。
+
+### 图校与手势
+
+共享层见 [图校架构](architecture.md#图校)。
 图校用 `ImageReviewPair` 协调视口与可见标签，逐条定位时传入 A 栏实时尺寸，在保持倍率和同步视野的前提下限制空白。图校复用 `ProjectCanvas.qml` 手势与独立的 `MobileLabelModel`。
 浏览时画布在手势开始处判定平移或翻页。只在对应边界起手、横向占优、有相邻页时允许翻页；松手后发出目标页码，编辑器走与页码清单相同的提交检查，图校只导航当前配对。移动标记、添加、捏合、按住对照、切后台及取消抓取不得触发翻页。拖动期间不解码相邻页。
 
@@ -69,6 +58,9 @@
 图校显示时停用后台编辑器和侧滑抽屉，隐藏或禁用的画布不接收点击、拖动、捏合或滚轮。
 `ImageReviewSession` 管理两侧请求代次、当前配对与独立撤销；后台只接收值快照，换源和退出取消旧请求。
 `ProjectTransferService::reviewProject` 校验工作区路径、预算与历史引用，不接管活动文档。仅 A 可显示标签。
+
+### 图源、问题与接续
+
 收包或系统选取走 `offerReceived`，在 `IncomingFileDialog` 明确选择工程、图包或取消，不按到达顺序猜 A/B。
 `MobileWorkspaceController` 串行调度，`ReviewPackStore` 通过 `ReviewArchive` 受限解包，原子发布图片和提供匹配标签的工程 TXT，
 按压缩包 SHA-256 去重，发布到 `review-images/`。删除必须以已认可的包 ID 定位，禁止删除在用图包。
@@ -82,11 +74,6 @@
 问题分类显示顺序由双端共用的 `ReviewFeedback` 提供，持久化编号由 `ReviewRecord` 显式映射，不可用列表下标替代。编号 4、5 仍为“其他”“缺成图”，6 为“字体不合适”。
 
 `image-review/` 下的配页与问题记录与 `last-view.json` 不属于工作区、清理缓存或分享白名单。关闭图校及应用退到后台时保存最近一次视图。恢复只通过重新枚举的工作区 ID 和图包键取源，不信任记录里的路径；先清空图源才能删除在用图包。
-
-优先复用已有服务，确有跨前端规则才抽取共享层；不创建隐藏 Widgets 来复用 UI 控制器，
-不把所有移动逻辑塞入 `Main.qml` 或单个控制器。
-脚本协议、范围规划、脚本任务服务、Python runner 和 QtKeychain 仅在桌面目标构建。
-Android 复用共享身份、版本、`LabelEditController` 和原生 `ProjectEditDelta`，不提供外部脚本入口。
 
 ## 编辑、异步与生命周期
 
@@ -156,6 +143,8 @@ Android 复用共享身份、版本、`LabelEditController` 和原生 `ProjectEd
 私有 inbox，业务服务只接收该本地副本。导入不回写原 ZIP/TXT；分享只给 outgoing 中指定文件的只读授权。
 不能为绕过厂商文件选择器问题请求全部文件权限、扫描 QQ 私有目录或扩大 FileProvider 根目录。
 
+只使用授权的选择器或 Intent，不扫描 QQ 私有目录，不申请全部文件访问权限。
+
 **输入必须验证。** 归档条目、图片引用、显示名、MIME 和 Intent 都不可信。保留路径越界、链接、
 大小写/规范化冲突、格式和资源上限检查；超限拒绝，不截断标签或静默删除未知元数据。
 只在启动边界解析可信的系统私有根目录别名，不通过 canonicalization 放行工作区里的不可信链接。
@@ -214,21 +203,8 @@ PDF 只用于阅读分享，不属于可编辑导入类型。FileProvider 只开
 
 ## 验证与交付
 
-文档或导航调整至少执行快速检查；代码修改按影响范围运行移动主机测试、桌面回归和 APK 构建：
-
-```bash
-python scripts/devtool.py check --mode fast
-python scripts/devtool.py module-map android
-
-cmake --preset mobile-host-debug
-cmake --build --preset mobile-host-debug --parallel 8
-ctest --preset mobile-host-debug
-
-python scripts/devtool.py check --mode all --preset linux-debug
-```
-
-APK 的环境变量、`android-arm64-debug` / `android-arm64-relwithdebinfo` 命令与真机帧率基准见 [构建说明](android-build.md)。
-修改 QML、资源或 JNI 后需重建 APK，不能只提供旧包。修改文档不必重新打包。
+文档或导航调整执行 [快速检查](devtools.md#验证)。代码变动按影响范围跑 [移动宿主测试](android-build.md#开发验证) 和桌面回归；
+修改 QML、资源或 JNI 后重建 [APK](android-build.md#一键构建)。使用系统 IME。主机、打包和真机结果分别记录。
 
 | 修改范围 | 必查回归 |
 | --- | --- |
@@ -237,11 +213,10 @@ APK 的环境变量、`android-arm64-debug` / `android-arm64-relwithdebinfo` 命
 | 模型、触控、布局 | 模型测试、选中不重建、重叠选择、双指结束、拖动中切页、窄屏及键盘 |
 | 校对与批注 | 开始/结束/替换轮次、页面/标签批注、正文后续修改、迟到 diff、桌面读取 |
 | 传输与工作区 | 不合法 ZIP、原子失败、同名独立导入、活动工程删除、分享配额、清理不误删、经典 TXT 编辑后导出再导入 |
+| 图校 | 选源、配页、返稿与接续、同步切换与手势取消、选区和问题草稿、报告筛选及分享；见 [试用顺序](android-build.md#试用顺序) |
 | 平台桥与保存 | 冷/热启动导入、URI 失效、空间不足、IME 预编辑、后台/杀进程、QQ 双向交接 |
 
 真机记录须注明 APK/提交、签名、设备/ROM、输入法及 QQ 版本；通过项和未测项分开列出。
-现有 vivo/iQOO 人工反馈不是完整验收。发生数据异常时保留诊断材料，不能用“清除应用数据”替代修复。
+发生数据异常时保留诊断材料，不能用“清除应用数据”替代修复。
 
-公开分发前检查实际 APK 的签名、Manifest 权限、每个原生库及 ZIP 的 16 KiB 对齐、依赖许可、
-对应源码和重建说明。SDK、Qt 二进制、签名密钥和测试用户工程不得提交；Android 不新增 GPL-only Qt 模块。
-正式门槛仍以移植方案和 TODO 为准，不因已有可安装 APK 就自动通过。
+发布前按 [发布门槛](android-build.md#发布前门槛) 验收。SDK、Qt 二进制、签名密钥和测试用户工程不得提交。
