@@ -13,6 +13,7 @@ import zipfile
 from pathlib import Path
 
 from package_windows_release import create_zip
+from windows_dependencies import WindowsDependencies
 from release_packaging import (
     copy_native_dependency_licenses,
     copy_release_notices,
@@ -21,7 +22,6 @@ from release_packaging import (
     write_static_linking_notice,
 )
 
-TRIPLET = "x64-windows-static"
 PROJECT = "https://github.com/Shitful1919810/LabelQt"
 
 
@@ -52,14 +52,13 @@ def qt_source(downloads: Path, module: str, version: str, ports: Path, *, fetch:
     return archive
 
 
-def collect_sources(vcpkg: Path, downloads: Path, destination: Path, *, fetch: bool = False) -> str:
-    share = vcpkg / "installed" / TRIPLET / "share"
-    ports = vcpkg / "ports"
+def collect_sources(deps: WindowsDependencies, downloads: Path, destination: Path, *, fetch: bool = False) -> str:
+    ports = deps.root / "ports"
     destination.mkdir(parents=True)
-    shutil.copy2(vcpkg / "triplets" / f"{TRIPLET}.cmake", destination)
+    deps.copy_triplets(destination)
     versions = set()
     for module in ("qtbase", "qtsvg"):
-        manifest = json.loads((share / module / "vcpkg.spdx.json").read_text(encoding="utf-8"))
+        manifest = json.loads((deps.share / module / "vcpkg.spdx.json").read_text(encoding="utf-8"))
         version = next(p["versionInfo"] for p in manifest["packages"] if p["name"] == module).split("#")[0]
         versions.add(version)
         archive = qt_source(downloads, module, version, ports, fetch=fetch)
@@ -87,24 +86,28 @@ def main() -> None:
     parser.add_argument("--vcpkg", required=True, type=Path, help="Classic vcpkg checkout")
     parser.add_argument("--downloads", type=Path, help="Qt archives (default: vcpkg/downloads)")
     parser.add_argument("--ci", action="store_true", help="Clean temporary builds, fetch missing sources and test startup")
+    parser.add_argument("--release-only", action="store_true", help="Build only Release dependencies and host tools")
+    parser.add_argument("--phase", choices=("all", "dependencies", "package"), default="all",
+                        help="Split CI at the dependency cache boundary")
     args = parser.parse_args()
     root = Path(__file__).resolve().parents[1]
     vcpkg = args.vcpkg.resolve()
-    share = vcpkg / "installed" / TRIPLET / "share"
+    deps = WindowsDependencies(vcpkg, args.release_only)
     preset = "windows-vs-static-release"
     build = root / "build/windows-vs/static-release"
     git = ["git", "-C", str(vcpkg)]
     revision = subprocess.check_output([*git, "rev-parse", "HEAD"], text=True).strip()
     if subprocess.check_output([*git, "status", "--porcelain", "--", "ports", "triplets"]):
         raise SystemExit("Use an unmodified vcpkg ports/triplets tree.")
-    install = [vcpkg / "vcpkg.exe", "install", "qtbase", "qttools[linguist]:x64-windows", "qtsvg",
-               "qtkeychain-qt6", "zlib", "libarchive", "--triplet", TRIPLET]
-    if args.ci:
-        install.extend(["--clean-buildtrees-after-build", "--clean-packages-after-build"])
-    subprocess.run(install, cwd=vcpkg, check=True)
-    subprocess.run(["cmake", "--fresh", "--preset", preset,
-                    f"-DCMAKE_TOOLCHAIN_FILE={vcpkg / 'scripts/buildsystems/vcpkg.cmake'}",
-                    f"-DVCPKG_TARGET_TRIPLET={TRIPLET}", "-DCMAKE_REQUIRE_FIND_PACKAGE_LibArchive=ON"],
+    if args.phase != "package":
+        install = deps.install_command()
+        if args.ci:
+            install.extend(["--clean-buildtrees-after-build", "--clean-packages-after-build"])
+        subprocess.run(install, cwd=vcpkg, check=True)
+    if args.phase == "dependencies":
+        return
+    subprocess.run(["cmake", "--fresh", "--preset", preset, *deps.cmake_args(),
+                    "-DCMAKE_REQUIRE_FIND_PACKAGE_LibArchive=ON"],
                    cwd=root, check=True)
     cache = (build / "CMakeCache.txt").read_text(encoding="utf-8")
     version = re.search(r"^CMAKE_PROJECT_VERSION:STATIC=(\d+\.\d+\.\d+)$", cache, re.M)[1]
@@ -114,25 +117,24 @@ def main() -> None:
     url = f"{PROJECT}/releases/download/{tag}/{name}.zip"
     with tempfile.TemporaryDirectory() as work:
         folder = Path(work) / name
-        qt = collect_sources(vcpkg, args.downloads or vcpkg / "downloads", folder / "corresponding-source",
+        qt = collect_sources(deps, args.downloads or vcpkg / "downloads", folder / "corresponding-source",
                              fetch=args.ci)
         copy_release_notices(root, folder)
-        copy_native_dependency_licenses(share, folder)
+        copy_native_dependency_licenses(deps.share, folder)
         copy_static_relinking_document(root, folder)
         write_qt_source_offer(folder, qt_version=qt, qt_source_url=url)
         write_static_linking_notice(folder, qt_version=qt, qt_source_url=url,
                                     relinking_instructions_url=f"{PROJECT}/tree/{tag}")
-        listing = subprocess.check_output([vcpkg / "vcpkg.exe", "list"], cwd=vcpkg, text=True, encoding="utf-8")
-        packages = [line.split()[0:2] for line in listing.splitlines() if f":{TRIPLET} " in line]
-        if not packages:
-            raise SystemExit("Could not identify static packages.")
+        listing = subprocess.check_output([vcpkg / "vcpkg.exe", "list", "--x-json"], cwd=vcpkg)
+        packages = deps.target_packages(json.loads(listing))
         subprocess.run(["cmake", "--build", "--preset", preset], cwd=root, check=True)
         exe = build / "src/Release/labelqt-static.exe"
         imports = subprocess.check_output(["dumpbin", "/dependents", exe], text=True, errors="replace")
         if re.search(r"(?im)^\s*(?:qt6|qtkeychain|msvcp|vcruntime|libarchive|archive|zlib)\S*\.dll", imports):
             raise SystemExit("Unexpected dynamic dependency:\n" + imports)
         commit = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=root, text=True).strip()
-        metadata = {"version": version, "commit": commit, "preset": preset, "vcpkg": revision, "triplet": TRIPLET,
+        metadata = {"version": version, "commit": commit, "preset": preset, "vcpkg": revision,
+                    "triplet": deps.target, "host_triplet": deps.host,
                     "installed": packages, "sha256": hashlib.sha256(exe.read_bytes()).hexdigest()}
         (folder / "build.json").write_text(json.dumps(metadata, indent=2), encoding="utf-8")
         output.mkdir(parents=True, exist_ok=True)

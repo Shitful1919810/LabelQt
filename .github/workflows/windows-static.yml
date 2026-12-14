@@ -17,7 +17,8 @@ permissions:
 
 concurrency:
   group: windows-static-${{ github.ref }}
-  cancel-in-progress: true
+  # Let a running dependency build populate the cache before testing the next commit.
+  cancel-in-progress: false
 
 jobs:
   build:
@@ -30,6 +31,11 @@ jobs:
       VCPKG_MAX_CONCURRENCY: '4'
       VCPKG_DISABLE_METRICS: '1'
       PYTHONUTF8: '1'
+      CMAKE_BUILD_PARALLEL_LEVEL: '4'
+      CACHE_PATHS: |
+        D:\binary-cache
+        D:\v\downloads\qtbase-everywhere-src-*.tar.xz
+        D:\v\downloads\qtsvg-everywhere-src-*.tar.xz
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
@@ -58,21 +64,34 @@ jobs:
           git checkout --detach FETCH_HEAD || exit /b 1
           call bootstrap-vcpkg.bat -disableMetrics
 
-      - name: Cache vcpkg packages and corresponding Qt sources
+      - name: Restore Release dependencies
+        id: deps
         if: ${{ !inputs.clean }}
-        uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5
+        uses: actions/cache/restore@caa296126883cff596d87d8935842f9db880ef25 # v5
         with:
-          path: |
-            D:\binary-cache
-            D:\v\downloads\qtbase-everywhere-src-*.tar.xz
-            D:\v\downloads\qtsvg-everywhere-src-*.tar.xz
-          key: windows-static-v1-${{ env.VCPKG_REVISION }}-${{ env.MSVC_VERSION }}-${{ hashFiles('scripts/build_windows_static.py') }}
+          path: ${{ env.CACHE_PATHS }}
+          key: windows-release-v2-${{ env.VCPKG_REVISION }}-${{ env.MSVC_VERSION }}-${{ hashFiles('scripts/windows_dependencies.py', 'cmake/triplets/*.cmake') }}
+          restore-keys: |
+            windows-release-v2-${{ env.VCPKG_REVISION }}-${{ env.MSVC_VERSION }}-
+
+      - name: Install Release libraries and host tools
+        shell: cmd
+        run: |
+          call "%VS_INSTALL%\Common7\Tools\VsDevCmd.bat" -arch=x64 -host_arch=x64 || exit /b 1
+          python scripts/build_windows_static.py --vcpkg D:\v --ci --release-only --phase dependencies
+
+      - name: Save dependencies before building LabelQt
+        if: ${{ !inputs.clean && steps.deps.outputs.cache-hit != 'true' }}
+        uses: actions/cache/save@caa296126883cff596d87d8935842f9db880ef25 # v5
+        with:
+          path: ${{ env.CACHE_PATHS }}
+          key: ${{ steps.deps.outputs.cache-primary-key }}
 
       - name: Build, check startup and package
         shell: cmd
         run: |
           call "%VS_INSTALL%\Common7\Tools\VsDevCmd.bat" -arch=x64 -host_arch=x64 || exit /b 1
-          python scripts/build_windows_static.py --vcpkg D:\v --ci
+          python scripts/build_windows_static.py --vcpkg D:\v --ci --release-only --phase package
 
       - name: Upload standalone EXE and redistribution materials
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6

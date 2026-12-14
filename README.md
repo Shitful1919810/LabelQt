@@ -222,7 +222,14 @@ cmake --build --preset windows-vs-static-release --parallel 4
 
 该预设仅构建应用程序，不运行测试，也不调用 `deploy_windows`。应另行使用动态 Debug 预设执行回归测试，并在未安装开发环境的系统上验证程序启动、JPG/PNG 加载、界面翻译、工程保存及图校功能。
 
-如需生成独立 EXE 和配套材料 ZIP，请参考 [Windows 静态重链接说明](docs/windows-static-relinking.md)。其他打包方式可通过以下命令查看：
+如需与 GitHub Actions 一致，仅编译 Release 依赖和主机工具，并生成独立 EXE 和配套材料 ZIP，可直接执行：
+
+```powershell
+python scripts/build_windows_static.py --vcpkg "$env:VCPKG_ROOT" --release-only
+```
+
+此命令使用独立的 vcpkg triplet，无需预先执行上述静态依赖安装命令。工具链版本和源码要求见
+[Windows 静态重链接说明](docs/windows-static-relinking.md)。其他打包方式可通过以下命令查看：
 
 ```powershell
 python scripts/package_windows_release.py --help
