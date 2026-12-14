@@ -15,12 +15,12 @@ LabelQt 源码采用 MIT 许可证发布。Windows 静态发行包会同时提�
 
 ## 配置与构建
 
-要按 v0.1.0 的附件布局同时生成独立 EXE 和材料 ZIP，在 VS 2022 x64 开发者 PowerShell
-中运行 `python scripts/build_windows_static.py --vcpkg C:\dev\vcpkg`。使用独立的经典模式
+独立 EXE 和配套材料 ZIP 沿用 v0.1.0 的发布方式。在 Visual Studio 2022 x64 开发者 PowerShell
+中执行 `python scripts/build_windows_static.py --vcpkg C:\dev\vcpkg`。使用独立的经典模式
 vcpkg，参考提交 `ee2e8e89a96e481f4ce219eb229ed0521f5209ea`。该脚本会安装依赖、验证
 QtBase/QtSvg 源码的 SHA-512、执行静态构建、检查 DLL 依赖并输出到 `dist/v版本号/`。
-若 vcpkg 用了二进制缓存，需另备相应版本的官方源码包，用 `--downloads` 指定所在目录。
-人工检查 `build.json` 和实际依赖及以下验证步骤后再上传。
+若 vcpkg 使用了二进制缓存，需另行准备对应版本的官方源码包，并通过 `--downloads` 指定所在目录。
+上传前请核对 `build.json` 与实际依赖是否一致，并完成下文的验证步骤。
 
 以下命令展示使用 vcpkg 静态 triplet 的典型流程，路径需按本机环境调整：
 

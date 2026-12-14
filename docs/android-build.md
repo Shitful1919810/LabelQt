@@ -104,9 +104,9 @@ ZIP 条目、工程图片引用和工作区内部的链接仍被拒绝。
 
 ## ARM64 Release 与签名
 
-Release 同时使用 C++ Release 和 Gradle Release，和下文调试签名的性能测试包不同。
-发布构建不代表已完成预览版的真机验收。先检查根项目版本和 `src/mobile/CMakeLists.txt` 的
-`QT_ANDROID_VERSION_CODE`（每次更新必须递增），按上面的工具链配置环境，使用仓库外的长期密钥签名。
+发布包的 C++ 和 Gradle 构建均使用 Release 配置，性能测试包则使用调试签名。
+构建前应核对项目版本和 `src/mobile/CMakeLists.txt` 中的 `QT_ANDROID_VERSION_CODE`（每次发布必须递增）。
+按前述工具链要求配置环境，使用保存在仓库外的长期密钥签名。发布前仍需完成真机验收。
 
 ```bash
 python scripts/devtool.py build-android --preset arm64-release
@@ -121,10 +121,10 @@ mkdir -p dist
 "$tools/aapt" dump badging "$out"
 ```
 
-使用交互式密码提示，不在命令行传明文密码。自行重建可用自己的密钥，替换上面的路径；
-修改 Qt 后指定重建的 `QT_ANDROID_DIR` 和配套主机工具，在新构建目录重新配置。
+通过交互式提示输入密码，避免在命令行中传递明文密码。自行构建时，请将密钥路径替换为实际路径。
+修改 Qt 后，需将 `QT_ANDROID_DIR` 指向重新构建的 Qt，指定配套主机工具，并在新构建目录中配置工程。
 发布时核对签名证书指纹、ELF 对齐和下方验收项。密钥及密码应分开备份，不提交，不随包分发。
-不同签名无法直接覆盖旧包，先导出 ZIP、图校记录并保留两套图源，确认备份可用再处理旧安装。
+不同签名的 APK 无法直接覆盖安装。卸载旧版前，请导出工程 ZIP 和图校记录，保留原图和成图，并确认备份可用。
 
 ## 优化版与真机帧率基准
 

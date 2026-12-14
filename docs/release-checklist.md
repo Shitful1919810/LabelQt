@@ -9,7 +9,7 @@
   - tag：`v0.1.0-alpha.2`
   - 标题：`LabelQt v0.1.0-alpha.2`
 - 更新并检查 release note。
-- 确认 `README.md`、`readme.txt`、`THIRD_PARTY_NOTICES.md` 和 `docs/porting-dependencies.md` 没有与当前构建方式矛盾。
+- 确认 `README.md`、`THIRD_PARTY_NOTICES.md` 和 `docs/porting-dependencies.md` 没有与当前构建方式矛盾。
 - 核对 `manual/style.typ` 中的手册版本、两端界面及示例图片和译文的使用授权。
 
 ## 本地检查
