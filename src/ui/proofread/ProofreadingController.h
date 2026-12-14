@@ -35,6 +35,10 @@ public:
     ProofreadingController(QWidget* parentWidget, labelqt::services::ProjectController& projectController,
                            labelqt::core::UndoStack& undoStack, Callbacks callbacks, QObject* parent = nullptr);
 
+    QAction* revisionAction() const
+    {
+        return m_modeAction;
+    }
     void setUi(QAction* toggleAction, QAction* showChangesAction, QAction* compareAction, QLabel* statusLabel,
                QMenu* menu, ProofreadNotesWidget* notes, LabelTableModel* labelModel);
     void toggleBaseline();

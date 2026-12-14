@@ -16,6 +16,8 @@ public:
     int rowCount(const QModelIndex& parent = {}) const override;
     QVariant data(const QModelIndex& index, int role) const override;
     QHash<int, QByteArray> roleNames() const override;
+    int rowForId(const QUuid& id) const;
+    Q_INVOKABLE QString keyAt(int row) const;
     void setGroupStyles(QVector<core::LabelGroupStyle> styles);
     void refresh(const QVector<core::Label>& labels, const QStringList& visibleGroups, const QStringList& allGroups);
 

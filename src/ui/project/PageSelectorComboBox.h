@@ -15,13 +15,5 @@ public:
     QSize sizeHint() const override;
 
 protected:
-    void changeEvent(QEvent* event) override;
     void paintEvent(QPaintEvent* event) override;
-
-private:
-    QSize calculatedSizeHint() const;
-    void invalidateSizeHint();
-
-    mutable QSize m_cachedSizeHint;
-    QString m_longestDisplayText;
 };

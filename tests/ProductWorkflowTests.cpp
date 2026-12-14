@@ -13,6 +13,8 @@
 #include "services/proofread/ProofreadReportService.h"
 #include "ui/project/PageOrderDialog.h"
 #include "ui/project/PageOrderListModel.h"
+#include "ui/project/PageRepairPanel.h"
+#include <QTabWidget>
 #include "ui/project/ProjectRecoveryDialog.h"
 #include "ui/proofread/ProofreadChangeTableModel.h"
 #include "ui/proofread/ProofreadChangesDialog.h"
@@ -29,6 +31,8 @@
 #include <QImage>
 #include <QJsonArray>
 #include <QJsonDocument>
+#include <QListView>
+#include <QMessageBox>
 #include <QPlainTextEdit>
 #include <QPushButton>
 #include <QSettings>
@@ -36,6 +40,7 @@
 #include <QTableView>
 #include <QTemporaryDir>
 #include <QTest>
+#include <QTimer>
 #include <QToolButton>
 
 using namespace labelqt::core;
@@ -190,6 +195,13 @@ private slots:
         QAbstractItemModelTester tester(&model, QAbstractItemModelTester::FailureReportingMode::QtTest);
         const auto plan = ProjectImageRenameService::createPlan(project, {"cover", 1, {0}});
         model.setPendingRenamePlan(plan);
+        QVERIFY(!model.moveToRow({0}, -1));
+        QVERIFY(!model.moveToRow({0, 42}, 0));
+        QVERIFY(model.moveToRow({2, 0}, 1));
+        QCOMPARE(model.pageOrder(), QVector<int>({1, 0, 2}));
+        QCOMPARE(model.draft().pendingItem(0).newName, "cover.png");
+        model.undoStack().undo();
+        QCOMPARE(model.pageOrder(), QVector<int>({0, 1, 2}));
         model.moveSourceIndexes({0}, 1);
         QCOMPARE(model.draft().pendingItem(0).newName, "cover.png");
         model.removeSourceIndexes({0});
@@ -255,6 +267,15 @@ private slots:
         QAbstractItemModelTester tester(&model, QAbstractItemModelTester::FailureReportingMode::QtTest);
         model.setResult(result);
         QCOMPARE(model.rowCount(), 6);
+        const auto check = model.index(0, ProjectTextSearchModel::CheckColumn);
+        QVERIFY(model.setData(check, Qt::Checked, Qt::CheckStateRole));
+        QCOMPARE(model.checkedRows(), QSet<int>{0});
+        model.setAllChecked(true);
+        QCOMPARE(model.checkedRows().size(), model.rowCount());
+        QVERIFY(model.setData(check, Qt::Unchecked, Qt::CheckStateRole));
+        QCOMPARE(model.checkedRows().size(), 5);
+        model.setResult(result);
+        QVERIFY(model.checkedRows().isEmpty());
         const auto edits = ProjectTextSearchService::replacements(result, {0, 1, 4}, QStringLiteral("Hi\nthere"));
         UndoStack undo;
         LabelEditController controller(project, undo, {});
@@ -414,6 +435,55 @@ private slots:
         QVERIFY(!draft.preview(rename).isValid());
     }
 
+    void searchPreviewTracksMultipleHitsAndKeepsChecksOnCancel()
+    {
+        QTemporaryDir dir;
+        auto project = fixture(dir);
+        auto& labels = project.images()[0].labels;
+        labels[0].setDeleted(true);
+        labels.append(Label("first line\n1 or 1", "outside", {0.5, 0.6}));
+        QWidget owner;
+        ProjectSearchPanel panel({[&]() -> const Project& { return project; }, [] { return 0; },
+                                  [] { return false; }, [] {}, [](const ProjectTextMatch&) {}, [] {},
+                                  [](const QByteArray&, QVector<LabelTextReplacement>,
+                                     const QString&) -> std::expected<bool, QString> { return false; }},
+                                 &owner);
+        panel.actions().first()->trigger();
+        const auto inputs = panel.findChildren<QPlainTextEdit*>();
+        inputs.first()->setPlainText("1");
+        inputs.last()->setPlainText("123");
+        auto* table = panel.findChild<QTableView*>();
+        auto* model = static_cast<ProjectTextSearchModel*>(table->model());
+        QTRY_COMPARE(model->rowCount(), 2);
+        QCOMPARE(model->result().matches.first().labelIndex, 1);
+        QCOMPARE(model->result().matches.first().displayNumber, 1);
+        QVERIFY(model->setData(model->index(1, ProjectTextSearchModel::CheckColumn), Qt::Checked, Qt::CheckStateRole));
+        auto* preview = panel.findChild<QPushButton*>("previewReplacements");
+        QVERIFY(preview && preview->isEnabled());
+        bool checked = false;
+        QTimer::singleShot(0, &panel, [&] {
+            auto* dialog = qobject_cast<QDialog*>(QApplication::activeModalWidget());
+            QVERIFY(dialog);
+            QTimer::singleShot(0, dialog, &QDialog::reject);
+            auto* list = dialog->findChild<QTableView*>();
+            const auto texts = dialog->findChildren<QPlainTextEdit*>();
+            QVERIFY(list && texts.size() == 2);
+            QCOMPARE(list->currentIndex().row(), 1);
+            QCOMPARE(texts[0]->toPlainText(), "first line\n1 or 1");
+            QCOMPARE(texts[1]->toPlainText(), "first line\n1 or 123");
+            QVERIFY(list->model()->setData(list->model()->index(0, ProjectTextSearchModel::CheckColumn),
+                                           Qt::Checked, Qt::CheckStateRole));
+            QCOMPARE(texts[1]->toPlainText(), "first line\n123 or 123");
+            QCOMPARE(list->currentIndex().row(), 0);
+            list->setCurrentIndex(list->model()->index(1, ProjectTextSearchModel::MatchColumn));
+            QCOMPARE(texts[1]->extraSelections().first().cursor.selectionStart(), 18);
+            checked = true;
+        });
+        preview->click();
+        QVERIFY(checked);
+        QCOMPARE(model->checkedRows(), QSet<int>{1});
+    }
+
     void searchPanelTracksCurrentPageWithoutImplicitNavigation()
     {
         QTemporaryDir dir;
@@ -448,13 +518,120 @@ private slots:
         QTRY_COMPARE(table->model()->rowCount(), 0);
     }
 
+    void repairKeepsAmbiguousCandidatesOutOfTheDraftUntilChosen()
+    {
+        QTemporaryDir dir;
+        auto project = fixture(dir);
+        project.images()[0].name = "missing.jpg";
+        project.images()[0].path = dir.filePath("missing.jpg");
+        QImage image(100, 146, QImage::Format_RGB32);
+        image.fill(Qt::darkCyan);
+        QVERIFY(image.save(dir.filePath("missing.png")));
+        image.fill(Qt::darkBlue);
+        QVERIFY(image.save(dir.filePath("missing.bmp")));
+        PageOrderDialog dialog(project, AppPreferences{}, nullptr, true);
+        auto* panel = dialog.findChild<PageRepairPanel*>();
+        auto* tabs = dialog.findChild<QTabWidget*>("pageInspector");
+        auto* candidates = dialog.findChild<QListView*>("repairCandidates");
+        auto* queue = dialog.findChild<QPushButton*>("queueRepairs");
+        auto* model = dynamic_cast<PageOrderListModel*>(dialog.findChild<QTableView*>()->model());
+        QVERIFY(panel && tabs && candidates && queue && model);
+        dialog.showNormal();
+        dialog.resize(1200, 720);
+        tabs->setCurrentIndex(2);
+        panel->matchFolder(dir.path(), {0});
+        QCOMPARE(candidates->model()->rowCount(), 2);
+        QVERIFY(!queue->isEnabled());
+        const auto target = candidates->model()->index(1, 0);
+        candidates->setCurrentIndex(target);
+        QTRY_VERIFY(queue->isEnabled());
+        QVERIFY(!model->draft().pendingItem(0).isChanged());
+        const auto path = target.data(PageOrderListModel::PreviewPathRole).toString();
+        QTest::qWait(80);
+        QVERIFY(captureWidget(dialog, "repair"));
+        queue->click();
+        QVERIFY(model->draft().pendingItem(0).referenceOnly);
+        QCOMPARE(model->draft().pendingItem(0).newPath, path);
+        QCOMPARE(model->previewImage(0).path, path);
+        QCOMPARE(model->index(0, 0).data(PageOrderListModel::PreviewPathRole).toString(), path);
+        model->undoStack().undo();
+        QVERIFY(!model->draft().pendingItem(0).isChanged());
+        QCOMPARE(project.images()[0].name, "missing.jpg");
+        QVERIFY(QFileInfo::exists(path));
+    }
+
+    void pageViewsShareSelectionAndDraftShortcuts()
+    {
+        QTemporaryDir dir;
+        const auto project = fixture(dir);
+        const AppPreferences preferences;
+        PageOrderDialog dialog(project, preferences, nullptr, true, 1);
+        dialog.showNormal();
+        QVERIFY(QTest::qWaitForWindowExposed(&dialog));
+        auto* grid = dialog.findChild<QListView*>("pageThumbnailView");
+        auto* table = dialog.findChild<QTableView*>();
+        auto* tabs = dialog.findChild<QTabWidget*>("pageInspector");
+        QVERIFY(grid && table && tabs);
+        QVERIFY(grid->isVisible());
+        QVERIFY(table->isColumnHidden(PageOrderListModel::RenameStatusColumn));
+        const auto remove = [&dialog](QWidget* view, QMessageBox::StandardButton response) {
+            view->setFocus();
+            QTimer::singleShot(0, &dialog, [response] {
+                auto* question = qobject_cast<QMessageBox*>(QApplication::activeModalWidget());
+                QVERIFY(question);
+                question->button(response)->click();
+            });
+            QTest::keyClick(view, Qt::Key_Delete);
+            // The offscreen platform has no window manager to reactivate the parent.
+            dialog.activateWindow();
+            QTRY_VERIFY(view->hasFocus());
+        };
+        remove(grid, QMessageBox::Cancel);
+        QCOMPARE(dialog.pageOrder(), QVector<int>({0, 1, 2}));
+        remove(grid, QMessageBox::Yes);
+        QCOMPARE(dialog.pageOrder(), QVector<int>({0, 2}));
+        QCOMPARE(grid->currentIndex().data(Qt::UserRole).toInt(), 2);
+        QTest::keySequence(grid, preferences.undoShortcut());
+        QCOMPARE(table->selectionModel()->selectedRows(), QModelIndexList{table->model()->index(1, 0)});
+
+        tabs->setCurrentIndex(1);
+        QVERIFY(table->isVisible());
+        QVERIFY(!table->isColumnHidden(PageOrderListModel::RenameStatusColumn));
+        table->setFocus();
+        QTest::keySequence(table, preferences.redoShortcut());
+        QCOMPARE(dialog.pageOrder(), QVector<int>({0, 2}));
+        auto* pattern = tabs->currentWidget()->findChild<QPlainTextEdit*>();
+        auto* queue = tabs->currentWidget()->findChild<QPushButton*>();
+        QVERIFY(pattern && queue);
+        pattern->setFocus();
+        pattern->setPlainText("coverX");
+        QTest::keyClick(pattern, Qt::Key_End);
+        QTest::keyClick(pattern, Qt::Key_Left);
+        QTest::keyClick(pattern, Qt::Key_Delete);
+        QCOMPARE(pattern->toPlainText(), "cover");
+        QCOMPARE(dialog.pageOrder().size(), 2);
+        QVERIFY(queue->isEnabled());
+        table->selectAll();
+        remove(table, QMessageBox::Yes);
+        QVERIFY(dialog.pageOrder().isEmpty());
+        pattern->setPlainText("p{index}");
+        QVERIFY(!queue->isEnabled());
+        QTest::keySequence(table, preferences.undoShortcut());
+        QCOMPARE(table->selectionModel()->selectedRows().size(), 2);
+        QVERIFY(queue->isEnabled());
+        for (const auto& image : project.images())
+            QVERIFY(QFileInfo::exists(image.path));
+    }
+
     void pageDialogKeepsDraftOnRejectedCommit()
     {
         QTemporaryDir dir;
         auto project = fixture(dir);
-        PageOrderDialog dialog(project, AppPreferences{}, nullptr, true);
+        PageOrderDialog dialog(project, AppPreferences{}, nullptr, true, 1);
         auto* table = dialog.findChild<QTableView*>();
         QVERIFY(table);
+        QCOMPARE(table->currentIndex().row(), 1);
+        QCOMPARE(dialog.findChild<QListView*>("pageThumbnailView")->currentIndex().row(), 1);
         auto* model = dynamic_cast<PageOrderListModel*>(table->model());
         QVERIFY(model);
         QAbstractItemModelTester tester(model, QAbstractItemModelTester::FailureReportingMode::QtTest);
@@ -473,6 +650,27 @@ private slots:
         dialog.showNormal();
         dialog.resize(1100, 720);
         QVERIFY(captureWidget(dialog, "pages"));
+        auto* tabs = dialog.findChild<QTabWidget*>("pageInspector");
+        QVERIFY(tabs);
+        tabs->setCurrentIndex(1);
+        QVERIFY(table->isVisible());
+        QVERIFY(captureWidget(dialog, "rename"));
+        tabs->setCurrentIndex(0);
+        auto* grid = dialog.findChild<QListView*>("pageThumbnailView");
+        QVERIFY(grid);
+        QCOMPARE(grid->selectionModel(), table->selectionModel());
+        dialog.findChild<QToolButton*>("showPageThumbnails")->click();
+        QVERIFY(grid->isVisible());
+        QCOMPARE(grid->currentIndex().row(), 2);
+        QTest::mouseClick(grid->viewport(), Qt::LeftButton, Qt::NoModifier,
+                          grid->visualRect(model->index(0, 0)).center());
+        QCOMPARE(table->selectionModel()->selectedRows().size(), 1);
+        QCOMPARE(table->currentIndex().row(), 0);
+        QTest::qWait(120);
+        QVERIFY(captureWidget(dialog, "page-grid"));
+        dialog.findChild<QToolButton*>("showPageTable")->click();
+        QCOMPARE(table->currentIndex().row(), 0);
+        QCOMPARE(model->index(0, PageOrderListModel::RenamePreviewColumn).data().toString(), "cover.png");
         dialog.findChild<QDialogButtonBox*>()->button(QDialogButtonBox::Ok)->click();
         QCOMPARE(commits, 1);
         QVERIFY(hasOrder);
@@ -524,6 +722,11 @@ private slots:
         QCoreApplication::processEvents();
         dialog.resize(1200, 780);
         QVERIFY(captureWidget(dialog, "review"));
+        auto* mode = dialog.findChild<QToolButton*>("inlineDiff");
+        QVERIFY(mode);
+        mode->click();
+        QVERIFY(captureWidget(dialog, "review-inline"));
+        mode->click();
         auto* panel = dialog.findChild<ProofreadReviewPanel*>();
         QVERIFY(panel);
         QVERIFY(panel->session().annotations.isEmpty());

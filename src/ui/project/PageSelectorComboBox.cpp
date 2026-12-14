@@ -2,7 +2,6 @@
 
 #include <QAbstractItemView>
 #include <QApplication>
-#include <QEvent>
 #include <QPainter>
 #include <QStyle>
 #include <QStyleOptionComboBox>
@@ -14,8 +13,6 @@
 
 namespace {
 constexpr QLatin1Char pageSeparator{'|'};
-constexpr int pageSelectorMinimumTextWidth = 220;
-constexpr int pageSelectorMaximumTextWidth = 360;
 constexpr int pageBadgeHorizontalPadding = 6;
 
 QString pageDisplayText(int pageIndex, const QString& imageName)
@@ -101,43 +98,36 @@ PageSelectorComboBox::PageSelectorComboBox(QWidget* parent) : QComboBox(parent)
     setItemDelegate(new PageSelectorItemDelegate(this));
     if (view() != nullptr) {
         view()->setTextElideMode(Qt::ElideMiddle);
+        view()->setMinimumWidth(280);
     }
 }
 
 void PageSelectorComboBox::addPage(const QString& imageName, int pageIndex)
 {
-    const QString displayText = pageDisplayText(pageIndex, imageName);
-    addItem(displayText, imageName);
-    if (displayText.size() > m_longestDisplayText.size()) {
-        m_longestDisplayText = displayText;
-        invalidateSizeHint();
-    }
+    addItem(pageDisplayText(pageIndex, imageName), imageName);
+    setItemData(count() - 1, imageName, Qt::ToolTipRole);
+    updateGeometry();
 }
 
 void PageSelectorComboBox::clear()
 {
     QComboBox::clear();
-    m_longestDisplayText.clear();
-    invalidateSizeHint();
+    updateGeometry();
 }
 
 QSize PageSelectorComboBox::minimumSizeHint() const
 {
-    return calculatedSizeHint();
+    return sizeHint();
 }
 
 QSize PageSelectorComboBox::sizeHint() const
 {
-    return calculatedSizeHint();
-}
-
-void PageSelectorComboBox::changeEvent(QEvent* event)
-{
-    QComboBox::changeEvent(event);
-    if (event->type() == QEvent::StyleChange || event->type() == QEvent::FontChange ||
-        event->type() == QEvent::PaletteChange) {
-        invalidateSizeHint();
-    }
+    QStyleOptionComboBox option;
+    initStyleOption(&option);
+    const auto number = QString::number(std::max(count(), 99));
+    const auto metrics = fontMetrics();
+    const int width = metrics.horizontalAdvance(number + " / " + number) + 18;
+    return style()->sizeFromContents(QStyle::CT_ComboBox, &option, {width, metrics.height() + 6}, this);
 }
 
 void PageSelectorComboBox::paintEvent(QPaintEvent* event)
@@ -150,33 +140,9 @@ void PageSelectorComboBox::paintEvent(QPaintEvent* event)
     option.currentText.clear();
     painter.drawComplexControl(QStyle::CC_ComboBox, option);
 
-    const QRect textRect =
-        style()->subControlRect(QStyle::CC_ComboBox, &option, QStyle::SC_ComboBoxEditField, this).adjusted(4, 0, -4, 0);
-    drawPageText(&painter, textRect, currentText(), palette(), isEnabled());
-}
-
-QSize PageSelectorComboBox::calculatedSizeHint() const
-{
-    if (m_cachedSizeHint.isValid()) {
-        return m_cachedSizeHint;
-    }
-
-    QStyleOptionComboBox option;
-    initStyleOption(&option);
-    const QFontMetrics metrics(font());
-    const QString displayText = m_longestDisplayText.isEmpty() ? QStringLiteral("000|000.png") : m_longestDisplayText;
-    const int textWidth = std::clamp(metrics.horizontalAdvance(displayText) + pageBadgeHorizontalPadding * 2 + 16,
-                                     pageSelectorMinimumTextWidth, pageSelectorMaximumTextWidth);
-    const QSize contentSize(textWidth, std::max(metrics.height() + 8, 24));
-    m_cachedSizeHint = style()->sizeFromContents(QStyle::CT_ComboBox, &option, contentSize, this);
-    return m_cachedSizeHint;
-}
-
-void PageSelectorComboBox::invalidateSizeHint()
-{
-    m_cachedSizeHint = {};
-    updateGeometry();
-    if (view() != nullptr) {
-        view()->updateGeometry();
+    if (currentIndex() >= 0) {
+        const auto field = style()->subControlRect(QStyle::CC_ComboBox, &option, QStyle::SC_ComboBoxEditField, this);
+        painter.drawItemText(field, Qt::AlignCenter, palette(), isEnabled(),
+                             QStringLiteral("%1 / %2").arg(currentIndex() + 1).arg(count()), QPalette::ButtonText);
     }
 }

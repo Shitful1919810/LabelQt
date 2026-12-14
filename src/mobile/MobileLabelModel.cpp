@@ -52,6 +52,20 @@ QHash<int, QByteArray> MobileLabelModel::roleNames() const
             {MarkerSquare, "markerSquare"}};
 }
 
+int MobileLabelModel::rowForId(const QUuid& id) const
+{
+    if (!id.isNull())
+        for (int i = 0; i < m_rows.size(); ++i)
+            if (m_rows.at(i).label.id() == id)
+                return i;
+    return -1;
+}
+
+QString MobileLabelModel::keyAt(int row) const
+{
+    return index(row).data(Key).toString();
+}
+
 void MobileLabelModel::setGroupStyles(QVector<core::LabelGroupStyle> styles)
 {
     m_styles = std::move(styles);

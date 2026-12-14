@@ -1,5 +1,4 @@
 #include "MobileSearchController.h"
-#include "services/label/LabelVisibility.h"
 #include <QtConcurrentRun>
 #include <algorithm>
 
@@ -106,18 +105,8 @@ void MobileSearchController::start()
         Result result;
         const auto matches = services::ProjectTextSearchService::search(project, query);
         result.truncated = matches.truncated;
-        QSet<QString> groups(project.groups().cbegin(), project.groups().cend());
-        int previousPage = -1;
-        QVector<int> numbers;
         for (const auto& match : matches.matches) {
             const auto& page = project.images().at(match.imageIndex);
-            if (previousPage != match.imageIndex) {
-                previousPage = match.imageIndex;
-                numbers.fill(0, page.labels.size());
-                const auto visible = services::LabelVisibility::sourceIndexes(page.labels, groups);
-                for (int row = 0; row < visible.size(); ++row)
-                    numbers[visible.at(row)] = row + 1;
-            }
             const auto& label = page.labels.at(match.labelIndex);
             const auto from = std::max<qsizetype>(0, match.start - 40);
             const auto snippet = match.text.mid(from, 160);
@@ -129,7 +118,7 @@ void MobileSearchController::start()
             result.rows.append(QVariantMap{{"pageKey", page.id.toString(QUuid::WithoutBraces)},
                                            {"labelKey", label.id().toString(QUuid::WithoutBraces)},
                                            {"pageName", page.name},
-                                           {"number", numbers.at(match.labelIndex)},
+                                           {"number", match.displayNumber},
                                            {"start", match.start},
                                            {"length", match.length},
                                            {"snippet", html},

@@ -20,6 +20,18 @@ struct ReviewPage {
     std::shared_ptr<QTemporaryDir> storage;
 };
 
+// A local reopening hint, never a path from the portable pairing record.
+struct ReviewOrigin {
+    // Values are stable in last-view.json.
+    enum Kind { None = 0, Project = 1, Directory = 2, Archive = 3, Files = 4, Workspace = 5, Pack = 6 };
+    Kind kind{None};
+    QStringList items;
+    QString key() const
+    {
+        return items.value(0);
+    }
+};
+
 struct ReviewSource {
     Q_DECLARE_TR_FUNCTIONS(ReviewSource)
 public:
@@ -27,7 +39,7 @@ public:
     using Result = std::expected<ReviewSource, QString>;
     static constexpr int limit = 10000;
     QString title;
-    QString packKey;
+    ReviewOrigin origin;
     QVector<ReviewLabelLayer> layers;
     QVector<ReviewPage> pages;
     int initial{};

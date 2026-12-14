@@ -12,6 +12,7 @@ public:
     enum class Operation { AddLabel, AddPage, Edit, Resolve, Relink, Remove, Jump };
     explicit ProofreadNotesWidget(QWidget* parent = nullptr);
     ~ProofreadNotesWidget() override;
+    void setExpanded(bool expanded);
     void refresh(const std::optional<labelqt::services::ReviewRound>& round, const labelqt::core::Project& project,
                  int pageIndex, int labelIndex, bool editable);
 signals:

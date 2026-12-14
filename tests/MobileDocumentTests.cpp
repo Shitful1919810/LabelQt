@@ -348,6 +348,12 @@ private slots:
         QCOMPARE(model->index(1).data(MobileLabelModel::Number).toInt(), 2);
         QCOMPARE(model->index(1).data(MobileLabelModel::Key).toString(), key(host.label(0, 2).id()));
         QCOMPARE(model->index(1).data(MobileLabelModel::PositionX).toDouble(), 0.6);
+        QCOMPARE(host.document.selectedRow(), -1);
+        QVERIFY(model->keyAt(-1).isEmpty());
+        QVERIFY(model->keyAt(2).isEmpty());
+        host.document.selectLabel(model->keyAt(1));
+        QCOMPARE(host.document.selectedLabel(), key(host.label(0, 2).id()));
+        QCOMPARE(host.document.selectedRow(), 1);
         QVERIFY(!model->setData(model->index(0), "bypass", MobileLabelModel::Text));
         QVERIFY(!model->insertRows(0, 1));
         QVERIFY(!model->removeRows(0, 1));

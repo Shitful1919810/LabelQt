@@ -125,6 +125,30 @@
 <context>
     <name>CanvasBottomBar</name>
     <message>
+        <source>Label</source>
+        <translation>Label</translation>
+    </message>
+    <message>
+        <source>Select</source>
+        <translation>Select</translation>
+    </message>
+    <message>
+        <source>Fit window</source>
+        <translation>Fit window</translation>
+    </message>
+    <message>
+        <source>Fit width</source>
+        <translation>Fit width</translation>
+    </message>
+    <message>
+        <source>Zoom out</source>
+        <translation>Zoom out</translation>
+    </message>
+    <message>
+        <source>Zoom in</source>
+        <translation>Zoom in</translation>
+    </message>
+    <message>
         <source>Zoom</source>
         <translation>Zoom</translation>
     </message>
@@ -700,6 +724,10 @@ Last error: %2</translation>
 <context>
     <name>ImageRenamePreviewWidget</name>
     <message>
+        <source>Keep the original extension. Missing pages use the matched file's extension.</source>
+        <translation>Keep the original extension. Missing pages use the matched file's extension.</translation>
+    </message>
+    <message>
         <source>Add to pending</source>
         <translation>Add to pending</translation>
     </message>
@@ -773,6 +801,54 @@ Last error: %2</translation>
 </context>
 <context>
     <name>MainWindow</name>
+    <message>
+        <source>Page labels: %1</source>
+        <translation>Page labels: %1</translation>
+    </message>
+    <message>
+        <source>Translation</source>
+        <translation>Translation</translation>
+    </message>
+    <message>
+        <source>Locate marker</source>
+        <translation>Locate marker</translation>
+    </message>
+    <message>
+        <source>Previous label</source>
+        <translation>Previous label</translation>
+    </message>
+    <message>
+        <source>Next label</source>
+        <translation>Next label</translation>
+    </message>
+    <message>
+        <source>%1 characters</source>
+        <translation>%1 characters</translation>
+    </message>
+    <message>
+        <source>Locate project...</source>
+        <translation>Locate project...</translation>
+    </message>
+    <message>
+        <source>Remove from recent projects</source>
+        <translation>Remove from recent projects</translation>
+    </message>
+    <message>
+        <source>Selection actions</source>
+        <translation>Selection actions</translation>
+    </message>
+    <message>
+        <source>%1 selected</source>
+        <translation>%1 selected</translation>
+    </message>
+    <message>
+        <source>Copy labels</source>
+        <translation>Copy labels</translation>
+    </message>
+    <message>
+        <source>Cut labels</source>
+        <translation>Cut labels</translation>
+    </message>
     <message>
         <source>Conflicting search shortcut disabled: %1</source>
         <translation>Conflicting search shortcut disabled: %1</translation>
@@ -1874,6 +1950,78 @@ Last error: %1</translation>
 <context>
     <name>PageOrderDialog</name>
     <message>
+        <source>Some image choices have not been added to pending. Discard these choices?</source>
+        <translation>Some image choices have not been added to pending. Discard these choices?</translation>
+    </message>
+    <message>
+        <source>Up</source>
+        <translation>Up</translation>
+    </message>
+    <message>
+        <source>Down</source>
+        <translation>Down</translation>
+    </message>
+    <message>
+        <source>Remove</source>
+        <translation>Remove</translation>
+    </message>
+    <message>
+        <source>Order</source>
+        <translation>Order</translation>
+    </message>
+    <message>
+        <source>Batch rename</source>
+        <translation>Batch rename</translation>
+    </message>
+    <message>
+        <source>Repair</source>
+        <translation>Repair</translation>
+    </message>
+    <message>
+        <source>Thumbnail size</source>
+        <translation>Thumbnail size</translation>
+    </message>
+    <message>
+        <source>Pages: %1</source>
+        <translation>Pages: %1</translation>
+    </message>
+    <message>
+        <source>Move to</source>
+        <translation>Move to</translation>
+    </message>
+    <message>
+        <source>Move</source>
+        <translation>Move</translation>
+    </message>
+    <message>
+        <source>Position: %1 / %2
+Original: %3
+Labels: %4</source>
+        <translation>Position: %1 / %2
+Original: %3
+Labels: %4</translation>
+    </message>
+    <message>
+        <source>List</source>
+        <translation>List</translation>
+    </message>
+    <message>
+        <source>Thumbnails</source>
+        <translation>Thumbnails</translation>
+    </message>
+    <message>
+        <source>Move to page...</source>
+        <translation>Move to page...</translation>
+    </message>
+    <message>
+        <source>First page after moving</source>
+        <translation>First page after moving</translation>
+    </message>
+    <message>
+        <source>Remove %1 pages and %2 labels from this project? Image files will not be deleted.</source>
+        <translation>Remove %1 pages and %2 labels from this project? Image files will not be deleted.</translation>
+    </message>
+    <message>
         <source>All pages</source>
         <translation>All pages</translation>
     </message>
@@ -1898,10 +2046,6 @@ Last error: %1</translation>
         <translation>Clear selected pending operations</translation>
     </message>
     <message>
-        <source>Issues</source>
-        <translation>Issues</translation>
-    </message>
-    <message>
         <source>Match in folder</source>
         <translation>Match in folder</translation>
     </message>
@@ -1914,16 +2058,8 @@ Last error: %1</translation>
         <translation>No matching images selected.</translation>
     </message>
     <message>
-        <source>Pending</source>
-        <translation>Pending</translation>
-    </message>
-    <message>
         <source>Pending operations</source>
         <translation>Pending operations</translation>
-    </message>
-    <message>
-        <source>Pending: %1</source>
-        <translation>Pending: %1</translation>
     </message>
     <message>
         <source>Redo draft edit</source>
@@ -2051,6 +2187,10 @@ Last error: %1</translation>
 </context>
 <context>
     <name>PreferenceDialog</name>
+    <message>
+        <source>Image review: hold to compare</source>
+        <translation>Image review: hold to compare</translation>
+    </message>
     <message>
         <source>Advanced</source>
         <translation>Advanced</translation>
@@ -2731,6 +2871,38 @@ Last error: %1</translation>
 <context>
     <name>ProjectMergeDialog</name>
     <message>
+        <source>Conflicting pages</source>
+        <translation>Conflicting pages</translation>
+    </message>
+    <message>
+        <source>Use source</source>
+        <translation>Use source</translation>
+    </message>
+    <message>
+        <source>Next unconfirmed</source>
+        <translation>Next unconfirmed</translation>
+    </message>
+    <message>
+        <source>Continue to page order</source>
+        <translation>Continue to page order</translation>
+    </message>
+    <message>
+        <source>Automatic: %1    Confirmed: %2    Unconfirmed: %3</source>
+        <translation>Automatic: %1    Confirmed: %2    Unconfirmed: %3</translation>
+    </message>
+    <message>
+        <source>Unconfirmed</source>
+        <translation>Unconfirmed</translation>
+    </message>
+    <message>
+        <source>Use A</source>
+        <translation>Use A</translation>
+    </message>
+    <message>
+        <source>Use B</source>
+        <translation>Use B</translation>
+    </message>
+    <message>
         <source>Preview candidate</source>
         <translation>Preview candidate</translation>
     </message>
@@ -2794,6 +2966,10 @@ Last error: %1</translation>
 </context>
 <context>
     <name>ProofreadChangesDialog</name>
+    <message>
+        <source>Inline diff</source>
+        <translation>Inline diff</translation>
+    </message>
     <message>
         <source>Comment</source>
         <translation>Comment</translation>
@@ -3466,6 +3642,18 @@ Missing images: %2</translation>
 <context>
     <name>ProjectSearchPanel</name>
     <message>
+        <source>Find in project</source>
+        <translation>Find in project</translation>
+    </message>
+    <message>
+        <source>Select all</source>
+        <translation>Select all</translation>
+    </message>
+    <message>
+        <source>Selected: %1 / %2 labels</source>
+        <translation>Selected: %1 / %2 labels</translation>
+    </message>
+    <message>
         <source>Filters</source>
         <translation>Filters</translation>
     </message>
@@ -3928,6 +4116,10 @@ Missing images: %2</translation>
 <context>
     <name>Main</name>
     <message>
+        <source>Share</source>
+        <translation>Share</translation>
+    </message>
+    <message>
         <source>About</source>
         <translation>About</translation>
     </message>
@@ -4038,10 +4230,6 @@ Missing images: %2</translation>
     <message>
         <source>Next page</source>
         <translation>Next page</translation>
-    </message>
-    <message>
-        <source>Note</source>
-        <translation>Note</translation>
     </message>
     <message>
         <source>Note for the selected label or current page</source>
@@ -4551,6 +4739,26 @@ Missing images: %2</translation>
 <context>
     <name>WorkspaceBrowser</name>
     <message>
+        <source>Find project</source>
+        <translation>Find project</translation>
+    </message>
+    <message>
+        <source>Sort projects</source>
+        <translation>Sort projects</translation>
+    </message>
+    <message>
+        <source>Recently edited</source>
+        <translation>Recently edited</translation>
+    </message>
+    <message>
+        <source>Project name</source>
+        <translation>Project name</translation>
+    </message>
+    <message>
+        <source>No matches</source>
+        <translation>No matches</translation>
+    </message>
+    <message>
         <source>No local projects</source>
         <translation>No local projects</translation>
     </message>
@@ -4576,6 +4784,14 @@ Missing images: %2</translation>
 </context>
 <context>
     <name>InspectionPanel</name>
+    <message>
+        <source>Add note</source>
+        <translation>Add note</translation>
+    </message>
+    <message>
+        <source>No active review</source>
+        <translation>No active review</translation>
+    </message>
     <message>
         <source>Clear search</source>
         <translation>Clear search</translation>
@@ -4889,6 +5105,18 @@ Missing images: %2</translation>
 <context>
     <name>ImageReviewPage</name>
     <message>
+        <source>Add result images</source>
+        <translation>Add result images</translation>
+    </message>
+    <message>
+        <source>Add original images</source>
+        <translation>Add original images</translation>
+    </message>
+    <message>
+        <source>Hold for result</source>
+        <translation>Hold for result</translation>
+    </message>
+    <message>
         <source>Sync pan and zoom</source>
         <translation>Sync pan and zoom</translation>
     </message>
@@ -4938,6 +5166,10 @@ Missing images: %2</translation>
 <context>
     <name>labelqt::services::ImageReviewSession</name>
     <message>
+        <source>Cannot save the image review position.</source>
+        <translation>Cannot save the image review position.</translation>
+    </message>
+    <message>
         <source>Cannot read the image source.</source>
         <translation>Cannot read the image source.</translation>
     </message>
@@ -4980,12 +5212,16 @@ Missing images: %2</translation>
 <context>
     <name>labelqt::mobile::MobileImageReview</name>
     <message>
-        <source>Close the current review before removing this image pack.</source>
-        <translation>Close the current review before removing this image pack.</translation>
+        <source>Clear the image sources before removing this image pack.</source>
+        <translation>Clear the image sources before removing this image pack.</translation>
     </message>
 </context>
 <context>
     <name>ReviewSources</name>
+    <message>
+        <source>Clear sources</source>
+        <translation>Clear sources</translation>
+    </message>
     <message>
         <source>A  Original</source>
         <translation>A  Original</translation>
@@ -5028,6 +5264,115 @@ Missing images: %2</translation>
     <message>
         <source>Image pack for review</source>
         <translation>Image pack for review</translation>
+    </message>
+</context>
+<context>
+    <name>WorkspaceShell</name>
+    <message>
+        <source>Edit</source>
+        <translation>Edit</translation>
+    </message>
+    <message>
+        <source>%1 (missing)</source>
+        <translation>%1 (missing)</translation>
+    </message>
+    <message>
+        <source>Open</source>
+        <translation>Open</translation>
+    </message>
+    <message>
+        <source>Undo</source>
+        <translation>Undo</translation>
+    </message>
+    <message>
+        <source>Redo</source>
+        <translation>Redo</translation>
+    </message>
+    <message>
+        <source>Pages</source>
+        <translation>Pages</translation>
+    </message>
+    <message>
+        <source>Find</source>
+        <translation>Find</translation>
+    </message>
+    <message>
+        <source>Compare</source>
+        <translation>Compare</translation>
+    </message>
+    <message>
+        <source>Preferences</source>
+        <translation>Preferences</translation>
+    </message>
+    <message>
+        <source>Changes</source>
+        <translation>Changes</translation>
+    </message>
+    <message>
+        <source>Recent projects</source>
+        <translation>Recent projects</translation>
+    </message>
+    <message>
+        <source>No recent projects</source>
+        <translation>No recent projects</translation>
+    </message>
+    <message>
+        <source>Proofreading</source>
+        <translation>Proofreading</translation>
+    </message>
+    <message>
+        <source>Scripts</source>
+        <translation>Scripts</translation>
+    </message>
+</context>
+<context>
+    <name>WorkspaceNavigation</name>
+    <message>
+        <source>Find</source>
+        <translation>Find</translation>
+    </message>
+</context>
+<context>
+    <name>PageRepairPanel</name>
+    <message>
+        <source>Missing pages</source>
+        <translation>Missing pages</translation>
+    </message>
+    <message>
+        <source>Match in folder...</source>
+        <translation>Match in folder...</translation>
+    </message>
+    <message>
+        <source>Assign image...</source>
+        <translation>Assign image...</translation>
+    </message>
+    <message>
+        <source>Current image</source>
+        <translation>Current image</translation>
+    </message>
+    <message>
+        <source>Selected source</source>
+        <translation>Selected source</translation>
+    </message>
+    <message>
+        <source>Add to pending</source>
+        <translation>Add to pending</translation>
+    </message>
+    <message>
+        <source>Only image references will change.</source>
+        <translation>Only image references will change.</translation>
+    </message>
+    <message>
+        <source>No missing images</source>
+        <translation>No missing images</translation>
+    </message>
+    <message>
+        <source>Not selected</source>
+        <translation>Not selected</translation>
+    </message>
+    <message>
+        <source>Missing: %1   Selected: %2   Pending: %3</source>
+        <translation>Missing: %1   Selected: %2   Pending: %3</translation>
     </message>
 </context>
 </TS>

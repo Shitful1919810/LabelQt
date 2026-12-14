@@ -37,7 +37,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.regex.Pattern;
 
 /**
- * Platform transport only; archive/TXT validation and workspace publication belong to C++ services.
+ * Platform lifecycle and transport only; archive/TXT validation and workspace publication belong to C++ services.
  *
  * Packaging contract (owned by the Android build integration):
  * - Activity: org.labelqt.mobile.LabelQtActivity, singleTop, narrow archive/TXT VIEW/SEND filters.
@@ -88,6 +88,7 @@ public class LabelQtActivity extends QtActivity {
 
     // Main-looper-owned, process-scoped transport; neither workers nor native code own an Activity.
     private static volatile BridgeState state;
+    private DisplayRefreshController refreshController;
     private boolean resumed;
     private boolean intentHandled;
     private boolean pickerOpen;
@@ -103,6 +104,7 @@ public class LabelQtActivity extends QtActivity {
         intentHandled = savedInstanceState != null && savedInstanceState.getBoolean(SAVED_HANDLED);
         pickerOpen = savedInstanceState != null && savedInstanceState.getBoolean(SAVED_PICKER);
         super.onCreate(savedInstanceState);
+        refreshController = new DisplayRefreshController(this);
         if (!intentHandled) {
             intentHandled = true;
             receiveIntent(getIntent(), false);
@@ -128,6 +130,7 @@ public class LabelQtActivity extends QtActivity {
     public void onResume() {
         super.onResume();
         resumed = true;
+        refreshController.start();
         state.activity = new WeakReference<>(this);
         state.flush();
     }
@@ -135,6 +138,7 @@ public class LabelQtActivity extends QtActivity {
     @Override
     public void onPause() {
         resumed = false;
+        refreshController.stop();
         super.onPause();
     }
 

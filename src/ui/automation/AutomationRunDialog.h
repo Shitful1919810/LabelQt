@@ -4,6 +4,7 @@
 #include <QString>
 
 class QLabel;
+class QProgressBar;
 class QPushButton;
 class QTextEdit;
 
@@ -29,6 +30,7 @@ protected:
 private:
     void appendText(const QString& text, const QColor& color);
 
+    QProgressBar* m_activity{nullptr};
     QLabel* m_statusLabel{nullptr};
     QTextEdit* m_logEdit{nullptr};
     QPushButton* m_cancelButton{nullptr};

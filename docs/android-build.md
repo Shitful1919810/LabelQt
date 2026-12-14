@@ -127,6 +127,51 @@ ZIP 条目、工程图片引用和工作区内部的链接仍被拒绝。若旧�
 “传输路径中不允许包含链接：/data/user/0/org.labelqt.mobile/files”，请覆盖安装修正后的 APK；
 无需申请全部文件访问权限，也不必卸载或清除现有数据。
 
+## 优化版与真机帧率基准
+
+沿用上面的 SDK 环境变量，单独构建测试 APK：
+
+```bash
+cmake --preset android-arm64-relwithdebinfo
+cmake --build --preset android-arm64-relwithdebinfo --parallel 8
+"$ANDROID_SDK_ROOT/platform-tools/adb" install -r build/android/arm64-relwithdebinfo/src/mobile/android-build/LabelQtMobile.apk
+```
+
+原生代码和 QML 缓存生成的 C++ 按 `RelWithDebInfo` 优化，未剥离的原生库留在构建目录。
+Qt 部署仍使用 Gradle Debug 变体，便于使用同一台电脑的调试签名覆盖安装和执行 `run-as`。
+这不是正式发行包。若提示签名不匹配，**不要卸载或清除数据**；先导出重要工程，核对签名。
+比较编译优化的影响时，分别安装本次源码的 Debug 和优化包并保持同一刷新率策略。
+
+### 同一 APK 对照
+
+只需安装优化包即可测试手感，默认启用自动高刷请求。量化对比需开启 USB 调试、授权本机，
+用专用测试设备：采集会清空并临时开启**整机** SurfaceFlinger 时间统计，不要与其他测帧任务同时运行。
+脚本使用 SDK 中的 adb，也可在子命令前加 `--adb /path/to/adb`、`--serial SERIAL`。
+
+1. 关闭录屏，固定系统刷新率设置和省电模式，保持相近温度。同一工程、同一页、同一缩放，图片加载后先操作几秒预热。
+2. 运行 `python scripts/android_benchmark.py mode system`，按 Home 再回到应用，暂时不请求高刷。
+3. 运行 `python scripts/android_benchmark.py capture pan`。准备时间 3 秒，看到 GO 后连续操作 15 秒直到 STOP。脚本不注入触摸，也不切换工程。
+4. 运行 `python scripts/android_benchmark.py mode auto`，再次按 Home 并返回，重复采集。**最后留在 auto**。切换仅限调试包，使用应用私有缓存标记，不改系统刷新率设置。
+5. 每组至少三次，交替测试，取各项的中位数。真机基准以同设备的 system 组为准；不同型号或场景不混算。
+
+| 场景参数 | 持续动作 |
+| --- | --- |
+| `pan` | 图片页用浏览工具放大至约 2 倍，在图中央来回平移，不触发翻页 |
+| `pinch` | 同一页反复双指缩放，尽量保持相同节奏和范围 |
+| `review` | 固定图校的单双栏和标签开关，放大后拖动画面 |
+| `scroll` | 同一份长标签列表往返滚动 |
+
+结果在 `build/android/benchmarks/`。仅保存机型、API、时间、场景、刷新率提示和应用帧统计，不保存整机日志、截图或工程内容。
+`last_refresh_hint` 是本进程最近一次调试日志；`requested_hz` 为应用请求（0 代表无请求），
+`reported_hz` 是当时的系统报告，不是测得的应用 FPS。缺失或策略不符时先回到前台核对。
+`estimated_fps` 由 LabelQt SurfaceView 呈现间隔直方图估算，毫秒分桶会有误差；
+重点看 `p95_ms`、`p99_ms` 是否变小，勿以静止画面或手势停顿推算掉帧率。
+若系统不提供有效区间、采样覆盖不到八成时长或进程重启，脚本会报错，不用系统刷新率顶替。ADB 断连导致清理失败时，
+重连后执行 `adb shell dumpsys SurfaceFlinger --timestats -disable`。
+
+参考：[Android 窗口刷新率提示](https://developer.android.com/reference/android/view/WindowManager.LayoutParams#preferredRefreshRate)、
+[SurfaceFlinger 帧间隔统计](https://developer.android.com/games/optimize/vitals/slow-session)。
+
 ## 开发验证
 
 安装主机 Qt >= 6.9 的 Quick / QuickControls2 / Svg / LinguistTools / Test 和 libarchive 开发包：
@@ -167,7 +212,7 @@ QQ 各版本、厂商 ROM、软键盘和后台回收行为。
 
 ### 图校 G0 / G1 / G1.5
 
-在竖屏、低矮横屏和平板上检查页码弹窗、配对状态和外观；平板切换单双栏，手机按住对照时切后台、松开及翻页，
+在竖屏、低矮横屏和平板上检查页码弹窗、配对状态和外观；从校对页进入图校，点“添加成图”选源。检查左右滑动、放大后边缘再次起手、捏合取消与短拖回弹；平板切换单双栏后退回、杀进程重进，核对图源、页、焦点和常显面。手机按住对照时切后台、松开及翻页，
 检查图像焦点、倍率和系统安全区。多份 TXT、长文件名和放大字体下检查单行操作栏是否遮挡画布。
 
 先从首页导入两份纯图包，确认没有新增工程，再从工程菜单选择图源。测试 QQ 冷启动、连续打开、取消后重投、
@@ -209,7 +254,7 @@ QQ 各版本、厂商 ROM、软键盘和后台回收行为。
 3. “浏览”模式平移/缩放并点选标记；“添加”模式点图像增加标签；“移动”模式拖动已选标记。
 4. 在底部修改文本和分组，用顶部撤销/重做；“标签”页提供文本列表，菜单可筛选分组。
 5. “校对”页开始轮次，编辑正文后查看差异、添加页面或标签批注，完成后结束轮次。
-6. 菜单“分享 ZIP”确认或修改文件名，确定后保存本机副本，再从固定快照生成 ZIP 并打开分享面板；选择 QQ 或其他接收应用。
+6. 顶栏分享面板的“分享 ZIP”确认或修改文件名，确定后保存本机副本，再从固定快照生成 ZIP 并打开分享面板；选择 QQ 或其他接收应用。
 7. 接收方下载后通过文件管理器导入。若 QQ 没有把 LabelQt 列为打开方式，先保存文件再用 LabelQt 的系统选择器导入。
 
 ## 发布前门槛

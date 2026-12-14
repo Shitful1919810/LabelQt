@@ -33,10 +33,12 @@ public:
                               double opacity, int maxLineCharacters, QGraphicsItem* parent = nullptr);
 
     QRectF boundingRect() const override;
+    void placeInViewport(const QRectF& viewport, QPointF marker);
     void paint(QPainter* painter, const QStyleOptionGraphicsItem* option, QWidget* widget) override;
 
 private:
     void rebuildDocument();
+    QRectF m_bounds;
 
     int m_displayNumber;
     QString m_text;

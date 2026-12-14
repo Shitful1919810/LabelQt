@@ -16,17 +16,16 @@ constexpr int narrowViewportMinimumWidth = 24;
 }
 
 ViewportFittedTableColumns::ViewportFittedTableColumns(QTableView* tableView, QVector<Column> columns, QObject* parent)
-    : QObject(parent), m_tableView(tableView), m_columns(std::move(columns))
+    : QObject(parent), m_tableView(tableView), m_specs(std::move(columns))
 {
-    if (m_tableView == nullptr || m_tableView->horizontalHeader() == nullptr || m_columns.isEmpty()) {
+    if (m_tableView == nullptr || m_tableView->horizontalHeader() == nullptr || m_specs.isEmpty()) {
         return;
     }
 
     QHeaderView* header = m_tableView->horizontalHeader();
     header->setStretchLastSection(false);
     header->setSectionsMovable(false);
-    header->setSectionResizeMode(QHeaderView::Interactive);
-    header->setSectionResizeMode(m_columns.last().logicalIndex, QHeaderView::Fixed);
+    refreshVisibleColumns();
     header->setMinimumSectionSize(narrowViewportMinimumWidth);
     m_tableView->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
     m_tableView->installEventFilter(this);
@@ -53,6 +52,45 @@ ViewportFittedTableColumns::~ViewportFittedTableColumns()
         disconnect(m_model, nullptr, this, nullptr);
 }
 
+void ViewportFittedTableColumns::refreshVisibleColumns()
+{
+    auto* header = m_tableView->horizontalHeader();
+    m_columns.clear();
+    for (const auto& spec : m_specs) {
+        if (!header->isSectionHidden(spec.logicalIndex))
+            m_columns.append(spec);
+    }
+    header->setSectionResizeMode(QHeaderView::Interactive);
+    if (!m_columns.isEmpty())
+        header->setSectionResizeMode(m_columns.last().logicalIndex, QHeaderView::Fixed);
+}
+
+void ViewportFittedTableColumns::setColumnVisible(int logicalIndex, bool visible)
+{
+    const bool hidden = !visible;
+    if (!m_tableView || m_tableView->isColumnHidden(logicalIndex) == hidden)
+        return;
+
+    {
+        // Hiding a section emits a zero-width resize, not a user drag.
+        const QSignalBlocker blocker(m_tableView->horizontalHeader());
+        m_tableView->setColumnHidden(logicalIndex, hidden);
+        refreshVisibleColumns();
+    }
+    fitToViewport();
+}
+
+QVector<int> ViewportFittedTableColumns::visibleWidths(QVector<int> previous) const
+{
+    if (m_tableView) {
+        for (const auto& column : m_columns) {
+            if (column.logicalIndex >= 0 && column.logicalIndex < previous.size())
+                previous[column.logicalIndex] = m_tableView->columnWidth(column.logicalIndex);
+        }
+    }
+    return previous;
+}
+
 void ViewportFittedTableColumns::fitToViewport()
 {
     if (m_isBalancing || m_tableView == nullptr || m_tableView->horizontalHeader() == nullptr || m_columns.isEmpty()) {
@@ -71,7 +109,7 @@ void ViewportFittedTableColumns::fitToViewport()
         widths.append(currentColumnWidth(column));
     }
 
-    const int minimumTotal = minimumWidthExcept(-1);
+    const int minimumTotal = minimumWidth();
     if (viewportWidth >= minimumTotal) {
         QVector<int> stretchIndexes;
         stretchIndexes.reserve(m_columns.size());
@@ -85,43 +123,42 @@ void ViewportFittedTableColumns::fitToViewport()
         }
 
         int remainingWidth = viewportWidth;
+        int remainingMinimum = minimumTotal;
         for (int i = 0; i < m_columns.size(); ++i) {
             if (stretchIndexes.contains(i)) {
                 continue;
             }
 
-            const int maximumWidth = std::max(m_columns.at(i).minimumWidth,
-                                              remainingWidth - minimumWidthExcept(i) + m_columns.at(i).minimumWidth);
-            widths[i] = std::clamp(widths.at(i), m_columns.at(i).minimumWidth, maximumWidth);
+            const int minimum = m_columns.at(i).minimumWidth;
+            remainingMinimum -= minimum;
+            widths[i] = std::clamp(widths.at(i), minimum, remainingWidth - remainingMinimum);
             remainingWidth -= widths.at(i);
         }
 
-        const int stretchDefaultTotal = std::max(
-            1, std::accumulate(stretchIndexes.cbegin(), stretchIndexes.cend(), 0,
-                               [this](int total, int index) { return total + m_columns.at(index).defaultWidth; }));
-        int assignedStretchWidth = 0;
-        for (int i = 0; i < stretchIndexes.size(); ++i) {
-            const int stretchIndex = stretchIndexes.at(i);
-            widths[stretchIndex] = std::max(m_columns.at(stretchIndex).minimumWidth,
-                                            remainingWidth * m_columns.at(stretchIndex).defaultWidth /
-                                                stretchDefaultTotal);
-            assignedStretchWidth += widths.at(stretchIndex);
-        }
-        const int leftover = remainingWidth - assignedStretchWidth;
-        if (!stretchIndexes.isEmpty()) {
-            const int stretchIndex = stretchIndexes.first();
-            widths[stretchIndex] = std::max(m_columns.at(stretchIndex).minimumWidth, widths.at(stretchIndex) + leftover);
+        // Reserve each remaining minimum before assigning the weighted share.
+        int weight = std::accumulate(stretchIndexes.cbegin(), stretchIndexes.cend(), 0,
+                                     [this](int total, int i) { return total + m_columns.at(i).defaultWidth; });
+        for (const int i : std::as_const(stretchIndexes)) {
+            const auto& column = m_columns.at(i);
+            remainingMinimum -= column.minimumWidth;
+            const int share = remainingWidth * column.defaultWidth / std::max(1, weight);
+            widths[i] = std::clamp(share, column.minimumWidth, remainingWidth - remainingMinimum);
+            remainingWidth -= widths.at(i);
+            weight -= column.defaultWidth;
         }
     }
     else {
-        const int defaultsTotal = std::max(1, defaultWidthSum());
-        int assignedWidth = 0;
+        int weight = defaultWidthSum();
+        int remaining = viewportWidth;
         for (int i = 0; i < m_columns.size(); ++i) {
-            widths[i] =
-                std::max(narrowViewportMinimumWidth, viewportWidth * m_columns.at(i).defaultWidth / defaultsTotal);
-            assignedWidth += widths.at(i);
+            const auto& column = m_columns.at(i);
+            const int reserved = narrowViewportMinimumWidth * (static_cast<int>(m_columns.size()) - i - 1);
+            const int share = remaining * column.defaultWidth / std::max(1, weight);
+            widths[i] = std::clamp(share, narrowViewportMinimumWidth,
+                                   std::max(narrowViewportMinimumWidth, remaining - reserved));
+            remaining -= widths.at(i);
+            weight -= column.defaultWidth;
         }
-        widths[0] = std::max(narrowViewportMinimumWidth, widths.at(0) + viewportWidth - assignedWidth);
     }
 
     const QSignalBlocker blocker(header);
@@ -148,20 +185,13 @@ void ViewportFittedTableColumns::rebalanceFromSectionResize(int logicalIndex, in
     const Column& currentColumn = m_columns.at(configIndex);
     const Column& neighborColumn = m_columns.at(configIndex + 1);
     const int neighborOldSize = header->sectionSize(neighborColumn.logicalIndex);
-    const int requestedDelta = newSize - oldSize;
 
-    int currentSize = newSize;
-    int neighborSize = neighborOldSize - requestedDelta;
-    if (neighborSize < neighborColumn.minimumWidth) {
-        const int allowedDelta = neighborOldSize - neighborColumn.minimumWidth;
-        currentSize = oldSize + allowedDelta;
-        neighborSize = neighborColumn.minimumWidth;
-    }
-    if (currentSize < currentColumn.minimumWidth) {
-        const int allowedDelta = oldSize - currentColumn.minimumWidth;
-        currentSize = currentColumn.minimumWidth;
-        neighborSize = neighborOldSize + allowedDelta;
-    }
+    const int combined = oldSize + neighborOldSize;
+    // At narrow widths the fitted pair may already be below its normal minima.
+    const int lower = std::min(oldSize, currentColumn.minimumWidth);
+    const int upper = combined - std::min(neighborOldSize, neighborColumn.minimumWidth);
+    const int currentSize = std::clamp(newSize, lower, upper);
+    const int neighborSize = combined - currentSize;
 
     const QSignalBlocker blocker(header);
     m_isBalancing = true;
@@ -248,14 +278,11 @@ int ViewportFittedTableColumns::columnConfigIndex(int logicalIndex) const
     return -1;
 }
 
-int ViewportFittedTableColumns::minimumWidthExcept(int excludedConfigIndex) const
+int ViewportFittedTableColumns::minimumWidth() const
 {
     int width = 0;
-    for (int i = 0; i < m_columns.size(); ++i) {
-        if (i != excludedConfigIndex) {
-            width += m_columns.at(i).minimumWidth;
-        }
-    }
+    for (const auto& column : m_columns)
+        width += column.minimumWidth;
     return width;
 }
 

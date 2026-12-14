@@ -4,7 +4,7 @@
 
 class QToolButton;
 
-namespace reviewui {
+namespace workspaceui {
 
 QIcon icon(const QString& name, const QPalette& palette);
 QToolButton* tool(QWidget* parent, const QString& name, const QString& text, bool caption = false);
@@ -18,4 +18,4 @@ protected:
     void paintEvent(QPaintEvent*) override;
 };
 
-} // namespace reviewui
+} // namespace workspaceui

@@ -12,9 +12,21 @@
 #include <algorithm>
 
 namespace labelqt::mobile {
+void MobileWorkspaceController::filterHome(const QString& query, bool byName)
+{
+    m_homeProjects.setFilterFixedString(query.trimmed());
+    m_homeProjects.setSortRole(byName ? MobileWorkspaceModel::TitleRole : MobileWorkspaceModel::ModifiedRole);
+    m_homeProjects.sort(0, byName ? Qt::AscendingOrder : Qt::DescendingOrder);
+}
+
 MobileWorkspaceController::MobileWorkspaceController(MobileDocument& document, QString root, QObject* parent)
     : QObject(parent), m_document(document), m_root(std::move(root))
 {
+    m_homeProjects.setSourceModel(&m_workspaces);
+    m_homeProjects.setFilterRole(MobileWorkspaceModel::TitleRole);
+    m_homeProjects.setFilterCaseSensitivity(Qt::CaseInsensitive);
+    m_homeProjects.setSortLocaleAware(true);
+    filterHome({}, false);
     connect(&document.controller(), &services::ProjectController::storageChanged, this, [this] {
         m_workspaces.refreshSavedTime(m_document.controller().project().filePath());
         refreshActiveReview();

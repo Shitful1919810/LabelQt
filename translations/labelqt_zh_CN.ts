@@ -125,6 +125,30 @@
 <context>
     <name>CanvasBottomBar</name>
     <message>
+        <source>Label</source>
+        <translation>标签</translation>
+    </message>
+    <message>
+        <source>Select</source>
+        <translation>选区</translation>
+    </message>
+    <message>
+        <source>Fit window</source>
+        <translation>适应窗口</translation>
+    </message>
+    <message>
+        <source>Fit width</source>
+        <translation>适应宽度</translation>
+    </message>
+    <message>
+        <source>Zoom out</source>
+        <translation>缩小</translation>
+    </message>
+    <message>
+        <source>Zoom in</source>
+        <translation>放大</translation>
+    </message>
+    <message>
         <source>Zoom</source>
         <translation>缩放</translation>
     </message>
@@ -699,6 +723,10 @@ Last error: %2</source>
 <context>
     <name>ImageRenamePreviewWidget</name>
     <message>
+        <source>Keep the original extension. Missing pages use the matched file's extension.</source>
+        <translation>保留原扩展名。缺图页使用匹配文件的扩展名。</translation>
+    </message>
+    <message>
         <source>Add to pending</source>
         <translation>加入待处理</translation>
     </message>
@@ -771,6 +799,54 @@ Last error: %2</source>
 </context>
 <context>
     <name>MainWindow</name>
+    <message>
+        <source>Page labels: %1</source>
+        <translation>本页标签  %1</translation>
+    </message>
+    <message>
+        <source>Translation</source>
+        <translation>编辑译文</translation>
+    </message>
+    <message>
+        <source>Locate marker</source>
+        <translation>定位标记</translation>
+    </message>
+    <message>
+        <source>Previous label</source>
+        <translation>上一条</translation>
+    </message>
+    <message>
+        <source>Next label</source>
+        <translation>下一条</translation>
+    </message>
+    <message>
+        <source>%1 characters</source>
+        <translation>%1 字</translation>
+    </message>
+    <message>
+        <source>Locate project...</source>
+        <translation>重新定位工程…</translation>
+    </message>
+    <message>
+        <source>Remove from recent projects</source>
+        <translation>从最近工程移除</translation>
+    </message>
+    <message>
+        <source>Selection actions</source>
+        <translation>选中项操作</translation>
+    </message>
+    <message>
+        <source>%1 selected</source>
+        <translation>已选 %1 条</translation>
+    </message>
+    <message>
+        <source>Copy labels</source>
+        <translation>复制标签</translation>
+    </message>
+    <message>
+        <source>Cut labels</source>
+        <translation>剪切标签</translation>
+    </message>
     <message>
         <source>Conflicting search shortcut disabled: %1</source>
         <translation>已停用冲突的查找快捷键：%1</translation>
@@ -1865,6 +1941,78 @@ Last error: %1</source>
 <context>
     <name>PageOrderDialog</name>
     <message>
+        <source>Some image choices have not been added to pending. Discard these choices?</source>
+        <translation>还有选中的图片未加入待处理。要放弃这些选择吗？</translation>
+    </message>
+    <message>
+        <source>Up</source>
+        <translation>上移</translation>
+    </message>
+    <message>
+        <source>Down</source>
+        <translation>下移</translation>
+    </message>
+    <message>
+        <source>Remove</source>
+        <translation>移除</translation>
+    </message>
+    <message>
+        <source>Order</source>
+        <translation>页序</translation>
+    </message>
+    <message>
+        <source>Batch rename</source>
+        <translation>批量改名</translation>
+    </message>
+    <message>
+        <source>Repair</source>
+        <translation>修复缺图</translation>
+    </message>
+    <message>
+        <source>Thumbnail size</source>
+        <translation>缩略图大小</translation>
+    </message>
+    <message>
+        <source>Pages: %1</source>
+        <translation>共 %1 页</translation>
+    </message>
+    <message>
+        <source>Move to</source>
+        <translation>移至第</translation>
+    </message>
+    <message>
+        <source>Move</source>
+        <translation>移动</translation>
+    </message>
+    <message>
+        <source>Position: %1 / %2
+Original: %3
+Labels: %4</source>
+        <translation>当前位置：%1 / %2
+原顺序：%3
+标签：%4 条</translation>
+    </message>
+    <message>
+        <source>List</source>
+        <translation>列表</translation>
+    </message>
+    <message>
+        <source>Thumbnails</source>
+        <translation>缩略图</translation>
+    </message>
+    <message>
+        <source>Move to page...</source>
+        <translation>移至页码…</translation>
+    </message>
+    <message>
+        <source>First page after moving</source>
+        <translation>移动后的起始页码</translation>
+    </message>
+    <message>
+        <source>Remove %1 pages and %2 labels from this project? Image files will not be deleted.</source>
+        <translation>从工程移除 %1 页和 %2 个标签？不会删除图片文件。</translation>
+    </message>
+    <message>
         <source>All pages</source>
         <translation>全部页面</translation>
     </message>
@@ -1889,10 +2037,6 @@ Last error: %1</source>
         <translation>清除选中页的待处理操作</translation>
     </message>
     <message>
-        <source>Issues</source>
-        <translation>有问题</translation>
-    </message>
-    <message>
         <source>Match in folder</source>
         <translation>在文件夹中匹配</translation>
     </message>
@@ -1905,16 +2049,8 @@ Last error: %1</source>
         <translation>未选择匹配的图片。</translation>
     </message>
     <message>
-        <source>Pending</source>
-        <translation>待处理</translation>
-    </message>
-    <message>
         <source>Pending operations</source>
         <translation>待处理操作</translation>
-    </message>
-    <message>
-        <source>Pending: %1</source>
-        <translation>待处理：%1 页</translation>
     </message>
     <message>
         <source>Redo draft edit</source>
@@ -2042,6 +2178,10 @@ Last error: %1</source>
 </context>
 <context>
     <name>PreferenceDialog</name>
+    <message>
+        <source>Image review: hold to compare</source>
+        <translation>图校：按住对照</translation>
+    </message>
     <message>
         <source>Advanced</source>
         <translation>高级</translation>
@@ -2722,6 +2862,38 @@ Last error: %1</source>
 <context>
     <name>ProjectMergeDialog</name>
     <message>
+        <source>Conflicting pages</source>
+        <translation>冲突页</translation>
+    </message>
+    <message>
+        <source>Use source</source>
+        <translation>采用来源</translation>
+    </message>
+    <message>
+        <source>Next unconfirmed</source>
+        <translation>下一未确认页</translation>
+    </message>
+    <message>
+        <source>Continue to page order</source>
+        <translation>继续调整页序</translation>
+    </message>
+    <message>
+        <source>Automatic: %1    Confirmed: %2    Unconfirmed: %3</source>
+        <translation>自动合并：%1    已确认：%2    未确认：%3</translation>
+    </message>
+    <message>
+        <source>Unconfirmed</source>
+        <translation>未确认</translation>
+    </message>
+    <message>
+        <source>Use A</source>
+        <translation>采用 A</translation>
+    </message>
+    <message>
+        <source>Use B</source>
+        <translation>采用 B</translation>
+    </message>
+    <message>
         <source>Preview candidate</source>
         <translation>预览候选来源</translation>
     </message>
@@ -2782,6 +2954,10 @@ Last error: %1</source>
 </context>
 <context>
     <name>ProofreadChangesDialog</name>
+    <message>
+        <source>Inline diff</source>
+        <translation>行内对比</translation>
+    </message>
     <message>
         <source>Comment</source>
         <translation>批注</translation>
@@ -3453,6 +3629,18 @@ Missing images: %2</source>
 <context>
     <name>ProjectSearchPanel</name>
     <message>
+        <source>Find in project</source>
+        <translation>工程内查找</translation>
+    </message>
+    <message>
+        <source>Select all</source>
+        <translation>全选</translation>
+    </message>
+    <message>
+        <source>Selected: %1 / %2 labels</source>
+        <translation>已选 %1 处 · %2 个标签</translation>
+    </message>
+    <message>
         <source>Filters</source>
         <translation>筛选</translation>
     </message>
@@ -3534,7 +3722,7 @@ Missing images: %2</source>
     </message>
     <message>
         <source>Preview replacements...</source>
-        <translation>预览全部替换…</translation>
+        <translation>预览替换…</translation>
     </message>
     <message>
         <source>Previous match</source>
@@ -3915,6 +4103,10 @@ Missing images: %2</source>
 <context>
     <name>Main</name>
     <message>
+        <source>Share</source>
+        <translation>分享</translation>
+    </message>
+    <message>
         <source>About</source>
         <translation>关于</translation>
     </message>
@@ -4025,10 +4217,6 @@ Missing images: %2</source>
     <message>
         <source>Next page</source>
         <translation>下一页</translation>
-    </message>
-    <message>
-        <source>Note</source>
-        <translation>批注</translation>
     </message>
     <message>
         <source>Note for the selected label or current page</source>
@@ -4538,6 +4726,26 @@ Missing images: %2</source>
 <context>
     <name>WorkspaceBrowser</name>
     <message>
+        <source>Find project</source>
+        <translation>查找工程</translation>
+    </message>
+    <message>
+        <source>Sort projects</source>
+        <translation>工程排序</translation>
+    </message>
+    <message>
+        <source>Recently edited</source>
+        <translation>最近编辑</translation>
+    </message>
+    <message>
+        <source>Project name</source>
+        <translation>工程名称</translation>
+    </message>
+    <message>
+        <source>No matches</source>
+        <translation>没有匹配的工程</translation>
+    </message>
+    <message>
         <source>No local projects</source>
         <translation>暂无本地工程</translation>
     </message>
@@ -4563,6 +4771,14 @@ Missing images: %2</source>
 </context>
 <context>
     <name>InspectionPanel</name>
+    <message>
+        <source>Add note</source>
+        <translation>添加批注</translation>
+    </message>
+    <message>
+        <source>No active review</source>
+        <translation>尚未开始校对</translation>
+    </message>
     <message>
         <source>Clear search</source>
         <translation>清空搜索</translation>
@@ -4876,6 +5092,18 @@ Missing images: %2</source>
 <context>
     <name>ImageReviewPage</name>
     <message>
+        <source>Add result images</source>
+        <translation>添加成图</translation>
+    </message>
+    <message>
+        <source>Add original images</source>
+        <translation>添加原图</translation>
+    </message>
+    <message>
+        <source>Hold for result</source>
+        <translation>按住看成图</translation>
+    </message>
+    <message>
         <source>Sync pan and zoom</source>
         <translation>同步缩放与位置</translation>
     </message>
@@ -4925,6 +5153,10 @@ Missing images: %2</source>
 <context>
     <name>labelqt::services::ImageReviewSession</name>
     <message>
+        <source>Cannot save the image review position.</source>
+        <translation>无法保存图校位置。</translation>
+    </message>
+    <message>
         <source>Cannot read the image source.</source>
         <translation>无法读取图源。</translation>
     </message>
@@ -4967,12 +5199,16 @@ Missing images: %2</source>
 <context>
     <name>labelqt::mobile::MobileImageReview</name>
     <message>
-        <source>Close the current review before removing this image pack.</source>
-        <translation>请先关闭当前图校再移除此图包。</translation>
+        <source>Clear the image sources before removing this image pack.</source>
+        <translation>请先清空图源，再移除此图包。</translation>
     </message>
 </context>
 <context>
     <name>ReviewSources</name>
+    <message>
+        <source>Clear sources</source>
+        <translation>清空图源</translation>
+    </message>
     <message>
         <source>A  Original</source>
         <translation>A  原图</translation>
@@ -5015,6 +5251,115 @@ Missing images: %2</source>
     <message>
         <source>Image pack for review</source>
         <translation>图校用图包</translation>
+    </message>
+</context>
+<context>
+    <name>WorkspaceShell</name>
+    <message>
+        <source>Edit</source>
+        <translation>编辑</translation>
+    </message>
+    <message>
+        <source>%1 (missing)</source>
+        <translation>%1（找不到）</translation>
+    </message>
+    <message>
+        <source>Open</source>
+        <translation>打开</translation>
+    </message>
+    <message>
+        <source>Undo</source>
+        <translation>撤销</translation>
+    </message>
+    <message>
+        <source>Redo</source>
+        <translation>重做</translation>
+    </message>
+    <message>
+        <source>Pages</source>
+        <translation>页面管理</translation>
+    </message>
+    <message>
+        <source>Find</source>
+        <translation>查找</translation>
+    </message>
+    <message>
+        <source>Compare</source>
+        <translation>工程比对</translation>
+    </message>
+    <message>
+        <source>Preferences</source>
+        <translation>偏好设置</translation>
+    </message>
+    <message>
+        <source>Changes</source>
+        <translation>查看变更</translation>
+    </message>
+    <message>
+        <source>Recent projects</source>
+        <translation>最近工程</translation>
+    </message>
+    <message>
+        <source>No recent projects</source>
+        <translation>暂无最近工程</translation>
+    </message>
+    <message>
+        <source>Proofreading</source>
+        <translation>校对</translation>
+    </message>
+    <message>
+        <source>Scripts</source>
+        <translation>脚本</translation>
+    </message>
+</context>
+<context>
+    <name>WorkspaceNavigation</name>
+    <message>
+        <source>Find</source>
+        <translation>查找</translation>
+    </message>
+</context>
+<context>
+    <name>PageRepairPanel</name>
+    <message>
+        <source>Missing pages</source>
+        <translation>缺图页</translation>
+    </message>
+    <message>
+        <source>Match in folder...</source>
+        <translation>在文件夹中匹配…</translation>
+    </message>
+    <message>
+        <source>Assign image...</source>
+        <translation>指定其他图片…</translation>
+    </message>
+    <message>
+        <source>Current image</source>
+        <translation>当前图片</translation>
+    </message>
+    <message>
+        <source>Selected source</source>
+        <translation>已选来源</translation>
+    </message>
+    <message>
+        <source>Add to pending</source>
+        <translation>加入待处理</translation>
+    </message>
+    <message>
+        <source>Only image references will change.</source>
+        <translation>仅修正图片引用，不改动图片文件。</translation>
+    </message>
+    <message>
+        <source>No missing images</source>
+        <translation>没有缺图页</translation>
+    </message>
+    <message>
+        <source>Not selected</source>
+        <translation>未选择</translation>
+    </message>
+    <message>
+        <source>Missing: %1   Selected: %2   Pending: %3</source>
+        <translation>缺图 %1   已选 %2   待处理 %3</translation>
     </message>
 </context>
 </TS>

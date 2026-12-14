@@ -121,19 +121,11 @@ private:
     QLabel* m_canvasLabelTextEditorOpacityLabel{nullptr};
     QComboBox* m_moveModifierComboBox{nullptr};
     QComboBox* m_previousLabelModifierComboBox{nullptr};
-    QKeySequenceEdit* m_undoShortcutEdit{nullptr};
-    QKeySequenceEdit* m_redoShortcutEdit{nullptr};
-    QKeySequenceEdit* m_nextLabelShortcutEdit{nullptr};
-    QKeySequenceEdit* m_alternatePreviousLabelShortcutEdit{nullptr};
-    QKeySequenceEdit* m_alternateNextLabelShortcutEdit{nullptr};
-    QKeySequenceEdit* m_previousPageShortcutEdit{nullptr};
-    QKeySequenceEdit* m_nextPageShortcutEdit{nullptr};
-    QKeySequenceEdit* m_editLabelTextShortcutEdit{nullptr};
-    QKeySequenceEdit* m_commitLabelTextShortcutEdit{nullptr};
-    QKeySequenceEdit* m_deleteLabelShortcutEdit{nullptr};
-    QKeySequenceEdit* m_findProjectShortcutEdit{nullptr};
-    QKeySequenceEdit* m_nextSearchMatchShortcutEdit{nullptr};
-    QKeySequenceEdit* m_previousSearchMatchShortcutEdit{nullptr};
+    struct ShortcutEditor {
+        QKeySequence labelqt::core::AppPreferencesValues::*field;
+        QKeySequenceEdit* editor;
+    };
+    QVector<ShortcutEditor> m_shortcutEditors;
     AutomationShortcutEditorWidget* m_automationShortcutEditor{nullptr};
     QLineEdit* m_backupPathEdit{nullptr};
     QSpinBox* m_backupMaximumSpinBox{nullptr};

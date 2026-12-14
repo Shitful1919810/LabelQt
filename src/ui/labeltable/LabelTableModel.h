@@ -15,6 +15,7 @@ class LabelTableModel final : public QAbstractTableModel {
     Q_OBJECT
 
 public:
+    enum { MarkerStyleRole = Qt::UserRole + 1 };
     enum Column {
         NumberColumn = 0,
         TextColumn = 1,

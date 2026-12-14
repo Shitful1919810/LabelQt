@@ -1,9 +1,9 @@
-#include "ReviewTools.h"
+#include "WorkspaceTools.h"
 #include <QImageReader>
 #include <QPainter>
 #include <QToolButton>
 
-namespace reviewui {
+namespace workspaceui {
 
 QIcon icon(const QString& name, const QPalette& palette)
 {
@@ -65,4 +65,4 @@ void Caption::paintEvent(QPaintEvent*)
                      fontMetrics().elidedText(text(), Qt::ElideMiddle, contentsRect().width()));
 }
 
-} // namespace reviewui
+} // namespace workspaceui

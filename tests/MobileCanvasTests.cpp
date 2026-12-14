@@ -298,6 +298,58 @@ private slots:
         verifyModelUnchanged();
     }
 
+    void swipeOnlyCommitsFromAnEdgeOnRelease()
+    {
+        auto* canvas = m_host->canvas.get();
+        QVERIFY(canvas->setProperty("pageIndex", 1));
+        QVERIFY(canvas->setProperty("pageCount", 3));
+        QVERIFY(canvas->setProperty("swipeEnabled", true));
+        QSignalSpy turns(canvas, SIGNAL(pageRequested(int)));
+        const auto initial = m_host->image->position();
+        auto touch = QTest::touchEvent(&m_host->window, m_touchDevice, false);
+        touch.press(0, {460, 180}).commit();
+        touch.move(0, {410, 180}).commit();
+        QTest::qWait(frameDelay);
+        touch.move(0, {240, 180}).commit();
+        QTRY_VERIFY(m_host->image->x() < initial.x() - 100);
+        QCOMPARE(turns.count(), 0);
+        touch.release(0, {240, 180}).commit();
+        QTRY_COMPARE(turns.count(), 1);
+        QCOMPARE(turns.takeFirst().first().toInt(), 2);
+        touch.press(0, {460, 180}).commit();
+        touch.move(0, {410, 180}).commit();
+        QTest::qWait(frameDelay);
+        touch.move(0, {240, 180}).commit();
+        QTRY_VERIFY(m_host->image->x() < initial.x() - 100);
+        touch.stationary(0).press(1, {360, 240}).commit();
+        QTRY_COMPARE(m_host->image->position(), initial);
+        touch.release(0, {240, 180}).release(1, {360, 240}).commit();
+        QTest::qWait(frameDelay);
+        QCOMPARE(turns.count(), 0);
+
+        mouseDrag({200, 200}, {180, 0});
+        QCOMPARE(turns.count(), 1);
+        QCOMPARE(turns.takeFirst().first().toInt(), 0);
+        mouseDrag({200, 200}, {64, 0});
+        QTRY_COMPARE(m_host->image->position(), initial);
+        mouseDrag({200, 200}, {140, 180});
+        QVERIFY(canvas->setProperty("pageIndex", 0));
+        mouseDrag({200, 200}, {180, 0});
+        for (const int mode : {1, 2}) {
+            QVERIFY(canvas->setProperty("toolMode", mode));
+            mouseDrag({440, 150}, {-180, 0});
+        }
+        QCOMPARE(turns.count(), 0);
+        QVERIFY(canvas->setProperty("toolMode", 0));
+        QVERIFY(QMetaObject::invokeMethod(canvas, "zoomAt", Q_ARG(QVariant, QPointF(320, 240)), Q_ARG(QVariant, 3.0),
+                                          Q_ARG(QVariant, QVariant{})));
+        mouseDrag({500, 140}, {-360, 0});
+        QCOMPARE(turns.count(), 0);
+        mouseDrag({500, 140}, {-210, 0});
+        QCOMPARE(turns.count(), 1);
+        verifyModelUnchanged();
+    }
+
     void selectedMoveCommitsOnlyOnRelease_data()
     {
         pointerRows();
@@ -643,6 +695,14 @@ private slots:
         QCoreApplication::sendEvent(&m_host->window, &zoomOut);
         QTest::qWait(frameDelay);
         QVERIFY(qAbs(m_host->image->width() - fitWidth) < 0.01);
+    }
+
+    void listNavigationKeepsFittedPageInView()
+    {
+        const auto bounds = m_host->image->mapRectToScene(m_host->image->boundingRect());
+        QVERIFY(QMetaObject::invokeMethod(m_host->canvas.get(), "revealSelected"));
+        QTest::qWait(frameDelay);
+        QCOMPARE(m_host->image->mapRectToScene(m_host->image->boundingRect()), bounds);
     }
 
     void focusSelectedCentersMarkerWithoutZoomingOrEditing()

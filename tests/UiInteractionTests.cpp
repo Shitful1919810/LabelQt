@@ -1,19 +1,24 @@
 #include "core/AppPreferences.h"
 #include "core/LabelPlusDocument.h"
 #include "services/io/ProjectFileTransaction.h"
+#include "services/project/SessionStateStore.h"
 #include "ui/EditorStateController.h"
 #include "ui/MainWindow.h"
 #include "ui/MainWindowShortcutController.h"
+#include "ui/WorkspaceShell.h"
+#include "ui/canvas/CanvasBottomBar.h"
 #include "ui/canvas/CanvasLabelItems.h"
 #include "ui/canvas/ImagePageViewController.h"
 #include "ui/imagereview/ImageReviewWindow.h"
 #include "ui/labeltable/LabelEditDelegates.h"
 #include "ui/labeltable/LabelSelectionController.h"
 #include "ui/labeltable/LabelTableView.h"
+#include "ui/labeltable/ViewportFittedTableColumns.h"
 #include "ui/project/PageSelectorComboBox.h"
 #include "ui/proofread/ProofreadChangeTableModel.h"
 #include "ui/proofread/ProofreadingController.h"
 #include "ui/proofread/ReviewStatusDelegate.h"
+#include "ui/search/ProjectSearchPanel.h"
 #include "ui/widgets/GroupFilterComboBox.h"
 #include <QAbstractItemModelTester>
 #include <QAction>
@@ -21,8 +26,12 @@
 #include <QElapsedTimer>
 #include <QFile>
 #include <QFileDialog>
+#include <QHeaderView>
 #include <QImage>
 #include <QKeyEvent>
+#include <QLabel>
+#include <QLineEdit>
+#include <QMenu>
 #include <QMessageBox>
 #include <QPainter>
 #include <QPlainTextEdit>
@@ -31,12 +40,15 @@
 #include <QSemaphore>
 #include <QSettings>
 #include <QSignalSpy>
+#include <QSlider>
 #include <QStandardItemModel>
 #include <QStyleOptionViewItem>
+#include <QTableView>
 #include <QTemporaryDir>
 #include <QTest>
 #include <QThreadPool>
 #include <QTimer>
+#include <QToolButton>
 #include <QWidget>
 
 #include <memory>
@@ -98,6 +110,210 @@ private slots:
     void init()
     {
         QSettings().clear();
+    }
+
+    void missingRecentProject_data()
+    {
+        QTest::addColumn<QString>("choice");
+        for (const char* choice : {"cancel", "remove", "locate"})
+            QTest::newRow(choice) << QString::fromLatin1(choice);
+    }
+
+    void missingRecentProject()
+    {
+        QFETCH(QString, choice);
+        QTemporaryDir directory;
+        const auto missing = directory.filePath("missing.txt");
+        const auto replacement = createProject(directory);
+        const labelqt::services::SessionStateStore store;
+        store.addRecentProjectPath(missing);
+        MainWindow window;
+        window.show();
+        QVERIFY(!window.openMostRecentProject());
+        QCOMPARE(store.mostRecentProjectPath(), missing);
+        auto* shell = window.findChild<WorkspaceShell*>();
+        QVERIFY(shell);
+        QTimer responder;
+        QElapsedTimer elapsed;
+        elapsed.start();
+        bool answered = false;
+        connect(&responder, &QTimer::timeout, &window, [&] {
+            auto* dialog = qobject_cast<QDialog*>(QApplication::activeModalWidget());
+            if (!dialog)
+                return;
+            if (elapsed.hasExpired(3000)) {
+                responder.stop();
+                dialog->reject();
+                return;
+            }
+            if (auto* box = qobject_cast<QMessageBox*>(dialog)) {
+                const auto role = choice == "locate"   ? QMessageBox::AcceptRole
+                                  : choice == "remove" ? QMessageBox::DestructiveRole
+                                                       : QMessageBox::RejectRole;
+                for (auto* button : box->buttons()) {
+                    if (box->buttonRole(button) == role) {
+                        answered = choice != "locate";
+                        button->click();
+                        return;
+                    }
+                }
+            }
+            else if (auto* picker = qobject_cast<QFileDialog*>(dialog)) {
+                // The visible QFileDialog can ignore selectFile while its filename editor has focus.
+                auto* name = picker->findChild<QLineEdit*>("fileNameEdit");
+                if (!name)
+                    return;
+                name->setText(replacement);
+                dialog->accept();
+                answered = dialog->result() == QDialog::Accepted;
+            }
+        });
+        responder.start(10);
+        emit shell->openRecent(missing);
+        QTRY_VERIFY(answered);
+        QCOMPARE(store.mostRecentProjectPath(), choice == "locate"   ? replacement
+                                                : choice == "cancel" ? missing
+                                                                     : QString());
+        QCOMPARE(shell->currentIndex(), choice == "locate" ? 1 : 0);
+    }
+
+    void newProjectFitsIndependentlyOfPreviousZoom()
+    {
+        QTemporaryDir first, second;
+        const auto firstFile = createProject(first);
+        const auto secondFile = createProject(second);
+        QImage large(1400, 2100, QImage::Format_RGB32);
+        large.fill(Qt::white);
+        QVERIFY(large.save(second.filePath("0.png")));
+        MainWindow window;
+        window.show();
+        auto* bar = window.findChild<CanvasBottomBar*>();
+        auto* canvas = window.findChild<ImageCanvas*>();
+        QVERIFY(bar && canvas);
+        QVERIFY(window.openProjectFile(firstFile));
+        QTRY_VERIFY(canvas->scene()->items().size() > 1);
+        bar->zoomSlider()->setValue(175);
+        QCOMPARE(canvas->zoomPercent(), 175);
+        QVERIFY(window.openProjectFile(secondFile));
+        QTRY_VERIFY(canvas->scene()->items().size() > 1);
+        QTRY_VERIFY(canvas->zoomPercent() < 100);
+        QCOMPARE(bar->zoomSlider()->value(), qRound(canvas->transform().m11() * 100));
+        const int initial = canvas->zoomPercent();
+        window.resize(1150, 600);
+        QTRY_VERIFY(canvas->zoomPercent() < initial);
+        QCOMPARE(bar->zoomSlider()->value(), canvas->zoomPercent());
+    }
+
+    void tableWidthsFollowVisibleNeighbors()
+    {
+        QStandardItemModel model(1, 4);
+        QTableView table;
+        table.setModel(&model);
+        table.setColumnHidden(3, true);
+        ViewportFittedTableColumns columns(
+            &table, {{0, 340, 160, true}, {1, 300, 160, true}, {2, 300, 100, true}, {3, 80, 60, false}});
+        auto* header = table.horizontalHeader();
+        connect(header, &QHeaderView::sectionResized, &columns,
+                &ViewportFittedTableColumns::rebalanceFromSectionResize);
+        table.resize(660, 200);
+        table.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&table));
+        columns.fitToViewport();
+        QCOMPARE(header->length(), table.viewport()->width());
+        QCOMPARE(columns.visibleWidths({0, 0, 0, 95}).at(3), 95);
+        columns.setColumnVisible(3, true);
+        columns.setColumnVisible(1, false);
+        QCOMPARE(header->length(), table.viewport()->width());
+        const int before = table.columnWidth(2);
+        table.setColumnWidth(0, table.columnWidth(0) - 25);
+        QCOMPARE(table.columnWidth(2), before + 25);
+        columns.setColumnVisible(1, true);
+        table.resize(340, 200);
+        columns.fitToViewport();
+        QCOMPARE(header->length(), table.viewport()->width());
+        table.setColumnWidth(1, 210);
+        QCOMPARE(header->length(), table.viewport()->width());
+    }
+
+    void scriptsPopupSharesCommandsButNotItsAnchor()
+    {
+        MainWindow window;
+        auto* button = window.findChild<QToolButton*>("workspaceScripts");
+        QPointer<QAction> refresh = window.findChild<QAction*>("automationRefreshAction");
+        QVERIFY(button && refresh);
+        auto* menu = qobject_cast<QMenu*>(refresh->parent());
+        auto* popup = button->menu();
+        QVERIFY(menu && popup && menu != popup);
+        emit popup->aboutToShow();
+        QCOMPARE(popup->actions(), menu->actions());
+        refresh->trigger();
+        QTRY_VERIFY(!refresh);
+        emit popup->aboutToShow();
+        QCOMPARE(popup->actions(), menu->actions());
+        QCOMPARE(window.findChildren<QAction*>("automationRefreshAction").size(), 1);
+    }
+
+    void workspaceSwitchesOnlyPresentation()
+    {
+        QTemporaryDir directory;
+        const auto path = createProject(directory);
+        auto project = labelqt::core::LabelPlusDocument::loadFromFile(path);
+        project.images()[0].labels.append(labelqt::core::Label("second", "B", {0.25, 0.5}));
+        labelqt::core::LabelPlusDocument::saveToFile(project, path);
+        MainWindow window;
+        window.show();
+        auto* shell = window.findChild<WorkspaceShell*>();
+        auto* review = window.findChild<QAction*>("reviewWorkspace");
+        auto* edit = window.findChild<QAction*>("editWorkspace");
+        QVERIFY(shell && review && edit);
+        QCOMPARE(shell->currentIndex(), 0);
+        emit shell->openRecent(path);
+        QTRY_COMPARE(shell->currentIndex(), 1);
+        auto* bar = window.findChild<CanvasBottomBar*>();
+        auto* name = window.findChild<QLabel*>("pageFileName");
+        QVERIFY(bar && name);
+        QCOMPARE(name->text(), "0.png");
+        window.resize(1600, 900);
+        QCoreApplication::processEvents();
+        QVERIFY(bar->imageComboBox()->width() <= bar->imageComboBox()->sizeHint().width());
+        QVERIFY(bar->zoomSlider()->width() <= 150);
+        auto* search = window.findChild<ProjectSearchPanel*>();
+        QVERIFY(search);
+        auto* find = search->findAction();
+        find->trigger();
+        QVERIFY(search->isVisible() && find->isChecked());
+        find->trigger();
+        QVERIFY(!search->isVisible() && !find->isChecked());
+        search->actions().at(1)->trigger();
+        QVERIFY(search->isVisible() && find->isChecked());
+        auto* query = search->findChild<QPlainTextEdit*>();
+        QVERIFY(query);
+        QTest::keyClick(query, Qt::Key_Escape);
+        QVERIFY(!search->isVisible() && !find->isChecked());
+        find->trigger();
+        auto* closeSearch = search->findChild<QToolButton*>("closeSearch");
+        QVERIFY(closeSearch);
+        closeSearch->click();
+        QVERIFY(!search->isVisible() && !find->isChecked());
+        find->trigger();
+        edit->trigger();
+        QVERIFY(!search->isVisible() && !find->isChecked());
+        auto* table = window.findChild<LabelTableView*>();
+        table->selectRow(0);
+        const auto title = window.windowTitle();
+        auto* batch = window.findChild<QWidget*>("batchLabels");
+        QVERIFY(batch && !batch->isVisible());
+        table->selectAll();
+        QVERIFY(batch->isVisible());
+        table->selectRow(0);
+        QVERIFY(!batch->isVisible());
+        review->trigger();
+        QVERIFY(review->isChecked() && !edit->isChecked());
+        QCOMPARE(table->currentIndex().row(), 0);
+        edit->trigger();
+        QVERIFY(edit->isChecked() && !review->isChecked());
+        QCOMPARE(window.windowTitle(), title);
+        QCOMPARE(table->currentIndex().row(), 0);
     }
 
     void imageReviewIsAnIndependentSnapshot()
@@ -395,6 +611,33 @@ private slots:
         QCOMPARE(model->index(0, LabelTableModel::TextColumn).data().toString(), "draft after group change");
     }
 
+    void selectedBubbleStaysInViewAtPageEdges()
+    {
+        ImageCanvas canvas;
+        canvas.resize(540, 420);
+        canvas.show();
+        canvas.setGroups({"A"});
+        canvas.setVisibleGroups({"A"});
+        QImage image(800, 900, QImage::Format_RGB32);
+        image.fill(Qt::white);
+        canvas.setImage("page.png", image, {labelqt::core::Label("two lines\nof text", "A", {0.96, 0.02})});
+        canvas.restoreView(100, {0.69, 0.23});
+        canvas.setSelectedLabel(0);
+        const auto bounds = [&]() -> QRectF {
+            for (auto* item : canvas.scene()->items())
+                if (auto* bubble = dynamic_cast<CanvasLabelTextBubbleItem*>(item))
+                    return bubble->deviceTransform(canvas.viewportTransform()).mapRect(bubble->boundingRect());
+            return {};
+        };
+        QTRY_VERIFY(!bounds().isEmpty());
+        QTRY_VERIFY(QRectF(canvas.viewport()->rect()).contains(bounds()));
+        QVERIFY(bounds().right() < canvas.mapFromScene(768, 18).x());
+        canvas.centerOnLabel(0);
+        QTRY_VERIFY(bounds().left() > canvas.mapFromScene(768, 18).x());
+        canvas.setSelectedLabels({});
+        QVERIFY(bounds().isEmpty());
+    }
+
     void oldTableCommitKeepsNewEditorDraftAndPreview()
     {
         QTemporaryDir dir;
@@ -687,12 +930,12 @@ private slots:
             controller.restoreViewAfterCurrentImageDisplayed(175, {0.6, 0.7});
         QTRY_VERIFY(cache.cachedImage(second.path, {}).has_value());
         QCOMPARE(restored.count(), restoreNewTarget ? 1 : 0);
-        QCOMPARE(canvas.zoomPercent(), restoreNewTarget ? 175 : 100);
+        QCOMPARE(canvas.zoomPercent(), restoreNewTarget ? 175 : std::clamp(qRound(canvas.transform().m11() * 100), 10, 400));
         const auto delivered = loaded.count();
         gate->release();
         QTRY_VERIFY(loaded.count() > delivered);
         QCOMPARE(restored.count(), restoreNewTarget ? 1 : 0);
-        QCOMPARE(canvas.zoomPercent(), restoreNewTarget ? 175 : 100);
+        QCOMPARE(canvas.zoomPercent(), restoreNewTarget ? 175 : std::clamp(qRound(canvas.transform().m11() * 100), 10, 400));
     }
 
     void bundledAndBuiltInPreferencesAgree()

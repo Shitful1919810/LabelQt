@@ -125,6 +125,30 @@
 <context>
     <name>CanvasBottomBar</name>
     <message>
+        <source>Label</source>
+        <translation>ラベル</translation>
+    </message>
+    <message>
+        <source>Select</source>
+        <translation>範囲選択</translation>
+    </message>
+    <message>
+        <source>Fit window</source>
+        <translation>全体表示</translation>
+    </message>
+    <message>
+        <source>Fit width</source>
+        <translation>幅に合わせる</translation>
+    </message>
+    <message>
+        <source>Zoom out</source>
+        <translation>縮小</translation>
+    </message>
+    <message>
+        <source>Zoom in</source>
+        <translation>拡大</translation>
+    </message>
+    <message>
         <source>Zoom</source>
         <translation>ズーム</translation>
     </message>
@@ -699,6 +723,10 @@ Last error: %2</source>
 <context>
     <name>ImageRenamePreviewWidget</name>
     <message>
+        <source>Keep the original extension. Missing pages use the matched file's extension.</source>
+        <translation>拡張子を保持します。欠落ページには一致した画像の拡張子を使います。</translation>
+    </message>
+    <message>
         <source>Add to pending</source>
         <translation>保留操作に追加</translation>
     </message>
@@ -771,6 +799,54 @@ Last error: %2</source>
 </context>
 <context>
     <name>MainWindow</name>
+    <message>
+        <source>Page labels: %1</source>
+        <translation>ページのラベル  %1</translation>
+    </message>
+    <message>
+        <source>Translation</source>
+        <translation>訳文の編集</translation>
+    </message>
+    <message>
+        <source>Locate marker</source>
+        <translation>マーカーに移動</translation>
+    </message>
+    <message>
+        <source>Previous label</source>
+        <translation>前のラベル</translation>
+    </message>
+    <message>
+        <source>Next label</source>
+        <translation>次のラベル</translation>
+    </message>
+    <message>
+        <source>%1 characters</source>
+        <translation>%1 文字</translation>
+    </message>
+    <message>
+        <source>Locate project...</source>
+        <translation>プロジェクトを探す…</translation>
+    </message>
+    <message>
+        <source>Remove from recent projects</source>
+        <translation>最近のプロジェクトから削除</translation>
+    </message>
+    <message>
+        <source>Selection actions</source>
+        <translation>選択項目の操作</translation>
+    </message>
+    <message>
+        <source>%1 selected</source>
+        <translation>%1 件選択中</translation>
+    </message>
+    <message>
+        <source>Copy labels</source>
+        <translation>ラベルをコピー</translation>
+    </message>
+    <message>
+        <source>Cut labels</source>
+        <translation>ラベルを切り取り</translation>
+    </message>
     <message>
         <source>Conflicting search shortcut disabled: %1</source>
         <translation>競合する検索ショートカットを無効にしました：%1</translation>
@@ -1865,6 +1941,78 @@ Last error: %1</source>
 <context>
     <name>PageOrderDialog</name>
     <message>
+        <source>Some image choices have not been added to pending. Discard these choices?</source>
+        <translation>保留に追加されていない画像の選択を破棄しますか？</translation>
+    </message>
+    <message>
+        <source>Up</source>
+        <translation>上へ</translation>
+    </message>
+    <message>
+        <source>Down</source>
+        <translation>下へ</translation>
+    </message>
+    <message>
+        <source>Remove</source>
+        <translation>削除</translation>
+    </message>
+    <message>
+        <source>Order</source>
+        <translation>ページ順</translation>
+    </message>
+    <message>
+        <source>Batch rename</source>
+        <translation>一括改名</translation>
+    </message>
+    <message>
+        <source>Repair</source>
+        <translation>画像修復</translation>
+    </message>
+    <message>
+        <source>Thumbnail size</source>
+        <translation>サムネイルの大きさ</translation>
+    </message>
+    <message>
+        <source>Pages: %1</source>
+        <translation>%1 ページ</translation>
+    </message>
+    <message>
+        <source>Move to</source>
+        <translation>移動先</translation>
+    </message>
+    <message>
+        <source>Move</source>
+        <translation>移動</translation>
+    </message>
+    <message>
+        <source>Position: %1 / %2
+Original: %3
+Labels: %4</source>
+        <translation>現在位置：%1 / %2
+元の順序：%3
+ラベル：%4 件</translation>
+    </message>
+    <message>
+        <source>List</source>
+        <translation>一覧</translation>
+    </message>
+    <message>
+        <source>Thumbnails</source>
+        <translation>サムネイル</translation>
+    </message>
+    <message>
+        <source>Move to page...</source>
+        <translation>指定位置へ移動…</translation>
+    </message>
+    <message>
+        <source>First page after moving</source>
+        <translation>移動先の先頭ページ番号</translation>
+    </message>
+    <message>
+        <source>Remove %1 pages and %2 labels from this project? Image files will not be deleted.</source>
+        <translation>プロジェクトから %1 ページと %2 個のラベルを除外しますか？画像ファイルは削除されません。</translation>
+    </message>
+    <message>
         <source>All pages</source>
         <translation>すべてのページ</translation>
     </message>
@@ -1889,10 +2037,6 @@ Last error: %1</source>
         <translation>選択ページの保留操作を解除</translation>
     </message>
     <message>
-        <source>Issues</source>
-        <translation>問題あり</translation>
-    </message>
-    <message>
         <source>Match in folder</source>
         <translation>フォルダー内で照合</translation>
     </message>
@@ -1905,16 +2049,8 @@ Last error: %1</source>
         <translation>対応する画像が選択されていません。</translation>
     </message>
     <message>
-        <source>Pending</source>
-        <translation>保留中</translation>
-    </message>
-    <message>
         <source>Pending operations</source>
         <translation>保留操作</translation>
-    </message>
-    <message>
-        <source>Pending: %1</source>
-        <translation>保留中：%1 ページ</translation>
     </message>
     <message>
         <source>Redo draft edit</source>
@@ -2042,6 +2178,10 @@ Last error: %1</source>
 </context>
 <context>
     <name>PreferenceDialog</name>
+    <message>
+        <source>Image review: hold to compare</source>
+        <translation>画像校正：長押しで比較</translation>
+    </message>
     <message>
         <source>Advanced</source>
         <translation>詳細</translation>
@@ -2722,6 +2862,38 @@ Last error: %1</source>
 <context>
     <name>ProjectMergeDialog</name>
     <message>
+        <source>Conflicting pages</source>
+        <translation>競合ページ</translation>
+    </message>
+    <message>
+        <source>Use source</source>
+        <translation>採用するソース</translation>
+    </message>
+    <message>
+        <source>Next unconfirmed</source>
+        <translation>次の未確認ページ</translation>
+    </message>
+    <message>
+        <source>Continue to page order</source>
+        <translation>ページ順の調整へ</translation>
+    </message>
+    <message>
+        <source>Automatic: %1    Confirmed: %2    Unconfirmed: %3</source>
+        <translation>自動統合：%1    確認済み：%2    未確認：%3</translation>
+    </message>
+    <message>
+        <source>Unconfirmed</source>
+        <translation>未確認</translation>
+    </message>
+    <message>
+        <source>Use A</source>
+        <translation>A を採用</translation>
+    </message>
+    <message>
+        <source>Use B</source>
+        <translation>B を採用</translation>
+    </message>
+    <message>
         <source>Preview candidate</source>
         <translation>候補のプレビュー</translation>
     </message>
@@ -2782,6 +2954,10 @@ Last error: %1</source>
 </context>
 <context>
     <name>ProofreadChangesDialog</name>
+    <message>
+        <source>Inline diff</source>
+        <translation>行内差分</translation>
+    </message>
     <message>
         <source>Comment</source>
         <translation>コメント</translation>
@@ -3453,6 +3629,18 @@ Missing images: %2</source>
 <context>
     <name>ProjectSearchPanel</name>
     <message>
+        <source>Find in project</source>
+        <translation>プロジェクト内検索</translation>
+    </message>
+    <message>
+        <source>Select all</source>
+        <translation>すべて選択</translation>
+    </message>
+    <message>
+        <source>Selected: %1 / %2 labels</source>
+        <translation>選択 %1 件 · ラベル %2 個</translation>
+    </message>
+    <message>
         <source>Filters</source>
         <translation>絞り込み</translation>
     </message>
@@ -3534,7 +3722,7 @@ Missing images: %2</source>
     </message>
     <message>
         <source>Preview replacements...</source>
-        <translation>一括置換をプレビュー…</translation>
+        <translation>置換をプレビュー…</translation>
     </message>
     <message>
         <source>Previous match</source>
@@ -3915,6 +4103,10 @@ Missing images: %2</source>
 <context>
     <name>Main</name>
     <message>
+        <source>Share</source>
+        <translation>共有</translation>
+    </message>
+    <message>
         <source>About</source>
         <translation>このアプリについて</translation>
     </message>
@@ -4025,10 +4217,6 @@ Missing images: %2</source>
     <message>
         <source>Next page</source>
         <translation>次のページ</translation>
-    </message>
-    <message>
-        <source>Note</source>
-        <translation>コメント</translation>
     </message>
     <message>
         <source>Note for the selected label or current page</source>
@@ -4538,6 +4726,26 @@ Missing images: %2</source>
 <context>
     <name>WorkspaceBrowser</name>
     <message>
+        <source>Find project</source>
+        <translation>プロジェクトを検索</translation>
+    </message>
+    <message>
+        <source>Sort projects</source>
+        <translation>並べ替え</translation>
+    </message>
+    <message>
+        <source>Recently edited</source>
+        <translation>更新日時順</translation>
+    </message>
+    <message>
+        <source>Project name</source>
+        <translation>プロジェクト名順</translation>
+    </message>
+    <message>
+        <source>No matches</source>
+        <translation>該当するプロジェクトなし</translation>
+    </message>
+    <message>
         <source>No local projects</source>
         <translation>ローカルプロジェクトはありません</translation>
     </message>
@@ -4563,6 +4771,14 @@ Missing images: %2</source>
 </context>
 <context>
     <name>InspectionPanel</name>
+    <message>
+        <source>Add note</source>
+        <translation>注釈を追加</translation>
+    </message>
+    <message>
+        <source>No active review</source>
+        <translation>校正はまだ開始されていません</translation>
+    </message>
     <message>
         <source>Clear search</source>
         <translation>検索をクリア</translation>
@@ -4876,6 +5092,18 @@ Missing images: %2</source>
 <context>
     <name>ImageReviewPage</name>
     <message>
+        <source>Add result images</source>
+        <translation>完成画像を追加</translation>
+    </message>
+    <message>
+        <source>Add original images</source>
+        <translation>原画像を追加</translation>
+    </message>
+    <message>
+        <source>Hold for result</source>
+        <translation>長押しで完成画像</translation>
+    </message>
+    <message>
         <source>Sync pan and zoom</source>
         <translation>位置と倍率を同期</translation>
     </message>
@@ -4925,6 +5153,10 @@ Missing images: %2</source>
 <context>
     <name>labelqt::services::ImageReviewSession</name>
     <message>
+        <source>Cannot save the image review position.</source>
+        <translation>画像校正の表示位置を保存できません。</translation>
+    </message>
+    <message>
         <source>Cannot read the image source.</source>
         <translation>画像ソースを読み取れません。</translation>
     </message>
@@ -4967,12 +5199,16 @@ Missing images: %2</source>
 <context>
     <name>labelqt::mobile::MobileImageReview</name>
     <message>
-        <source>Close the current review before removing this image pack.</source>
-        <translation>現在の画像校正を閉じてから画像パックを削除してください。</translation>
+        <source>Clear the image sources before removing this image pack.</source>
+        <translation>画像ソースをクリアしてから画像パックを削除してください。</translation>
     </message>
 </context>
 <context>
     <name>ReviewSources</name>
+    <message>
+        <source>Clear sources</source>
+        <translation>画像ソースをクリア</translation>
+    </message>
     <message>
         <source>A  Original</source>
         <translation>A  原画像</translation>
@@ -5015,6 +5251,115 @@ Missing images: %2</source>
     <message>
         <source>Image pack for review</source>
         <translation>画像校正用パック</translation>
+    </message>
+</context>
+<context>
+    <name>WorkspaceShell</name>
+    <message>
+        <source>Edit</source>
+        <translation>編集</translation>
+    </message>
+    <message>
+        <source>%1 (missing)</source>
+        <translation>%1（見つかりません）</translation>
+    </message>
+    <message>
+        <source>Open</source>
+        <translation>開く</translation>
+    </message>
+    <message>
+        <source>Undo</source>
+        <translation>元に戻す</translation>
+    </message>
+    <message>
+        <source>Redo</source>
+        <translation>やり直す</translation>
+    </message>
+    <message>
+        <source>Pages</source>
+        <translation>ページ管理</translation>
+    </message>
+    <message>
+        <source>Find</source>
+        <translation>検索</translation>
+    </message>
+    <message>
+        <source>Compare</source>
+        <translation>比較</translation>
+    </message>
+    <message>
+        <source>Preferences</source>
+        <translation>設定</translation>
+    </message>
+    <message>
+        <source>Changes</source>
+        <translation>変更を表示</translation>
+    </message>
+    <message>
+        <source>Recent projects</source>
+        <translation>最近のプロジェクト</translation>
+    </message>
+    <message>
+        <source>No recent projects</source>
+        <translation>最近のプロジェクトはありません</translation>
+    </message>
+    <message>
+        <source>Proofreading</source>
+        <translation>校正</translation>
+    </message>
+    <message>
+        <source>Scripts</source>
+        <translation>スクリプト</translation>
+    </message>
+</context>
+<context>
+    <name>WorkspaceNavigation</name>
+    <message>
+        <source>Find</source>
+        <translation>検索</translation>
+    </message>
+</context>
+<context>
+    <name>PageRepairPanel</name>
+    <message>
+        <source>Missing pages</source>
+        <translation>画像のないページ</translation>
+    </message>
+    <message>
+        <source>Match in folder...</source>
+        <translation>フォルダーで照合…</translation>
+    </message>
+    <message>
+        <source>Assign image...</source>
+        <translation>別の画像を指定…</translation>
+    </message>
+    <message>
+        <source>Current image</source>
+        <translation>現在の画像</translation>
+    </message>
+    <message>
+        <source>Selected source</source>
+        <translation>選択した画像</translation>
+    </message>
+    <message>
+        <source>Add to pending</source>
+        <translation>保留に追加</translation>
+    </message>
+    <message>
+        <source>Only image references will change.</source>
+        <translation>画像ファイルは変更せず、参照先のみ修正します。</translation>
+    </message>
+    <message>
+        <source>No missing images</source>
+        <translation>欠落画像はありません</translation>
+    </message>
+    <message>
+        <source>Not selected</source>
+        <translation>未選択</translation>
+    </message>
+    <message>
+        <source>Missing: %1   Selected: %2   Pending: %3</source>
+        <translation>欠落 %1   選択 %2   保留 %3</translation>
     </message>
 </context>
 </TS>

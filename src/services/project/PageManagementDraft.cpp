@@ -1,5 +1,6 @@
 #include "services/project/PageManagementDraft.h"
 #include "services/project/ProjectPageOrderService.h"
+#include <QSet>
 #include <algorithm>
 
 namespace labelqt::services {
@@ -45,9 +46,10 @@ void PageManagementDraft::setOrder(QVector<int> order)
 
 void PageManagementDraft::pruneRemoved()
 {
+    const QSet<int> retained(m_state.order.cbegin(), m_state.order.cend());
     QVector<int> removed;
     for (const auto& item : m_state.pending.items)
-        if (!m_state.order.contains(item.imageIndex))
+        if (!retained.contains(item.imageIndex))
             removed.append(item.imageIndex);
     clearPending(removed);
 }
@@ -56,8 +58,9 @@ ProjectImageRenamePlan PageManagementDraft::preview(const ProjectImageRenamePlan
 {
     auto candidate = incoming;
     candidate.finalPageOrder = m_state.order;
+    const QSet<int> retained(m_state.order.cbegin(), m_state.order.cend());
     for (auto& item : candidate.items) {
-        if (!m_state.order.contains(item.imageIndex)) {
+        if (!retained.contains(item.imageIndex)) {
             item.included = false;
             item.error.clear();
             item.newName = item.oldName;
@@ -79,8 +82,9 @@ bool PageManagementDraft::queue(const ProjectImageRenamePlan& incoming)
 void PageManagementDraft::clearPending(const QVector<int>& indexes)
 {
     m_state.pending.finalPageOrder = m_state.order;
+    const QSet<int> cleared(indexes.cbegin(), indexes.cend());
     for (auto& item : m_state.pending.items) {
-        if (!indexes.contains(item.imageIndex))
+        if (!cleared.contains(item.imageIndex))
             continue;
         item.included = false;
         item.newName = item.oldName;
@@ -92,9 +96,12 @@ void PageManagementDraft::clearPending(const QVector<int>& indexes)
 
 ProjectImageRenameItem PageManagementDraft::pendingItem(int index) const
 {
-    const auto found = std::find_if(m_state.pending.items.begin(), m_state.pending.items.end(),
-                                    [index](const auto& item) { return item.imageIndex == index; });
-    return found == m_state.pending.items.end() ? ProjectImageRenameItem{} : *found;
+    const auto& items = m_state.pending.items;
+    // Full plans normally follow source order. Repairs can contribute sparse plans.
+    if (index >= 0 && index < items.size() && items.at(index).imageIndex == index)
+        return items.at(index);
+    const auto found = std::ranges::find(items, index, &ProjectImageRenameItem::imageIndex);
+    return found == items.end() ? ProjectImageRenameItem{} : *found;
 }
 
 } // namespace labelqt::services

@@ -16,6 +16,7 @@ struct ProjectTextQuery {
 struct ProjectTextMatch {
     int imageIndex{-1};
     int labelIndex{-1};
+    int displayNumber{0};
     qsizetype start{0};
     qsizetype length{0};
     QString imageName;

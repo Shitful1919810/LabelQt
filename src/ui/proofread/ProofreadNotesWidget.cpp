@@ -75,6 +75,11 @@ void ProofreadNotesWidget::request(Operation operation)
     emit requested(operation, item ? item->data(Qt::UserRole).toUuid() : QUuid{});
 }
 
+void ProofreadNotesWidget::setExpanded(bool expanded)
+{
+    m_toggle->setChecked(expanded);
+}
+
 void ProofreadNotesWidget::refresh(const std::optional<ReviewRound>& round, const labelqt::core::Project& project,
                                    int pageIndex, int labelIndex, bool editable)
 {

@@ -5,6 +5,7 @@
 #include "services/transfer/ProjectTransferService.h"
 #include <QFutureWatcher>
 #include <QTimer>
+#include <QSortFilterProxyModel>
 #include <atomic>
 #include <memory>
 
@@ -13,6 +14,7 @@ namespace labelqt::mobile {
 class MobileWorkspaceController final : public QObject {
     Q_OBJECT
     Q_PROPERTY(QAbstractItemModel* workspaces READ workspaces CONSTANT)
+    Q_PROPERTY(QAbstractItemModel* homeProjects READ homeProjects CONSTANT)
     Q_PROPERTY(QString incomingName READ incomingName NOTIFY incomingChanged)
     Q_PROPERTY(bool busy READ busy NOTIFY changed)
     Q_PROPERTY(QString message READ message NOTIFY changed)
@@ -27,6 +29,11 @@ public:
     {
         return &m_workspaces;
     }
+    QAbstractItemModel* homeProjects()
+    {
+        return &m_homeProjects;
+    }
+    Q_INVOKABLE void filterHome(const QString& query, bool byName);
     bool busy() const
     {
         return m_busy;
@@ -98,6 +105,7 @@ private:
     MobileDocument& m_document;
     QString m_root;
     MobileWorkspaceModel m_workspaces;
+    QSortFilterProxyModel m_homeProjects;
     QFutureWatcher<Result> m_job;
     QList<Input> m_pending;
     QString m_message;

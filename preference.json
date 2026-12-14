@@ -48,6 +48,7 @@
         "commitLabelTextShortcut": "Ctrl+Return",
         "deleteLabelShortcut": "Del",
         "findProjectShortcut": "Ctrl+F",
+        "imageReviewHoldShortcut": "Space",
         "nextSearchMatchShortcut": "F3",
         "previousSearchMatchShortcut": "Shift+F3",
         "editLabelTextShortcut": "Return",

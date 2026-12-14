@@ -21,6 +21,143 @@ class ImageReviewSessionTests final : public QObject {
         return result;
     }
 private slots:
+    void comparisonOnlyPersistsThePinnedSideBetweenPages()
+    {
+        services::ImageReviewSession session({});
+        auto* pair = session.pair();
+        pair->setPeeking(true);
+        QVERIFY(!pair->originalOnTop());
+        session.setSource(true, source({"01.jpg", "02.jpg"}));
+        session.setSource(false, source({"01.jpg", "02.jpg"}));
+        pair->setImageSizes({100, 200}, {100, 200}, {100, 100});
+        pair->setOriginalPinned(true);
+        pair->setPeeking(true);
+        QVERIFY(!pair->originalOnTop());
+        session.navigate(1);
+        QVERIFY(pair->originalPinned());
+        QVERIFY(pair->originalOnTop());
+        session.setSource(false, source({"01.jpg", "02.jpg"}));
+        QVERIFY(!pair->originalOnTop());
+        pair->setOriginalPinned(true);
+        session.clear();
+        QVERIFY(!pair->originalPinned());
+        QVERIFY(!pair->originalOnTop());
+    }
+
+    void resumeRestoresOnlyTheSamePageAfterBothPreviewsAreReady()
+    {
+        using namespace services;
+        QTemporaryDir directory;
+        ImageReviewSession session(directory.path());
+        const auto resolve = [](const ReviewOrigin& origin, bool) -> ImageReviewSession::Loader {
+            return [origin](const auto&) -> ReviewSource::Result {
+                auto src = source({"00.jpg", "01.jpg", "02.jpg"});
+                src.title = origin.key();
+                return src;
+            };
+        };
+        QVERIFY(!session.resume("book", resolve));
+        const auto setup = [&](bool original) {
+            auto src = source({"01.jpg", "02.jpg"});
+            src.origin = {ReviewOrigin::Workspace, {original ? "book" : "translation"}};
+            session.setSource(original, src);
+        };
+        setup(true);
+        setup(false);
+        session.navigate(1);
+        auto* pair = session.pair();
+        pair->setImageSizes({100, 200}, {100, 200}, {100, 100});
+        pair->setLinked(false);
+        pair->original()->moveTo({0.2, 0.3}, 2.5);
+        pair->result()->moveTo({0.7, 0.8}, 3.0);
+        pair->setOriginalPinned(true);
+        pair->setPeeking(true);
+        session.setSideBySide(false);
+        session.checkpoint();
+
+        ImageReviewSession restored(directory.path());
+        QVERIFY(!restored.resume("different", resolve));
+        QVERIFY(restored.resume({}, resolve));
+        QTRY_VERIFY(!restored.loading());
+        QCOMPARE(restored.originalTitle(), "book");
+        QCOMPARE(restored.resultTitle(), "translation");
+        QCOMPARE(restored.index(), 2);
+        QVERIFY(!restored.sideBySide());
+        pair = restored.pair();
+        QVERIFY(pair->originalOnTop());
+        pair->setImageSizes({}, {100, 200}, {100, 100});
+        pair->setImageSizes({100, 200}, {100, 200}, {100, 100});
+        QVERIFY(!pair->linked());
+        QCOMPARE(pair->original()->zoom(), 2.5);
+        QCOMPARE(pair->original()->center(), QPointF(0.2, 0.3));
+        QCOMPARE(pair->result()->zoom(), 3.0);
+        QCOMPARE(pair->result()->center(), QPointF(0.7, 0.8));
+
+        QVERIFY(restored.resume("book", resolve));
+        QTRY_VERIFY(!restored.loading());
+        restored.navigate(0);
+        pair->setImageSizes({100, 200}, {100, 200}, {100, 100});
+        QCOMPARE(pair->original()->zoom(), 1.0);
+        QVERIFY(restored.resume("book", [](const ReviewOrigin&, bool original) -> ImageReviewSession::Loader {
+            return [original](const auto&) -> ReviewSource::Result {
+                auto src = source({"01.jpg", "02.jpg"});
+                if (!original)
+                    src.pages.last().digest = "changed";
+                return src;
+            };
+        }));
+        QTRY_VERIFY(!restored.loading());
+        pair->setImageSizes({100, 200}, {}, {100, 100});
+        pair->setImageSizes({100, 200}, {100, 200}, {100, 100});
+        QCOMPARE(pair->original()->zoom(), 2.5);
+        QCOMPARE(pair->result()->zoom(), 1.0);
+        QVERIFY(!pair->linked());
+
+        QVERIFY(restored.resume("book", [&](const ReviewOrigin& origin, bool original) {
+            return original ? ImageReviewSession::Loader{} : resolve(origin, false);
+        }));
+        QTRY_VERIFY(!restored.loading());
+        QCOMPARE(restored.resultName(), "02.jpg");
+        QVERIFY(!restored.hasOriginal());
+        QVERIFY(!restored.error().isEmpty());
+        pair->setImageSizes({}, {100, 200}, {100, 100});
+        QCOMPARE(pair->result()->zoom(), 3.0);
+
+        QVERIFY(restored.resume("book", resolve));
+        restored.setSource(true, source({"manual.jpg"}));
+        QCoreApplication::processEvents();
+        QCOMPARE(restored.originalName(), "manual.jpg");
+        QVERIFY(!restored.hasResult());
+        restored.resetSources();
+        QVERIFY(!restored.resume({}, resolve));
+    }
+
+    void resumeKeepsSingleResultOnItsOriginalAnchor()
+    {
+        using namespace services;
+        QTemporaryDir directory;
+        ImageReviewSession s(directory.path());
+        auto a = source({"first.jpg", "second.jpg"});
+        a.origin = {ReviewOrigin::Workspace, {"book"}};
+        auto b = source({"retouched.png"});
+        b.origin = {ReviewOrigin::Files, {"retouched.png"}};
+        b.singleFile = true;
+        s.setSource(true, a);
+        s.navigate(1);
+        s.setSource(false, b);
+        QVERIFY(s.hasBoth() && s.hasResult());
+        s.navigate(0);
+        s.checkpoint();
+        QVERIFY(s.resume({}, [&](const ReviewOrigin&, bool original) {
+            return [src = original ? a : b](const auto&) -> ReviewSource::Result { return src; };
+        }));
+        QTRY_VERIFY(!s.loading());
+        QCOMPARE(s.index(), 0);
+        QVERIFY(!s.hasResult());
+        s.navigate(1);
+        QCOMPARE(s.resultName(), "retouched.png");
+    }
+
     void pageListReflectsMappingNotSelection()
     {
         services::ImageReviewSession session({});

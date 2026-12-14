@@ -23,6 +23,7 @@ set(LABELQT_SERVICE_SOURCES
     services/imagereview/ReviewInventory.cpp
     services/transfer/TransferSupport.cpp
     services/imagereview/ReviewRecord.cpp
+    services/imagereview/ReviewBookmark.cpp
     services/imagereview/ImageReviewSession.cpp
     services/imagereview/ImageReviewSession.h
     services/imagereview/ReviewPageList.cpp
@@ -174,9 +175,9 @@ set(LABELQT_UI_SOURCES
     ui/canvas/ImageCanvas.cpp
     ui/canvas/ImagePageViewController.cpp
     ui/imagereview/ReviewCanvas.cpp
+    ui/imagereview/ReviewComparisonBar.cpp
     ui/imagereview/ReviewPageSidebar.cpp
     ui/imagereview/ReviewPairingDialog.cpp
-    ui/imagereview/ReviewTools.cpp
     ui/imagereview/ReviewPreviewLoader.cpp
     ui/imagereview/ImageReviewWindow.cpp
     ui/labeltable/LabelEditDelegates.cpp
@@ -191,6 +192,8 @@ set(LABELQT_UI_SOURCES
     ui/preferences/PreferenceDialogWidgets.cpp
     ui/project/ImageRenamePreviewWidget.cpp
     ui/project/PageOrderDialog.cpp
+    ui/project/PageThumbnailView.cpp
+    ui/project/PageRepairPanel.cpp
     ui/project/PageOrderListModel.cpp
     ui/project/PageSelectorComboBox.cpp
     ui/project/ProjectMergeDialog.cpp
@@ -215,6 +218,8 @@ set(LABELQT_UI_SOURCES
     ui/widgets/DialogWindowUtils.h
     ui/widgets/GroupFilterComboBox.cpp
     ui/widgets/ThemeManager.cpp
+    ui/widgets/WorkspaceTools.cpp
+    ui/WorkspaceShell.cpp
     ui/labeltable/ViewportFittedTableColumns.cpp
     ui/MainWindow.cpp
     ui/MainWindowShortcutController.cpp

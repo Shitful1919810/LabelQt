@@ -196,6 +196,11 @@ void ImageCanvas::setImage(const QString& path, const QImage& image, const QVect
 
     clearSceneItems();
     if (path.isEmpty()) {
+        m_hasUserZoom = false;
+        if (m_zoomPercent != 100) {
+            m_zoomPercent = 100;
+            emit zoomPercentChanged(m_zoomPercent);
+        }
         m_scene.setSceneRect(QRectF(QPointF(0.0, 0.0), QSizeF(1.0, 1.0)));
         resetTransform();
         return;
@@ -211,7 +216,7 @@ void ImageCanvas::setImage(const QString& path, const QImage& image, const QVect
     rebuildLabelItems();
 
     if (!m_hasUserZoom) {
-        fitInView(m_pixmapItem->boundingRect(), Qt::KeepAspectRatio);
+        applyAutomaticFit();
         updateScenePadding();
     }
     else {
@@ -241,6 +246,7 @@ void ImageCanvas::clearSceneItems()
     m_pixmapItem = nullptr;
     m_selectionItem = nullptr;
     m_statusTextItem = nullptr;
+    m_bubbles.clear();
     m_labelItems.clear();
     m_scene.clear();
 }
@@ -403,10 +409,24 @@ std::optional<QPointF> ImageCanvas::normalizedCursorImagePosition() const
     return normalizedPositionFromScene(scenePosition);
 }
 
+void ImageCanvas::fitImage(bool widthOnly)
+{
+    if (!m_pixmapItem)
+        return;
+    const auto size = m_pixmapItem->boundingRect().size();
+    const auto available = viewport()->size() - QSize(4, 4);
+    if (size.isEmpty() || available.isEmpty())
+        return;
+    const double scale = available.width() / size.width();
+    const double fit = widthOnly ? scale : std::min(scale, available.height() / size.height());
+    restoreView(qFloor(fit * 100), {0.5, 0.5});
+    emit zoomPercentChanged(m_zoomPercent);
+}
+
 void ImageCanvas::setZoomPercent(int percent)
 {
     percent = std::clamp(percent, 10, 400);
-    if (m_zoomPercent == percent) {
+    if (m_hasUserZoom && m_zoomPercent == percent) {
         return;
     }
 
@@ -765,7 +785,7 @@ void ImageCanvas::resizeEvent(QResizeEvent* event)
 
     QGraphicsView::resizeEvent(event);
     if (!m_hasUserZoom && m_pixmapItem != nullptr) {
-        fitInView(m_pixmapItem->boundingRect(), Qt::KeepAspectRatio);
+        applyAutomaticFit();
     }
     updateScenePadding();
 
@@ -791,6 +811,7 @@ void ImageCanvas::leaveEvent(QEvent* event)
 
 void ImageCanvas::rebuildLabelItems()
 {
+    m_bubbles.clear();
     for (QGraphicsItem* item : m_labelItems) {
         m_scene.removeItem(item);
         delete item;
@@ -820,7 +841,34 @@ void ImageCanvas::rebuildLabelItems()
             bubble->setPos(marker->pos());
             m_scene.addItem(bubble);
             m_labelItems.append(bubble);
+            m_bubbles.append(bubble);
         }
+    }
+    placeSelectedBubbles();
+}
+
+void ImageCanvas::scrollContentsBy(int dx, int dy)
+{
+    QGraphicsView::scrollContentsBy(dx, dy);
+    placeSelectedBubbles();
+}
+
+void ImageCanvas::placeSelectedBubbles()
+{
+    if (m_bubbles.isEmpty())
+        return;
+    const auto transform = viewportTransform();
+    for (auto* bubble : std::as_const(m_bubbles))
+        bubble->placeInViewport(viewport()->rect(), transform.map(bubble->pos()));
+}
+
+void ImageCanvas::applyAutomaticFit()
+{
+    fitInView(m_pixmapItem->boundingRect(), Qt::KeepAspectRatio);
+    const int percent = std::clamp(qRound(transform().m11() * 100), 10, 400);
+    if (m_zoomPercent != percent) {
+        m_zoomPercent = percent;
+        emit zoomPercentChanged(percent);
     }
 }
 
@@ -843,6 +891,7 @@ void ImageCanvas::updateScenePadding()
     const double horizontalPadding = static_cast<double>(viewport()->width()) / scaleFactor;
     const double verticalPadding = static_cast<double>(viewport()->height()) / scaleFactor;
     m_scene.setSceneRect(imageRect.adjusted(-horizontalPadding, -verticalPadding, horizontalPadding, verticalPadding));
+    placeSelectedBubbles();
 }
 
 void ImageCanvas::setZoomPercentAt(int percent, QPointF sceneAnchor, QPointF globalAnchor)

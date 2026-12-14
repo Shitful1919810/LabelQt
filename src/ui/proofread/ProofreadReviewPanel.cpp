@@ -1,5 +1,6 @@
 #include "ui/proofread/ProofreadReviewPanel.h"
 #include "ui/proofread/ReviewStatusDelegate.h"
+#include "ui/widgets/WorkspaceTools.h"
 #include <QAction>
 #include <QComboBox>
 #include <QHBoxLayout>
@@ -27,25 +28,17 @@ ProofreadReviewPanel::ProofreadReviewPanel(Callbacks callbacks, QWidget* parent,
     m_status->setToolTip(tr("Set status for selected changes"));
     auto* next = new QPushButton(tr("Next unseen"), this);
     next->setIcon(style()->standardIcon(QStyle::SP_ArrowDown));
-    auto* tools = new QToolButton(this);
-    tools->setIcon(
-        QIcon::fromTheme(QStringLiteral("insert-link"), style()->standardIcon(QStyle::SP_FileDialogDetailedView)));
-    tools->setToolTip(tr("Manual pair"));
-    tools->setAccessibleName(tools->toolTip());
+    auto* tools = workspaceui::tool(this, "link-2", tr("Manual pair"), true);
     tools->setPopupMode(QToolButton::InstantPopup);
     auto* menu = new QMenu(tools);
     m_pairAction = menu->addAction(tr("Pair with..."), this, &ProofreadReviewPanel::pairSelected);
     m_unpairAction = menu->addAction(tr("Remove manual pair"), this, &ProofreadReviewPanel::unpairSelected);
     tools->setMenu(menu);
     tools->setVisible(allowManualPairs);
-    auto* undo = new QToolButton(this);
-    auto* redo = new QToolButton(this);
+    auto* undo = workspaceui::tool(this, "undo-2", tr("Undo review edit"));
+    auto* redo = workspaceui::tool(this, "redo-2", tr("Redo review edit"));
     undo->setObjectName(QStringLiteral("undoReview"));
     redo->setObjectName(QStringLiteral("redoReview"));
-    undo->setIcon(QIcon::fromTheme(QStringLiteral("edit-undo"), style()->standardIcon(QStyle::SP_ArrowBack)));
-    redo->setIcon(QIcon::fromTheme(QStringLiteral("edit-redo"), style()->standardIcon(QStyle::SP_ArrowForward)));
-    undo->setToolTip(tr("Undo review edit"));
-    redo->setToolTip(tr("Redo review edit"));
     bar->addWidget(m_status);
     bar->addWidget(next);
     bar->addStretch();

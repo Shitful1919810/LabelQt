@@ -1,5 +1,6 @@
 #pragma once
 #include "ImageReviewPair.h"
+#include "ReviewBookmark.h"
 #include "ReviewPageList.h"
 #include "ReviewRecord.h"
 #include "core/UndoStack.h"
@@ -19,6 +20,7 @@ class ImageReviewSession final : public QObject {
     Q_PROPERTY(QString summary READ summary NOTIFY mappingChanged)
     Q_PROPERTY(bool hasOriginal READ hasOriginal NOTIFY currentChanged)
     Q_PROPERTY(bool hasResult READ hasResult NOTIFY currentChanged)
+    Q_PROPERTY(bool sideBySide READ sideBySide WRITE setSideBySide NOTIFY sideBySideChanged)
     Q_PROPERTY(bool hasBoth READ hasBoth NOTIFY mappingChanged)
     Q_PROPERTY(bool choosingOriginal READ choosingOriginal NOTIFY currentChanged)
     Q_PROPERTY(bool canUndo READ canUndo NOTIFY mappingChanged)
@@ -37,7 +39,16 @@ public:
     explicit ImageReviewSession(QString storage);
     ~ImageReviewSession() override;
     using Loader = std::function<ReviewSource::Result(const ReviewSource::Cancel&)>;
-    void load(bool original, Loader loader);
+    using Resolver = std::function<Loader(const ReviewOrigin&, bool original)>;
+    bool resume(const QString& context, const Resolver& resolve);
+    void checkpoint();
+    Q_INVOKABLE void resetSources();
+    bool sideBySide() const
+    {
+        return m_split;
+    }
+    void setSideBySide(bool split);
+    void load(bool original, Loader loader, ReviewOrigin origin = {});
     void setSource(bool original, ReviewSource source);
     void clear();
     ImageReviewPair* pair()
@@ -96,7 +107,10 @@ public:
     }
     bool usesPack(const QString& key) const
     {
-        return key == m_a.packKey || key == m_b.packKey;
+        const auto uses = [&](const ReviewSource& s) {
+            return s.origin.kind == ReviewOrigin::Pack && s.origin.key() == key;
+        };
+        return uses(m_a) || uses(m_b);
     }
     QString originalTitle() const
     {
@@ -130,6 +144,7 @@ public:
     bool importRecord(const QString& path);
     bool exportRecord(const QString& path);
 signals:
+    void sideBySideChanged();
     void labelSourceChanged();
     void currentChanged();
     void mappingChanged();
@@ -140,12 +155,24 @@ private:
     {
         return m_rows.value(m_index);
     }
-    void rebuild(int index);
+    void startLoad(bool original, Loader loader, ReviewOrigin origin);
+    void finishLoad(bool original, ReviewSource::Result source);
+    void restoreView();
+    void rebuild(int index, const ReviewBookmark* bookmark = nullptr);
     void updateLabels(bool resetFilter = false);
     void stepHistory(bool forward);
     void apply(core::ReviewMapping next, int index);
     void edit(core::ReviewMapping next, int index);
     QString describe(const core::ReviewRow& row) const;
+    struct Restore {
+        ReviewBookmark bookmark;
+        ReviewSource a, b;
+        QString error;
+    };
+    QString m_context;
+    bool m_split{true};
+    std::optional<Restore> m_restoring;
+    std::optional<ReviewBookmark> m_pendingView;
     ReviewSource m_a, m_b;
     ReviewSource::Cancel m_loadingA, m_loadingB;
     ImageReviewPair m_pair;

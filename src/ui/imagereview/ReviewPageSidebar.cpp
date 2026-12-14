@@ -1,6 +1,6 @@
 #include "ReviewPageSidebar.h"
-#include "ReviewTools.h"
 #include "services/imagereview/ImageReviewSession.h"
+#include "ui/widgets/WorkspaceTools.h"
 
 #include <QListView>
 #include <QStyledItemDelegate>
@@ -11,12 +11,12 @@ namespace {
 class PageDelegate final : public QStyledItemDelegate {
 public:
     PageDelegate(QWidget* parent, QPalette palette)
-        : QStyledItemDelegate(parent), m_link(reviewui::icon("link-2", palette))
+        : QStyledItemDelegate(parent), m_link(workspaceui::icon("link-2", palette))
     {
         palette.setColor(QPalette::ButtonText,
                          palette.color(QPalette::Window).lightness() < 128 ? QColor("#ffc857") : QColor("#a96200"));
-        m_missing = reviewui::icon("unlink-2", palette);
-        m_warning = reviewui::icon("triangle-alert", palette);
+        m_missing = workspaceui::icon("unlink-2", palette);
+        m_warning = workspaceui::icon("triangle-alert", palette);
     }
     QSize sizeHint(const QStyleOptionViewItem& option, const QModelIndex&) const override
     {
@@ -55,7 +55,7 @@ ReviewPageSidebar::ReviewPageSidebar(ImageReviewSession& session, QWidget* paren
     font.setBold(true);
     heading->setFont(font);
     layout->addWidget(heading);
-    layout->addWidget(reviewui::divider(this, Qt::Horizontal));
+    layout->addWidget(workspaceui::divider(this, Qt::Horizontal));
     auto* list = new QListView(this);
     list->setObjectName("reviewPages");
     list->setModel(session.pages());

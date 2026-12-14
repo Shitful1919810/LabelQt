@@ -65,10 +65,28 @@ bool ImageReviewPair::similarAspect() const
     return std::abs(a - b) <= 0.01 * std::max(a, b);
 }
 
+void ImageReviewPair::setOriginalPinned(bool original)
+{
+    if (m_originalPinned == original && !m_peeking)
+        return;
+    m_originalPinned = original;
+    m_peeking = false;
+    emit comparisonChanged();
+}
+
+void ImageReviewPair::setPeeking(bool held)
+{
+    if (held == m_peeking || (held && !ready()))
+        return;
+    m_peeking = held;
+    emit comparisonChanged();
+}
+
 void ImageReviewPair::setImageSizes(QSizeF a, QSizeF b, QSizeF pane)
 {
     if (m_a == a && m_b == b)
         return;
+    setPeeking(false);
     m_linked = false;
     if (m_a != a)
         m_original.fitWidth(a, pane);
@@ -172,12 +190,23 @@ void ImageReviewPair::select(const QString& key)
     emit selectionChanged();
 }
 
-void ImageReviewPair::locate(int row)
+void ImageReviewPair::locate(int row, QSizeF pane)
 {
     if (row < 0 || row >= count())
         return;
     m_row = row;
-    m_original.moveTo(m_labels.at(sourceIndex()).position(), m_original.zoom());
+    auto center = m_labels.at(sourceIndex()).position();
+    // Only automatic jumps avoid empty margins. Manual pan and zoom keep their exact anchor.
+    if (!m_a.isEmpty() && !pane.isEmpty()) {
+        const auto displayed = m_a * (pane.width() * m_original.zoom() / m_a.width());
+        const auto constrain = [](double position, double visibleFraction) {
+            const double half = 0.5 * std::min(1.0, visibleFraction);
+            return std::clamp(position, half, 1.0 - half);
+        };
+        center = {constrain(center.x(), pane.width() / displayed.width()),
+                  constrain(center.y(), pane.height() / displayed.height())};
+    }
+    m_original.moveTo(center, m_original.zoom());
     emit selectionChanged();
 }
 

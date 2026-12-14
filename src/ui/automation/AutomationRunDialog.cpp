@@ -1,4 +1,6 @@
 #include "ui/automation/AutomationRunDialog.h"
+#include <QFontDatabase>
+#include <QProgressBar>
 
 #include <QCloseEvent>
 #include <QColor>
@@ -29,10 +31,18 @@ AutomationRunDialog::AutomationRunDialog(const QString& scriptName, QWidget* par
 
     auto* layout = new QVBoxLayout(this);
     m_statusLabel = new QLabel(tr("Running automation script: %1").arg(scriptName), this);
+    m_statusLabel->setTextFormat(Qt::PlainText);
+    m_statusLabel->setWordWrap(true);
     layout->addWidget(m_statusLabel);
+    m_activity = new QProgressBar(this);
+    m_activity->setRange(0, 0);
+    m_activity->setTextVisible(false);
+    m_activity->setFixedHeight(5);
+    layout->addWidget(m_activity);
 
     m_logEdit = new QTextEdit(this);
     m_logEdit->setReadOnly(true);
+    m_logEdit->setFont(QFontDatabase::systemFont(QFontDatabase::FixedFont));
     m_logEdit->setUndoRedoEnabled(false);
     m_logEdit->setLineWrapMode(QTextEdit::NoWrap);
     m_logEdit->document()->setMaximumBlockCount(automationRunDialogMaxBlocks);
@@ -70,6 +80,7 @@ void AutomationRunDialog::appendStandardError(const QString& text)
 void AutomationRunDialog::setFinished(bool success)
 {
     m_finished = true;
+    m_activity->hide();
     m_statusLabel->setText(success ? tr("Automation script finished.") : tr("Automation script failed."));
     m_cancelButton->setEnabled(false);
     m_closeButton->setEnabled(true);

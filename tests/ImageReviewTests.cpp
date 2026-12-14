@@ -29,6 +29,58 @@ using labelqt::services::ImageReviewPair;
 class ImageReviewTests final : public QObject {
     Q_OBJECT
 private slots:
+    void reopenLastComparison()
+    {
+        QTemporaryDir directory;
+        QStringList paths;
+        QImage page(400, 800, QImage::Format_RGB32);
+        page.fill(Qt::white);
+        for (const auto* name : {"1.png", "2.png"}) {
+            paths.append(directory.filePath(name));
+            QVERIFY(page.save(paths.last()));
+        }
+        QPointF center;
+        qreal scale{};
+        {
+            ImageReviewWindow window({}, nullptr, directory.path());
+            window.begin({}, -1);
+            window.show();
+            window.openImages(true, paths);
+            window.openImages(false, paths);
+            auto* next = window.findChild<QToolButton*>("reviewNextPage");
+            auto* split = window.findChild<QToolButton*>("reviewSplit");
+            auto* swap = window.findChild<QToolButton*>("reviewSwitch");
+            auto* linked = window.findChild<QToolButton*>("reviewLink");
+            auto* a = window.findChild<ImageCanvas*>("reviewOriginal");
+            QVERIFY(next && split && swap && linked && a);
+            QTRY_VERIFY(linked->isEnabled() && next->isEnabled());
+            next->click();
+            QTRY_VERIFY(linked->isEnabled());
+            split->click();
+            swap->click();
+            QTRY_VERIFY(a->isVisible());
+            QCoreApplication::processEvents();
+            const auto anchor = a->viewport()->rect().center() + QPoint(-60, 120);
+            QWheelEvent wheel(anchor, a->viewport()->mapToGlobal(anchor), {}, {0, 360}, Qt::NoButton, Qt::NoModifier,
+                              Qt::NoScrollPhase, false);
+            QApplication::sendEvent(a->viewport(), &wheel);
+            center = a->normalizedViewCenter();
+            scale = a->transform().m11();
+            QVERIFY(window.close());
+        }
+        ImageReviewWindow window({}, nullptr, directory.path());
+        window.begin({}, -1);
+        window.show();
+        auto* list = window.findChild<QListView*>("reviewPages");
+        auto* a = window.findChild<ImageCanvas*>("reviewOriginal");
+        auto* b = window.findChild<ImageCanvas*>("reviewResult");
+        QVERIFY(list && a && b);
+        QTRY_COMPARE(list->currentIndex().row(), 1);
+        QTRY_VERIFY(a->isVisible() && !b->isVisible());
+        QTRY_COMPARE(a->transform().m11(), scale);
+        QTRY_VERIFY(QLineF(a->normalizedViewCenter(), center).length() < 0.005);
+    }
+
     void sidebarAndTheme()
     {
         QTemporaryDir directory;
@@ -179,6 +231,13 @@ private slots:
         pair.locate(0);
         QCOMPARE(pair.result()->center(), second.position());
         QCOMPARE(pair.result()->zoom(), 3.0);
+        pair.locate(0, {300, 500});
+        QCOMPARE(pair.original()->center(), QPointF(0.7, 1.0 - 250.0 / 1200.0));
+        QCOMPARE(pair.result()->center(), pair.original()->center());
+        pair.fitWidth({300, 300});
+        pair.locate(0, {300, 300});
+        QCOMPARE(pair.original()->center(), QPointF(0.5, 0.625));
+        QCOMPARE(pair.result()->zoom(), 1.0);
         pair.setShowLabels(false);
         QCOMPARE(pair.row(), -1);
         QVERIFY(pair.selectedKey().isEmpty());
@@ -187,6 +246,88 @@ private slots:
         pair.setLabels({}, {});
         QCOMPARE(pair.count(), 0);
         QVERIFY(!pair.showLabels());
+    }
+
+    void singlePaneComparison()
+    {
+        QTemporaryDir directory;
+        const auto path = directory.filePath("page.png");
+        QImage page(400, 800, QImage::Format_RGB32);
+        page.fill(Qt::white);
+        QVERIFY(page.save(path));
+        ImageReviewWindow window({});
+        window.show();
+        window.openImages(true, {path});
+        window.openImages(false, {path});
+        auto* a = window.findChild<ImageCanvas*>("reviewOriginal");
+        auto* b = window.findChild<ImageCanvas*>("reviewResult");
+        auto* split = window.findChild<QToolButton*>("reviewSplit");
+        auto* hold = window.findChild<QToolButton*>("reviewHold");
+        auto* swap = window.findChild<QToolButton*>("reviewSwitch");
+        QVERIFY(a && b && split && hold && swap);
+        QTRY_VERIFY(split->isEnabled() && hold->isEnabled());
+        QTest::mouseClick(split, Qt::LeftButton);
+        QTRY_VERIFY(!a->isVisible() && b->isVisible());
+        b->setFocus();
+        QTRY_VERIFY(b->hasFocus());
+        QTest::keyPress(b, Qt::Key_Space);
+        QVERIFY(a->isVisible() && !b->isVisible());
+        QTest::keyRelease(QApplication::focusWidget(), Qt::Key_Space);
+        QVERIFY(!a->isVisible() && b->isVisible());
+
+        // Opening a menu can redirect key release away from the review window.
+        swap->setFocus();
+        QTRY_VERIFY(swap->hasFocus());
+        QTest::keyPress(swap, Qt::Key_Space);
+        QVERIFY(a->isVisible());
+        QMenu menu(&window);
+        menu.addAction("item");
+        menu.popup(swap->mapToGlobal(QPoint{}));
+        QTRY_VERIFY(menu.isVisible());
+        QTest::keyRelease(&menu, Qt::Key_Space);
+        menu.hide();
+        QVERIFY(!a->isVisible() && b->isVisible());
+
+        const auto defaultText = hold->text();
+        QTest::mouseClick(swap, Qt::LeftButton);
+        QVERIFY(a->isVisible() && !b->isVisible());
+        QVERIFY(hold->text() != defaultText);
+        QTest::mousePress(hold, Qt::LeftButton);
+        QVERIFY(!a->isVisible() && b->isVisible());
+        QTest::keyPress(&window, Qt::Key_Space);
+        QTest::mouseRelease(hold, Qt::LeftButton);
+        QVERIFY(!a->isVisible() && b->isVisible());
+        QKeyEvent repeat(QEvent::KeyRelease, Qt::Key_Space, Qt::NoModifier, {}, true);
+        QApplication::sendEvent(&window, &repeat);
+        QVERIFY(!a->isVisible() && b->isVisible());
+        QTest::keyRelease(&window, Qt::Key_Space);
+        QVERIFY(a->isVisible() && !b->isVisible());
+
+        window.setHoldShortcut(QKeySequence("Ctrl+J"));
+        QTest::keyPress(&window, Qt::Key_Space);
+        QVERIFY(a->isVisible());
+        QTest::keyRelease(&window, Qt::Key_Space);
+        QTest::keyPress(&window, Qt::Key_J, Qt::ControlModifier);
+        QVERIFY(b->isVisible());
+        QTest::keyRelease(&window, Qt::Key_Control);
+        QTest::keyRelease(&window, Qt::Key_J);
+        QVERIFY(a->isVisible());
+        QTest::keyPress(&window, Qt::Key_J, Qt::ControlModifier);
+        QVERIFY(b->isVisible());
+        QEvent deactivate(QEvent::WindowDeactivate);
+        QApplication::sendEvent(&window, &deactivate);
+        QVERIFY(a->isVisible() && !b->isVisible());
+        QTest::keyRelease(&window, Qt::Key_J, Qt::ControlModifier);
+        split->click();
+        QVERIFY(a->isVisible() && b->isVisible() && !swap->isVisible());
+        QTest::keyPress(&window, Qt::Key_J, Qt::ControlModifier);
+        split->click();
+        QVERIFY(a->isVisible() && !b->isVisible());
+        QTest::keyRelease(&window, Qt::Key_J, Qt::ControlModifier);
+        window.setHoldShortcut({});
+        QTest::keyPress(&window, Qt::Key_Space);
+        QVERIFY(a->isVisible() && !b->isVisible());
+        QTest::keyRelease(&window, Qt::Key_Space);
     }
 
     void desktopCanvasAndSourceReplacement()
@@ -281,8 +422,10 @@ private slots:
         filter->setSelectedGroups({"a"});
         QVERIFY(next->isEnabled());
         next->click();
-        QVERIFY(QLineF(a->normalizedViewCenter(), QPointF(0.4, 0.3)).length() < 0.005);
-        QVERIFY(QLineF(b->normalizedViewCenter(), QPointF(0.4, 0.3)).length() < 0.005);
+        const auto pane = a->viewport()->size();
+        const QPointF target(0.5, std::clamp(pane.height() / (3.0 * pane.width()), 0.3, 0.5));
+        QVERIFY(QLineF(a->normalizedViewCenter(), target).length() < 0.005);
+        QVERIFY(QLineF(b->normalizedViewCenter(), target).length() < 0.005);
         const auto dir = qEnvironmentVariable("LABELQT_SCREENSHOT_DIR");
         if (!dir.isEmpty()) {
             QVERIFY(QDir().mkpath(dir));
