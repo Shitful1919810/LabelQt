@@ -8,7 +8,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from build_windows_static import check_startup, qt_source
+from build_windows_static import check_startup, qt_source, release_executable
 from release_packaging import (
     copy_native_dependency_licenses,
     prepare_windows_release_tree,
@@ -20,6 +20,21 @@ from windows_dependencies import WindowsDependencies
 
 
 class ReleasePackagingTests(unittest.TestCase):
+    def test_release_executable_uses_cmake_target_not_stale_output(self) -> None:
+        with tempfile.TemporaryDirectory() as work:
+            build = Path(work).resolve() / "VS build"
+            stale = build / "src/Release/labelqt-static.exe"
+            stale.parent.mkdir(parents=True)
+            stale.write_bytes(b"old")
+            exe = build / "Release/labelqt-static.exe"
+            manifest = build / "LabelQt-Release.path"
+            manifest.write_text(f"{exe.as_posix()}\n", encoding="utf-8")
+            with self.assertRaisesRegex(FileNotFoundError, "Missing LabelQt Release executable"):
+                release_executable(build)
+            exe.parent.mkdir()
+            exe.write_bytes(b"new")
+            self.assertEqual(release_executable(build), exe)
+
     def test_release_triplets_match_install_configure_and_redistribution(self) -> None:
         with tempfile.TemporaryDirectory() as work:
             deps = WindowsDependencies(Path(work), release_only=True)

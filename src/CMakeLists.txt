@@ -358,6 +358,11 @@ endif()
 
 if(LABELQT_ENABLE_WINDOWS_STATIC_RELEASE)
     set_target_properties(LabelQt PROPERTIES OUTPUT_NAME "labelqt-static")
+    # Export the resolved target path for the standalone Windows packager.
+    file(GENERATE
+        OUTPUT "${CMAKE_BINARY_DIR}/LabelQt-$<CONFIG>.path"
+        CONTENT "$<TARGET_FILE:LabelQt>\n"
+    )
 
     if(COMMAND qt_import_plugins AND TARGET Qt6::QWindowsIntegrationPlugin)
         qt_import_plugins(LabelQt INCLUDE Qt6::QWindowsIntegrationPlugin)

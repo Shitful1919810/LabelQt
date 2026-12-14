@@ -70,6 +70,14 @@ def collect_sources(deps: WindowsDependencies, downloads: Path, destination: Pat
     return versions.pop()
 
 
+def release_executable(build: Path) -> Path:
+    manifest = build / "LabelQt-Release.path"
+    exe = Path(manifest.read_text(encoding="utf-8").strip())
+    if not exe.is_absolute() or not exe.is_file():
+        raise FileNotFoundError(f"Missing LabelQt Release executable from {manifest}: {exe}")
+    return exe
+
+
 def check_startup(exe: Path, version: str) -> None:
     # Test the isolated executable, not the build tree with its deployed DLLs.
     env = dict(os.environ, QT_COMMAND_LINE_PARSER_NO_GUI_MESSAGE_BOXES="1", QT_QPA_PLATFORM="windows")
@@ -128,7 +136,7 @@ def main() -> None:
         listing = subprocess.check_output([vcpkg / "vcpkg.exe", "list", "--x-json"], cwd=vcpkg)
         packages = deps.target_packages(json.loads(listing))
         subprocess.run(["cmake", "--build", "--preset", preset], cwd=root, check=True)
-        exe = build / "src/Release/labelqt-static.exe"
+        exe = release_executable(build)
         imports = subprocess.check_output(["dumpbin", "/dependents", exe], text=True, errors="replace")
         if re.search(r"(?im)^\s*(?:qt6|qtkeychain|msvcp|vcruntime|libarchive|archive|zlib)\S*\.dll", imports):
             raise SystemExit("Unexpected dynamic dependency:\n" + imports)
