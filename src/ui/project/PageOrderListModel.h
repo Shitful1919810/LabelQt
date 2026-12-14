@@ -7,11 +7,13 @@
 
 #include <QAbstractTableModel>
 #include <QHash>
+#include <QUuid>
 #include <QVector>
 
 class PageOrderListModel final : public QAbstractTableModel {
     Q_OBJECT
 public:
+    enum { PreviewPathRole = Qt::UserRole + 1 };
     enum Column {
         ImageNameColumn = 0,
         RenamePreviewColumn,
@@ -24,15 +26,16 @@ public:
 
     QVector<int> pageOrder() const;
     QVector<int> lastMovedSourceIndexes() const;
+    labelqt::core::ImageEntry previewImage(int sourceIndex) const;
     int sourceIndexForRow(int row) const;
     int rowForSourceIndex(int sourceIndex) const;
-    void refreshAllRows();
     void setRenamePlan(const labelqt::services::ProjectImageRenamePlan& plan);
     void setPendingRenamePlan(const labelqt::services::ProjectImageRenamePlan& plan);
     void clearPendingRenamePlan();
     void clearPendingSourceIndexes(const QVector<int>& indexes);
     const labelqt::services::PageManagementDraft& draft() const;
     labelqt::core::UndoStack& undoStack();
+    bool moveToRow(const QVector<int>& sourceIndexes, int firstRow);
     void moveSourceIndexes(QVector<int> sourceIndexes, int delta);
     void removeSourceIndexes(QVector<int> sourceIndexes);
 
@@ -51,12 +54,15 @@ signals:
     void draftChanged();
 
 private:
-    void resetOrder(QVector<int> order, QVector<int> selectedSourceIndexes);
-    void restoreDraft(labelqt::services::PageManagementDraft::State state);
-    void rememberChange(labelqt::services::PageManagementDraft::State before);
+    using DraftState = labelqt::services::PageManagementDraft::State;
+    void refreshAllRows();
+    void resetOrder(QVector<int> order, QVector<int> selection, QVector<int> undoSelection = {});
+    void restoreDraft(const DraftState& state, const QVector<int>& selection);
+    void rememberChange(const DraftState& before, const QVector<int>& undoSelection = {});
 
     labelqt::services::PageManagementDraft m_draft;
     labelqt::core::UndoStack m_undo;
     QVector<int> m_lastMovedSourceIndexes;
+    QUuid m_orderId{QUuid::createUuid()};
     QHash<int, labelqt::services::ProjectImageRenameItem> m_renameItemsBySourceIndex;
 };

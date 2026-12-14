@@ -133,7 +133,16 @@ void AutomationController::rebuildMenu()
         return;
     }
 
-    m_menu->clear();
+    // The toolbar popup also borrows these actions. QMenu::clear() alone
+    // would retain shared actions and the submenus created on each refresh.
+    for (auto* action : m_menu->actions()) {
+        if (auto* submenu = action->menu(); submenu && submenu->parent() == m_menu)
+            delete submenu;
+        else if (action->parent() == m_menu)
+            delete action;
+        else
+            m_menu->removeAction(action);
+    }
     auto* results = m_menu->addAction(tr("Show automation results"));
     results->setObjectName("automationReviewAction");
     results->setEnabled(m_review && !m_review->review().rows.isEmpty());
@@ -143,10 +152,10 @@ void AutomationController::rebuildMenu()
             m_review->raise();
         }
     });
-    m_cancelAction = m_menu->addAction(tr("Cancel Running Script"));
-    m_cancelAction->setObjectName(QStringLiteral("automationCancelAction"));
-    m_cancelAction->setEnabled(isRunning());
-    connect(m_cancelAction, &QAction::triggered, this, &AutomationController::cancelRunningScript);
+    auto* cancelAction = m_menu->addAction(tr("Cancel Running Script"));
+    cancelAction->setObjectName(QStringLiteral("automationCancelAction"));
+    cancelAction->setEnabled(isRunning());
+    connect(cancelAction, &QAction::triggered, this, &AutomationController::cancelRunningScript);
     m_menu->addSeparator();
 
     if (m_scripts.isEmpty()) {
@@ -232,7 +241,7 @@ void AutomationController::updateMenuEnabledState()
 
             if (action->objectName() == "automationReviewAction")
                 action->setEnabled(m_review && !m_review->review().rows.isEmpty());
-            else if (action == m_cancelAction || action->objectName() == QStringLiteral("automationCancelAction")) {
+            else if (action->objectName() == QStringLiteral("automationCancelAction")) {
                 action->setEnabled(isRunning());
             }
             else if (action->objectName() == QStringLiteral("automationEmptyAction")) {

@@ -79,6 +79,7 @@ void MobileDocument::closeRemovedProject()
     m_draft.clear();
     m_editBaseline.clear();
     clearError();
+    emit pageNamesChanged();
     restoreEditor();
     refresh();
     emit edited();
@@ -176,6 +177,7 @@ bool MobileDocument::openProject(QString path, QString title)
         m_draft.clear();
         m_editBaseline.clear();
         clearError();
+        emit pageNamesChanged();
         refresh();
         restoreEditor();
         emit edited();

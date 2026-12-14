@@ -28,6 +28,15 @@ python scripts/devtool.py check --mode all --preset linux-debug
 python scripts/devtool.py check --mode i18n
 ```
 
+构建 Android ARM64 优化测试包：
+
+```bash
+python scripts/devtool.py build-android --preset arm64-relwithdebinfo
+```
+
+该命令配置 CMake、构建 `apk` 目标并打印产物路径，不安装到设备。调试版使用 `--preset arm64-debug`。
+工具链位置和环境变量见 [Android 构建说明](android-build.md#工具链)。
+
 ## 模块路由
 
 当不确定一个功能应该改哪些文件时，先用 `module-map`：
@@ -35,6 +44,7 @@ python scripts/devtool.py check --mode i18n
 ```bash
 python scripts/devtool.py module-map proofread
 python scripts/devtool.py module-map automation
+python scripts/devtool.py module-map image-review
 python scripts/devtool.py module-map selection
 ```
 
@@ -43,7 +53,8 @@ python scripts/devtool.py module-map selection
 Android 工作先读 [工程约定](android-development.md)，用 [使用说明](android-user-guide.md) 核对当前行为，
 用 [移植方案](android-port-plan.md) 核对后续范围，再按 `selection`、`image-canvas`、`label-edit`、
 `page-draft`、`recovery`、`proofread` 等主题查找可复用边界。`module-map android` 定位移动前端、平台桥和 ZIP 服务；
-`mobile-host-debug` preset 运行移动模型/服务/界面测试，`android-arm64-debug` 构建 APK。
+`mobile-host-debug` preset 运行移动模型/服务/界面测试，`android-arm64-debug` 构建调试 APK。
+`android-arm64-relwithdebinfo` 构建优化测试 APK，`python scripts/android_benchmark.py --help` 查看真机对照工具。
 工具链环境变量见 [Android 构建](android-build.md)。翻译检查覆盖 C++ 和 QML；
 不能把桌面或主机移动测试当作 Android 真机验收。
 

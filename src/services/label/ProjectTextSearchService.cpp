@@ -1,4 +1,5 @@
 #include "services/label/ProjectTextSearchService.h"
+#include "services/label/LabelVisibility.h"
 #include <QCryptographicHash>
 #include <QDataStream>
 #include <QIODevice>
@@ -24,13 +25,17 @@ ProjectTextSearchResult ProjectTextSearchService::search(const labelqt::core::Pr
     ProjectTextSearchResult result{revision(project), {}};
     if (query.text.isEmpty())
         return result;
+    const QSet<QString> groups(project.groups().cbegin(), project.groups().cend());
     const auto sensitivity = query.caseSensitive ? Qt::CaseSensitive : Qt::CaseInsensitive;
     const int end = query.lastPage < 0 ? static_cast<int>(project.images().size()) - 1
                                        : std::min(query.lastPage, static_cast<int>(project.images().size()) - 1);
     for (int page = std::max(0, query.firstPage); page <= end; ++page) {
         const auto& image = project.images().at(page);
+        int number = 0;
         for (int index = 0; index < image.labels.size(); ++index) {
             const auto& label = image.labels.at(index);
+            if (LabelVisibility::isVisible(label, groups))
+                ++number;
             if (label.isDeleted() || (!query.allGroups && !query.groups.contains(label.group())))
                 continue;
             qsizetype offset = 0;
@@ -39,7 +44,7 @@ ProjectTextSearchResult ProjectTextSearchService::search(const labelqt::core::Pr
                     result.truncated = true;
                     return result;
                 }
-                result.matches.append({page, index, offset, query.text.size(), image.name, label.text()});
+                result.matches.append({page, index, number, offset, query.text.size(), image.name, label.text()});
                 offset += query.text.size();
             }
         }

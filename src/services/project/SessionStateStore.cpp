@@ -11,6 +11,7 @@
 namespace labelqt::services {
 
 namespace {
+constexpr QLatin1StringView annotatedReportKey{"imageReview/annotatedReport"};
 constexpr QLatin1StringView layoutGroup{"layout"};
 constexpr QLatin1StringView geometryKey{"geometry"};
 constexpr QLatin1StringView windowStateKey{"windowState"};
@@ -53,6 +54,10 @@ QLatin1StringView fileDialogScopeKey(FileDialogScope scope)
         return QLatin1StringView{"compareProject"};
     case FileDialogScope::ExportProofreadingReport:
         return QLatin1StringView{"exportProofreadingReport"};
+    case FileDialogScope::ReviewOriginal:
+        return QLatin1StringView{"reviewOriginal"};
+    case FileDialogScope::ReviewResult:
+        return QLatin1StringView{"reviewResult"};
     }
     return QLatin1StringView{"default"};
 }
@@ -371,6 +376,16 @@ void SessionStateStore::saveProofreadingChangesColumnWidths(const QVector<int>& 
     QSettings settings;
     settings.beginGroup(layoutGroup);
     settings.setValue(proofreadingChangesColumnWidthsKey, values);
+}
+
+bool SessionStateStore::annotatedReviewReport() const
+{
+    return QSettings().value(annotatedReportKey, true).toBool();
+}
+
+void SessionStateStore::saveAnnotatedReviewReport(bool annotated) const
+{
+    QSettings().setValue(annotatedReportKey, annotated);
 }
 
 bool SessionStateStore::shouldOpenMergedProjectAfterSave() const

@@ -14,7 +14,7 @@ class MobileDocument final : public QObject {
     Q_OBJECT
     Q_PROPERTY(bool opened READ opened NOTIFY changed)
     Q_PROPERTY(QString title READ title NOTIFY changed)
-    Q_PROPERTY(QStringList pageNames READ pageNames NOTIFY changed)
+    Q_PROPERTY(QStringList pageNames READ pageNames NOTIFY pageNamesChanged)
     Q_PROPERTY(int pageIndex READ pageIndex NOTIFY changed)
     Q_PROPERTY(QUrl imageSource READ imageSource NOTIFY changed)
     Q_PROPERTY(QString pageId READ pageId NOTIFY changed)
@@ -22,6 +22,7 @@ class MobileDocument final : public QObject {
     Q_PROPERTY(QStringList visibleGroups READ visibleGroups NOTIFY changed)
     Q_PROPERTY(QObject* labels READ labels CONSTANT)
     Q_PROPERTY(QString selectedLabel READ selectedLabel NOTIFY selectionChanged)
+    Q_PROPERTY(int selectedRow READ selectedRow NOTIFY changed)
     Q_PROPERTY(QString selectedGroup READ selectedGroup NOTIFY selectionChanged)
     Q_PROPERTY(QString textDraft READ textDraft NOTIFY selectionChanged)
     Q_PROPERTY(bool canUndo READ canUndo NOTIFY changed)
@@ -83,6 +84,10 @@ public:
     {
         return m_selected.isNull() ? QString{} : m_selected.toString(QUuid::WithoutBraces);
     }
+    int selectedRow() const
+    {
+        return m_labels.rowForId(m_selected);
+    }
     QString selectedGroup() const;
     QString textDraft() const
     {
@@ -124,6 +129,7 @@ public:
 
 signals:
     void changed();
+    void pageNamesChanged();
     void selectionChanged();
     void errorChanged();
     void edited();

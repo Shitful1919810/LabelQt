@@ -187,7 +187,7 @@ void checkRarEnvelope(QFile& file, ArchiveFormat format, const QString& error)
     require((readVar() & 3) == 0 && static_cast<quint64>(offset - start) <= size, error);
 }
 
-void checkGzipEnvelope(QFile& file, const TransferLimits& limits, const QString& error)
+void checkGzipEnvelope(QFile& file, const TransferLimits& limits, const QString& error, CancelFlag cancel)
 {
     // libarchive's gzip filter does not verify CRC/ISIZE, and tar may stop before the gzip trailer.
     // Validate the whole stream using zlib's gzip wrapper without buffering the expanded archive.
@@ -199,6 +199,7 @@ void checkGzipEnvelope(QFile& file, const TransferLimits& limits, const QString&
     qint64 remaining = limits.totalBytes + qint64(limits.entries) * chunkSize + 1024 * 1024;
     int status = Z_OK;
     while (status != Z_STREAM_END) {
+        checkCanceled(cancel);
         if (stream.avail_in == 0) {
             const auto read = file.read(reinterpret_cast<char*>(input.data()), input.size());
             require(read > 0, error);
@@ -216,6 +217,7 @@ void checkGzipEnvelope(QFile& file, const TransferLimits& limits, const QString&
     // Permit conventional zero padding, not concatenated members or hidden trailing payloads.
     require(std::all_of(stream.next_in, stream.next_in + stream.avail_in, [](Bytef ch) { return ch == 0; }), error);
     while (!file.atEnd()) {
+        checkCanceled(cancel);
         const auto bytes = file.read(chunkSize);
         require(!bytes.isEmpty() && std::all_of(bytes.cbegin(), bytes.cend(), [](char ch) { return ch == 0; }), error);
     }
@@ -234,6 +236,23 @@ la_ssize_t writeArchive(archive*, void* client, const void* buffer, size_t size)
     return written;
 }
 } // namespace
+
+StagedInput stageInput(const QTemporaryDir& stage, const QString& path, const QString& displayName,
+                       const TransferLimits& limits, CancelFlag cancel)
+{
+    const auto input = stage.filePath("input");
+    qint64 remaining = limits.inputBytes;
+    const auto hash = copyFile(path, input, limits.inputBytes, remaining, cancel);
+    QFile probe(input);
+    require(probe.open(QIODevice::ReadOnly), ProjectTransferService::tr("Cannot inspect transfer input."));
+    const auto format = detectArchive(probe);
+    probe.close();
+    const auto sourceName = QFileInfo(displayName.isEmpty() ? path : displayName).fileName();
+    QString title = QFileInfo(sourceName).completeBaseName();
+    if (sourceName.endsWith(".tar.gz", Qt::CaseInsensitive))
+        title.chop(4);
+    return {input, format, sourceName, title, hash};
+}
 
 QStringList extractZip(const QString& input, const QString& destination, const TransferLimits& limits)
 {
@@ -259,8 +278,9 @@ std::optional<ArchiveFormat> detectArchive(QFile& input)
 }
 
 QStringList extractArchive(const QString& input, const QString& destination, ArchiveFormat format,
-                           const TransferLimits& limits)
+                           const TransferLimits& limits, CancelFlag cancel)
 {
+    checkCanceled(cancel);
     const bool zip = format == ArchiveFormat::Zip;
     const bool tar = format == ArchiveFormat::Tar || format == ArchiveFormat::TarGzip;
     const auto error =
@@ -272,7 +292,7 @@ QStringList extractArchive(const QString& input, const QString& destination, Arc
     if (format == ArchiveFormat::Rar || format == ArchiveFormat::Rar5)
         checkRarEnvelope(file, format, error);
     if (format == ArchiveFormat::TarGzip)
-        checkGzipEnvelope(file, limits, error);
+        checkGzipEnvelope(file, limits, error, cancel);
     QHash<QString, ZipEntry> expected;
     if (zip)
         for (const auto& entry : zipEnvelope(file, limits))
@@ -311,6 +331,7 @@ QStringList extractArchive(const QString& input, const QString& destination, Arc
     archive_entry* entry = nullptr;
     int status;
     while ((status = archive_read_next_header(reader.get(), &entry)) == ARCHIVE_OK) {
+        checkCanceled(cancel);
         require(++entries <= limits.entries, ProjectTransferService::tr("Transfer entry limit exceeded."));
         const auto rawName = archive_entry_pathname_utf8(entry);
         require(rawName && QByteArray(rawName).isValidUtf8(), error);
@@ -352,6 +373,7 @@ QStringList extractArchive(const QString& input, const QString& destination, Arc
             uLong crc = crc32(0, nullptr, 0);
             la_ssize_t read;
             while ((read = archive_read_data(reader.get(), buffer.data(), buffer.size())) > 0) {
+                checkCanceled(cancel);
                 require(read <= limits.fileBytes - count && read <= remaining && read <= info.size - count,
                         ProjectTransferService::tr("Transfer size limit exceeded."));
                 count += read;

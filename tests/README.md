@@ -83,7 +83,7 @@ OCR 纯后处理逻辑由 `scripts/test_ocr_postprocess.py` 覆盖，验证竖�
 
 - Qt Model/View：
   - `LabelTableModel` 通过 `QAbstractItemModelTester`，并验证 group 筛选、编辑请求和拖放重排请求。
-  - `PageOrderListModel` 通过 `QAbstractItemModelTester`，并验证拖放后页面不丢失。
+  - `PageOrderListModel` 通过 `QAbstractItemModelTester`，并验证跨列拖放、拒绝过期和跨模型的拖动，以及列表与缩略图共享选区、删除确认和局部撤销。
   - `PageOrderListModel` 删除页面后保留合理的后继选择，且不直接修改工程图片列表。
 
 - 会话状态：

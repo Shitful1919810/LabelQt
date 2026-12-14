@@ -143,14 +143,39 @@ CanvasLabelTextBubbleItem::CanvasLabelTextBubbleItem(int displayNumber, QString 
 {
     setFlag(QGraphicsItem::ItemIgnoresTransformations);
     setZValue(11.0);
+    setAcceptedMouseButtons(Qt::NoButton);
     rebuildDocument();
+    m_bounds = QRectF(QPointF(), m_document.size() + QSizeF(16, 12));
 }
 
 QRectF CanvasLabelTextBubbleItem::boundingRect() const
 {
-    const QSizeF textSize = m_document.size();
-    return QRectF(m_style.markerDiameter / 2.0 + 8.0, -textSize.height() / 2.0 - 6.0, textSize.width() + 16.0,
-                  textSize.height() + 12.0);
+    return m_bounds;
+}
+
+void CanvasLabelTextBubbleItem::placeInViewport(const QRectF& viewport, QPointF marker)
+{
+    // Bubbles ignore the image transform. All offsets are viewport pixels relative to the marker.
+    const auto area = viewport.adjusted(2, 2, -2, -2).translated(-marker);
+    const double gap = m_style.markerDiameter / 2.0 + 8.0;
+    const auto width = m_bounds.width();
+    const auto height = m_bounds.height();
+    QPointF offset(gap, -height / 2);
+    if (viewport.contains(marker)) {
+        if (offset.x() + width > area.right()) {
+            if (-gap - width >= area.left())
+                offset.setX(-gap - width);
+            else {
+                offset.setX(std::clamp(-width / 2, area.left(), std::max(area.left(), area.right() - width)));
+                offset.setY(area.bottom() >= height + gap ? gap : -gap - height);
+            }
+        }
+        offset.setY(std::clamp(offset.y(), area.top(), std::max(area.top(), area.bottom() - height)));
+    }
+    if (offset != m_bounds.topLeft()) {
+        prepareGeometryChange();
+        m_bounds.moveTopLeft(offset);
+    }
 }
 
 void CanvasLabelTextBubbleItem::paint(QPainter* painter, const QStyleOptionGraphicsItem*, QWidget*)

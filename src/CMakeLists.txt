@@ -4,6 +4,8 @@ set(LABELQT_CORE_SOURCES
     core/AtomicFileWriter.cpp
     core/CommandLineUtils.cpp
     core/CommandLineUtils.h
+    core/imagereview/ReviewMapping.cpp
+    core/imagereview/ReviewState.cpp
     core/Label.cpp
     core/LabelPlusDocument.cpp
     core/Project.cpp
@@ -18,6 +20,25 @@ set(LABELQT_CORE_SOURCES
 )
 
 set(LABELQT_SERVICE_SOURCES
+    services/imagereview/ReviewSource.cpp
+    services/imagereview/ReviewInventory.cpp
+    services/transfer/TransferSupport.cpp
+    services/imagereview/ReviewRecord.cpp
+    services/imagereview/ReviewRevision.cpp
+    services/imagereview/ReviewIntake.cpp
+    services/imagereview/ReviewFeedback.cpp
+    services/imagereview/FeedbackImage.cpp
+    services/imagereview/ImageReviewReportService.cpp
+    services/imagereview/ReviewReport.cpp
+    services/imagereview/ReviewReportWriter.cpp
+    services/imagereview/ReviewReportPdf.cpp
+    services/imagereview/ReviewReportHtml.cpp
+    services/imagereview/ReviewBookmark.cpp
+    services/imagereview/ImageReviewSession.cpp
+    services/imagereview/ImageReviewSession.h
+    services/imagereview/ReviewPageList.cpp
+    services/imagereview/ImageReviewPair.cpp
+    services/imagereview/ImageReviewPair.h
     services/io/ImagePageCache.cpp
     services/io/FileRenameTransaction.cpp
     services/io/FileRevision.cpp
@@ -102,6 +123,33 @@ target_link_libraries(LabelQtShared
 set_target_properties(LabelQtShared PROPERTIES POSITION_INDEPENDENT_CODE ON)
 labelqt_enable_warnings(LabelQtShared)
 
+function(labelqt_add_archive target)
+    add_library(LabelQtArchive STATIC
+        ${PROJECT_SOURCE_DIR}/src/services/transfer/TransferArchive.cpp
+        ${PROJECT_SOURCE_DIR}/src/services/transfer/ReviewArchive.cpp
+    )
+    target_link_libraries(LabelQtArchive PUBLIC LabelQtShared PRIVATE ${target} ZLIB::ZLIB)
+    set_target_properties(LabelQtArchive PROPERTIES POSITION_INDEPENDENT_CODE ON)
+    labelqt_enable_warnings(LabelQtArchive)
+endfunction()
+
+if(NOT ANDROID AND LibArchive_FOUND)
+    labelqt_add_archive(LibArchive::LibArchive)
+endif()
+
+function(labelqt_add_icons target)
+    set(directory "${PROJECT_SOURCE_DIR}/resources/lucide")
+    file(GLOB icons CONFIGURE_DEPENDS "${directory}/*.svg")
+    qt_add_resources(${target} "labelqt_icons"
+        PREFIX "/icons" BASE "${directory}"
+        OUTPUT_TARGETS icon_targets
+        FILES ${icons} "${directory}/LICENSE"
+    )
+    foreach(icon_target IN LISTS icon_targets)
+        set_target_properties(${icon_target} PROPERTIES POSITION_INDEPENDENT_CODE ON)
+    endforeach()
+endfunction()
+
 if(LABELQT_BUILD_MOBILE)
     add_subdirectory(mobile)
 endif()
@@ -136,6 +184,15 @@ set(LABELQT_UI_SOURCES
     ui/canvas/CanvasLabelTextEditor.cpp
     ui/canvas/ImageCanvas.cpp
     ui/canvas/ImagePageViewController.cpp
+    ui/imagereview/ReviewCanvas.cpp
+    ui/imagereview/ReviewIssuePanel.cpp
+    ui/imagereview/ReviewReportDialog.cpp
+    ui/imagereview/ReviewIntakeDialog.cpp
+    ui/imagereview/ReviewComparisonBar.cpp
+    ui/imagereview/ReviewPageSidebar.cpp
+    ui/imagereview/ReviewPairingDialog.cpp
+    ui/imagereview/ReviewPreviewLoader.cpp
+    ui/imagereview/ImageReviewWindow.cpp
     ui/labeltable/LabelEditDelegates.cpp
     ui/labeltable/LabelSelectionController.cpp
     ui/labeltable/LabelTableModel.cpp
@@ -148,6 +205,8 @@ set(LABELQT_UI_SOURCES
     ui/preferences/PreferenceDialogWidgets.cpp
     ui/project/ImageRenamePreviewWidget.cpp
     ui/project/PageOrderDialog.cpp
+    ui/project/PageThumbnailView.cpp
+    ui/project/PageRepairPanel.cpp
     ui/project/PageOrderListModel.cpp
     ui/project/PageSelectorComboBox.cpp
     ui/project/ProjectMergeDialog.cpp
@@ -172,6 +231,8 @@ set(LABELQT_UI_SOURCES
     ui/widgets/DialogWindowUtils.h
     ui/widgets/GroupFilterComboBox.cpp
     ui/widgets/ThemeManager.cpp
+    ui/widgets/WorkspaceTools.cpp
+    ui/WorkspaceShell.cpp
     ui/labeltable/ViewportFittedTableColumns.cpp
     ui/MainWindow.cpp
     ui/MainWindowShortcutController.cpp
@@ -185,8 +246,13 @@ target_link_libraries(LabelQtDesktop
     PUBLIC LabelQtShared Qt6::Widgets
     PRIVATE Qt6::Concurrent Qt6Keychain::Qt6Keychain
 )
+if(LABELQT_DESKTOP_ARCHIVES AND TARGET LabelQtArchive)
+    target_link_libraries(LabelQtDesktop PRIVATE LabelQtArchive)
+    target_compile_definitions(LabelQtDesktop PUBLIC LABELQT_DESKTOP_ARCHIVES)
+endif()
 set_target_properties(LabelQtDesktop PROPERTIES POSITION_INDEPENDENT_CODE ON)
 labelqt_enable_warnings(LabelQtDesktop)
+labelqt_add_icons(LabelQtDesktop)
 
 qt_add_resources(LabelQtDesktop "automation_sdk"
     PREFIX "/automation"
@@ -334,6 +400,12 @@ install(FILES
     "${CMAKE_CURRENT_SOURCE_DIR}/../resources/themes/breeze/MaterialUi.LICENSE"
     DESTINATION "${LABELQT_INSTALL_LICENSEDIR}"
     RENAME MaterialUi-LICENSE.txt
+)
+
+install(FILES
+    "${PROJECT_SOURCE_DIR}/resources/lucide/LICENSE"
+    DESTINATION "${LABELQT_INSTALL_LICENSEDIR}"
+    RENAME Lucide-LICENSE.txt
 )
 
 install(FILES

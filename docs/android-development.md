@@ -10,6 +10,7 @@
 | [使用说明](android-user-guide.md) | 只介绍已实现的操作、数据边界与用户可见限制 |
 | [构建与测试](android-build.md) | 工具链、命令、存储策略、验证记录与发行门槛 |
 | [移植方案](android-port-plan.md) | 完整首版的设计基线，包含尚未实现的能力 |
+| [跨端图校方案](image-proofreading-plan.md) | G3 双图浏览、问题反馈、返稿复查与记录接续；G4 图校 PDF 分享 |
 | [TODO](../TODO.md) | 实施状态；部分能力完成不等于整个里程碑通过 |
 | [2026-11-11 审查](android-review-2026-11-11.md) | 特定时间的审查证据，不替代持续回归 |
 
@@ -17,6 +18,16 @@
 `label-edit`、`selection`、`proofread`、`recovery` 等主题定位共享服务。
 修改产品行为时同步使用说明；修改职责、文件协议、构建或资源策略时同步相应开发文档。
 不要把规划中的能力写成现成按钮，也不要把主机测试通过写成真机验收通过。
+
+## 工作区布局
+
+- `WorkspaceNavigation.qml` 只发送导航意图。手机为图像、标签、查找、校对；宽屏保留左侧画布，导航移至右栏顶部，翻页移至顶栏。两者各复用一个实例，宿主槽的可见性只读窗口状态，不能依赖子项的有效可见性。
+  `Main.qml` 用同一布局树重排画布、列表和编辑器，切换前提交输入法组字及草稿，提交失败不切换。
+- `LabelEditor.qml` 是图片和标签页共用的编辑区，处理输入法组合与草稿；定位、切组和切换标签由主界面统一协调提交。
+- `LabelList.qml` 与标记使用同一可见投影；上一条/下一条用 `selectedRow` 找相邻行，再从
+  `MobileLabelModel.keyAt()` 获取稳定 ID。不得把可见行号直接传给工程编辑服务。
+- `InspectionPanel.qml` 保持查找条件和轮次状态独立；变更按需计算。首页、更多菜单和校对页共用图校 Action。分享面板提供 ZIP、PDF 和可用时的再次分享，分组操作在标签页。PDF 也可由校对页触发同一个 Action，禁止绕过导出中的互斥或对话框校验。
+- 宿主测试必须区分单栏上下边界与双栏左右边界，覆盖键盘收起后焦点残留、极短横屏、隐藏组和分享重试。
 
 ## 职责边界
 
@@ -32,10 +43,46 @@
 | `ProjectTransferService` / `TransferArchive` / `TransferSupport` | 导入编排、白名单归档解码、共用路径/IO 校验、快照打包与暂存发布 | 操作活动文档、接受 URI、UI 状态 |
 | `WorkspaceStorageService` | 工作区清单、显示名、分享文件名校验、删除与清理策略 | 关闭编辑器、清理撤销栈 |
 | `ProofreadReportShareService` / `ProofreadReportService` | 校对快照到报告参数适配、两端共用 PDF 渲染 | 读取活动 UI、直接调用 Intent |
+| `MobileImageReview` / `ImageReviewPage.qml` | 工程快照、按工作区 ID 或图包摘要选源、配页与临时对照 | 修改活动工程、以列表行号绑定图源、复用文本校对轮次 |
 | `src/mobile/qml` | 呈现、手势、坐标转换、发出命令 | 工程结构修改、业务撤销、磁盘事务 |
 | `src/platform/android`、`android/` | Intent、授权流、JNI、FileProvider | 工程解析、编辑、校对或归档规则 |
+| `DisplayRefreshController` | 当前 Activity 的窗口刷新率提示、显示器变更监听、调试对照 | 工程状态、Qt 渲染调度、强制切换分辨率或系统模式 |
+
+刷新率控制只由 `LabelQtActivity` 在 `onResume` / `onPause` 启停，在 Android 主线程管理窗口和监听器。
+只考虑当前分辨率，API 34 之前只请求设备列出的可用值；没有合适的高刷档时保留系统选择。
+不覆盖其他组件设置的窗口模式，不访问 Qt 私有 Surface，不加 QML 定时刷新。测试策略和日志仅对可调试 APK 生效。
 
 构建保持 `LabelQtShared`、`LabelQtDesktop` 与移动目标的边界。
+图校用 `ImageReviewPair` 协调视口与可见标签，逐条定位时传入 A 栏实时尺寸，在保持倍率和同步视野的前提下限制空白。图校复用 `ProjectCanvas.qml` 手势与独立的 `MobileLabelModel`。
+浏览时画布在手势开始处判定平移或翻页。只在对应边界起手、横向占优、有相邻页时允许翻页；松手后发出目标页码，编辑器走与页码清单相同的提交检查，图校只导航当前配对。移动标记、添加、捏合、按住对照、切后台及取消抓取不得触发翻页。拖动期间不解码相邻页。
+
+图校画布仅在当前手势仍拥有视口时使用起手锚点。另一栏联动、适宽或定位改变视口时，取消原来的拖动和捏合；画布自身同步写入不打断手势。问题和返稿面板与其他模态面板一样，打开时禁用底层画布，释放旧触点不得提交框选或翻页。
+
+同步的是归一化中心与相对栏宽倍率，不做像素配准。单图模式以当前可见视口重新开启同步，取消同步后适宽仅重置当前侧；
+双栏与桌面保持一致，以 A 为同步基准。图校安全区内至少 720 × 410 逻辑像素时可切换单双栏；缩窄仅改变布局，不覆盖双栏偏好。`ReviewActionBar.qml` 只发出固定、按住、筛选等操作，
+由 `ImageReviewPage.qml` 管理布局和取消手势，`ImageReviewPair` 统一管理常显面和临时反转。底栏依据常显面布局，不因按住而重排；临时查看 B 不清除 A 的选中标签。单图模式的按住对照固定在最右。按可用宽度和文字实测宽度切换完整文案、短文案或仅图标，保留完整无障碍名称。底栏不得纵向扩展挤掉画布。
+编辑器与图校的页单共用 `PageListDialog.qml`，用单个纵向 `ListView` 处理滑动。打开和尺寸变化时定位当前页，不在用户滚动时追踪定位。工程页名通过 `pageNamesChanged` 通知，编辑或自动保存不重建页单。`ReviewPageList.qml` 使用共享 `ReviewPageList` 模型，
+只在选择不同页时导航；配对与审阅通过是不同状态。两端图标和授权文件统一位于 `resources/lucide/`，由 CMake 嵌入 `:/icons/`。
+全屏图校层在 `Overlay.overlay` 上，四边显式读取父项的 `SafeArea.margins`，
+断点与画布布局使用扣除系统栏、挖孔后的空间。居中滚动弹窗同样须避让安全区，不能写死状态栏高度。
+原图与成图只切显隐，临时对照失焦或取消即结束。模态层不能单靠遮挡隔离被动手势：
+图校显示时停用后台编辑器和侧滑抽屉，隐藏或禁用的画布不接收点击、拖动、捏合或滚轮。
+`ImageReviewSession` 管理两侧请求代次、当前配对与独立撤销；后台只接收值快照，换源和退出取消旧请求。
+`ProjectTransferService::reviewProject` 校验工作区路径、预算与历史引用，不接管活动文档。仅 A 可显示标签。
+收包或系统选取走 `offerReceived`，在 `IncomingFileDialog` 明确选择工程、图包或取消，不按到达顺序猜 A/B。
+`MobileWorkspaceController` 串行调度，`ReviewPackStore` 通过 `ReviewArchive` 受限解包，原子发布图片和提供匹配标签的工程 TXT，
+按压缩包 SHA-256 去重，发布到 `review-images/`。删除必须以已认可的包 ID 定位，禁止删除在用图包。
+取消只释放私有 inbox 副本，图包导入不打开工程或改变 A/B。图源选择由 `ReviewSources.qml` 明确触发。
+从图包选择 A 时用 `ReviewInventory` 重建只读标签层；多份译稿由 `ImageReviewSession` 管理，QML 不解析 TXT。
+选择 B 时不加载标签。普通“翻译工程”导入仍要求至多一个 TXT，不能套用图校的容错规则。
+标注手势用 `ProjectCanvas.regionMode`，只向共享 `ReviewFeedback` 提交转正图像归一化点或框，不写工程标签。捏合、翻页、失焦或旋转不得提交半框。编辑与预览共用 `ReviewIssues.qml` 底部面板。分享由 `MobileWorkspaceController` 串行发布已预览的 PNG，沿用 ZIP/PDF 的空间预算、只读授权和过期机制，只允许固定图校文件名 `feedback.png`（`image/png`）和 `review.labelqt-qc.json`（`application/json`），不开放工作区图片路径。系统分享并不表示送达。
+
+`ReviewSources.qml` 区分普通换源与载入返稿；`ReviewIntakeSheet.qml` 只呈现共享方案，不自行配页。接续记录走独立系统选择请求，限 24 MiB；接收副本交给 `ReviewRecord::inspect`，不得当工程导入、解析其中的路径或为任意 JSON 注册系统打开入口。仅在原会话仍等待时交付。分享记录只发布序列化副本，原始草稿、恢复副本和书签不授权。
+
+问题分类显示顺序由双端共用的 `ReviewFeedback` 提供，持久化编号由 `ReviewRecord` 显式映射，不可用列表下标替代。编号 4、5 仍为“其他”“缺成图”，6 为“字体不合适”。
+
+`image-review/` 下的配页与问题记录与 `last-view.json` 不属于工作区、清理缓存或分享白名单。关闭图校及应用退到后台时保存最近一次视图。恢复只通过重新枚举的工作区 ID 和图包键取源，不信任记录里的路径；先清空图源才能删除在用图包。
+
 优先复用已有服务，确有跨前端规则才抽取共享层；不创建隐藏 Widgets 来复用 UI 控制器，
 不把所有移动逻辑塞入 `Main.qml` 或单个控制器。
 脚本协议、范围规划、脚本任务服务、Python runner 和 QtKeychain 仅在桌面目标构建。
@@ -72,7 +119,7 @@ Android 复用共享身份、版本、`LabelEditController` 和原生 `ProjectEd
 
 ## 模型与触控界面
 
-- 首页和工程抽屉共用 `WorkspaceBrowser.qml` 与工作区模型，不复制列表和管理逻辑。
+- 首页和工程抽屉共用 `WorkspaceBrowser.qml` 与工作区模型。仅首页经 `homeProjects` 代理按标题过滤和排序，不能影响抽屉或图校选源。
 - 同一组可见标签只更新实际变化的 model role；选择或文本修改不能无故 reset model、重建手势目标。
   结构/筛选变化才重建，配合 `QAbstractItemModelTester` 与手势取消测试。
 - 标签的 UUID、存储索引、显示编号是三个概念。删除保留内部条目用于撤销；两端通过
@@ -83,13 +130,14 @@ Android 复用共享身份、版本、`LabelEditController` 和原生 `ProjectEd
   选中强调外圈，不覆盖组色。新增目标取当前实际可见分组，不能使用撤销后已不存在的分组。
 - marker 可见尺寸与触摸热区分开；工具图标使用随包资源，不依赖字体中是否有特殊字符。
   diff 的换行提示同样不依赖手机符号字体，由共享渲染器提供内嵌图标；勿在 QML 单独替换或重算 diff。
-  编辑区定位按钮由 `ProjectCanvas.focusSelected()` 调整视图中心，不能提交 marker 移动命令或重置 zoom。
+  编辑区定位按钮用 `ProjectCanvas.focusSelected()` 居中标记；列表与查找联动用 `revealSelected()` 限制留白。两者不提交 marker 移动命令或重置 zoom。
   跨页图片未就绪时，由画布保留绑定图源和标签 ID 的定位请求，图像与 marker 就绪后执行；
   切页、改选、重置或用户手势使旧请求失效，不由调用方假设 `Qt.callLater` 后图片必定已加载。
   交互不能依赖 hover、右键或键盘修饰键。
 - 校验失败需要留在原弹窗的操作复用 `SubmitDialog.qml`，只在提交成功后接受并关闭。
   不使用默认 AcceptRole 先关窗再报错。它继承 `ScrollDialog.qml`：内容可滚动、总高度受可视区限制，
-  确认/取消按钮不随长内容滚走。说明类弹窗与关于页也复用该布局。
+  确认/取消按钮不随长内容滚走。点遮罩或系统返回键只取消最上层弹窗，不能提交草稿或触发底层操作。说明类弹窗与关于页也复用该布局。
+  在 `Overlay.overlay` 上分别扣除四边安全区，不把底部键盘高度对称扣到顶部。默认滚动正文在焦点、光标或可用高度变化后显示输入位置；自定义 `contentItem` 时需自行保证输入区可见。
 - 分组名称由 `LabelPlusDocument::isValidGroupName` 定义格式约束，共享编辑入口在写入/登记撤销前验证；
   不允许通过新增分组把工程变成不可保存状态。移动弹窗校验失败保留输入。
 - 批量位置命令拒绝重复目标，保证每个标签只有一组撤销前后位置；禁止顺序修改同一目标后记录中间值。
@@ -152,6 +200,12 @@ tar.gz 先用 zlib 流式检查完整 gzip 的 CRC/ISIZE，再交给 libarchive 
 批注及摘录用纯文本展示，变更列表的 HTML 仅由共享 diff 渲染器生成；纯批注项必须显示正文。
 `TextDiffService` 的安全门控同样适用于 Android，禁止从移动端直接调用已知有风险的 cleanup API。
 
+图校的 `ReviewReportSheet` 复用 `SubmitDialog`；`ReviewReport` 冻结图校会话、处理筛选和证据预检。整页批注与逐项详图共用桌面端的布局类型与 PDF 渲染器，逐项详图由渲染器按剩余纸面跨图接排；`SessionStateStore` 只记布局，不记附件。
+图校与文本校对共用 `MobileWorkspaceController::startPdfExport` 串行队列、取消与分享缓存，但分别使用
+`ImageReviewReportService` 和 `ProofreadReportService`。图校不要求打开工程，不读取或保存活动文档。
+`ReviewFeedback::recordPreview()` 成功时返回已保存的编号，失败返回 0。返回编辑时释放预览图，保留草稿和已保存编号。
+图校 PDF 的重试入口归图源面板，不根据用户输入的文件名推断报告类型。
+
 PDF 报告与工程 ZIP 使用同一快照/任务串行/暂存发布机制；不能把活动工程引用传给后台绘制器。
 PDF 只用于阅读分享，不属于可编辑导入类型。FileProvider 只开放 outgoing 指定文件，MIME 按 ZIP/PDF 区分。
 渲染、取消、内容一致性和缓存规则见 [校对报告](proofreading-reports.md)。
@@ -173,11 +227,12 @@ ctest --preset mobile-host-debug
 python scripts/devtool.py check --mode all --preset linux-debug
 ```
 
-APK 的环境变量、`android-arm64-debug` 命令与安装方法见 [构建说明](android-build.md)。
+APK 的环境变量、`android-arm64-debug` / `android-arm64-relwithdebinfo` 命令与真机帧率基准见 [构建说明](android-build.md)。
 修改 QML、资源或 JNI 后需重建 APK，不能只提供旧包。修改文档不必重新打包。
 
 | 修改范围 | 必查回归 |
 | --- | --- |
+| 刷新率 | 60 Hz 和高刷屏、旋转与换屏、返回前台、系统省电、同包 system/auto 对照；区分系统报告和应用实际呈现 |
 | 编辑、选择、分组 | 文本/位置撤销重做、筛选后新增、撤销分组、桌面编辑与自动化 |
 | 模型、触控、布局 | 模型测试、选中不重建、重叠选择、双指结束、拖动中切页、窄屏及键盘 |
 | 校对与批注 | 开始/结束/替换轮次、页面/标签批注、正文后续修改、迟到 diff、桌面读取 |

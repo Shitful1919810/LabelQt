@@ -7,6 +7,7 @@
 #include "services/transfer/ProjectTransferService.h"
 #include "services/transfer/TransferSupport.h"
 
+#include "services/transfer/ReviewPackStore.h"
 #include <QBuffer>
 #include <QDataStream>
 #include <QDir>
@@ -212,6 +213,91 @@ void noPublication(const ProjectTransferService& service, const QString& root)
 class ProjectTransferTests final : public QObject {
     Q_OBJECT
 private slots:
+    void isolatedReviewImages()
+    {
+        using labelqt::services::ReviewPackStore;
+        QTemporaryDir directory;
+        const auto root = directory.filePath("app");
+        const auto path = directory.filePath("input.zip");
+        put(path, zip({{"pages/2.png", imageBytes()},
+                       {"pages/3.png", "broken"},
+                       {"__MACOSX/._test.png", "finder"},
+                       {"extra.dat", "extra"}}));
+        QVERIFY(ReviewPackStore::importPack(root, path, "result.zip"));
+        QVERIFY(ReviewPackStore::importPack(root, path, "duplicate.zip"));
+        const auto packs = ReviewPackStore::list(root);
+        QCOMPARE(packs.size(), 1);
+        QCOMPARE(packs.first().title, "result");
+        QVERIFY(QFileInfo::exists(packs.first().directory + "/pages/3.png"));
+        QVERIFY(!QFileInfo::exists(packs.first().directory + "/extra.dat"));
+        put(path, zip({{"pages/2.png", imageBytes()}, {"work.txt", document()},
+                       {"note.txt", "readme"}, {"_history/1/old.png", imageBytes()}}));
+        QVERIFY(ReviewPackStore::importPack(root, path, {}));
+        const auto mixed = ReviewPackStore::list(root);
+        QCOMPARE(mixed.size(), 2);
+        for (const auto& pack : mixed) {
+            if (pack.key == packs.first().key)
+                continue;
+            QVERIFY(!QFileInfo::exists(pack.directory + "/note.txt"));
+            QVERIFY(!QFileInfo::exists(pack.directory + "/work.txt"));
+            QVERIFY(!QFileInfo::exists(pack.directory + "/_history"));
+            QVERIFY(ReviewPackStore::remove(root, pack.key));
+        }
+        put(path, zip({{"../outside.png", imageBytes()}}));
+        QVERIFY(!ReviewPackStore::importPack(root, path, {}));
+        QVERIFY(ProjectTransferService(root).listWorkspaces().isEmpty());
+        QVERIFY(!ReviewPackStore::remove(root, "../workspaces"));
+        QVERIFY(ReviewPackStore::remove(root, packs.first().key));
+        QVERIFY(ReviewPackStore::list(root).isEmpty());
+        QVERIFY(QFileInfo::exists(path));
+    }
+    void reviewPackLimitsAreAtomic()
+    {
+        QTemporaryDir directory;
+        const auto root = directory.filePath("app");
+        const auto path = directory.filePath("input.zip");
+        const auto label = QByteArray("----------------[1]----------------[0.4,0.5,1]\ntext\n");
+        const auto text = document() + label;
+        TransferLimits limits;
+        limits.projectLabels = 1;
+        put(path, zip({{"page.png", imageBytes()}, {"a.txt", text}, {"b.txt", text}}));
+        QVERIFY(!ReviewPackStore::importPack(root, path, {}, limits));
+        QVERIFY(ReviewPackStore::list(root).isEmpty());
+        limits.projectLabels = 2;
+        limits.pageLabels = 1;
+        put(path, zip({{"page.png", imageBytes()}, {"a.txt", text + label}}));
+        QVERIFY(!ReviewPackStore::importPack(root, path, {}, limits));
+        const auto manyGroups = QByteArray("1,0\n-\n") + QByteArray("group\n").repeated(257) + "-\n";
+        put(path, zip({{"page.png", imageBytes()}, {"a.txt", manyGroups}}));
+        QVERIFY(!ReviewPackStore::importPack(root, path, {}, limits));
+        QVERIFY(ReviewPackStore::list(root).isEmpty());
+        put(path, zip({{"page.png", imageBytes()}, {"a.txt", text}, {"b.txt", text}}));
+        QVERIFY(ReviewPackStore::importPack(root, path, {}, limits));
+        QCOMPARE(ReviewPackStore::list(root).size(), 1);
+        limits.textBytes = text.size();
+        QVERIFY(!ReviewPackStore::importPack(root, path, {}, limits));
+        QCOMPARE(ReviewPackStore::list(root).size(), 1);
+    }
+
+    void imageReviewRejectsReplacedWorkspaceReferences()
+    {
+        QTemporaryDir directory;
+        auto project = fixture(directory.filePath("source"));
+        ProjectTransferService service(directory.filePath("app"));
+        const auto imported = service.importFile(project.filePath());
+        QVERIFY(imported);
+        const auto before = get(imported->projectPath);
+        const auto images = ProjectTransferService::reviewProject(*imported);
+        QVERIFY(images);
+        QCOMPARE(images->images().size(), 1);
+        QCOMPARE(images->images().first().name, QStringLiteral("page.png"));
+        QCOMPARE(images->images().first().labels.size(), project.images().first().labels.size());
+        QVERIFY(QFileInfo::exists(images->images().first().path));
+        QCOMPARE(get(imported->projectPath), before);
+        put(imported->projectPath, document({"../other/page.png"}));
+        QVERIFY(!ProjectTransferService::reviewProject(*imported));
+    }
+
     void commentFreeExportPreservesLocalStateAndOnlyCopiesLiveImages()
     {
         QTemporaryDir directory;

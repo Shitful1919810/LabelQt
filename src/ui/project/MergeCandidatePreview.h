@@ -29,6 +29,7 @@ public:
 
 signals:
     void viewportStateChanged(int zoomPercent, QPointF normalizedCenter);
+    void labelActivated(int sourceIndex);
 
 private:
     void displayPendingCandidate();

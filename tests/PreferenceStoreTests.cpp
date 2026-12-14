@@ -11,6 +11,7 @@
 #include <QFileInfo>
 #include <QJsonArray>
 #include <QJsonObject>
+#include <QKeySequenceEdit>
 #include <QLabel>
 #include <QLineEdit>
 #include <QListWidget>
@@ -131,6 +132,7 @@ private slots:
     void dialogDiskDirtyCanMatchRuntime();
     void dialogCloseAndReloadProtectDraft();
     void dialogSearchAndOptionalJson();
+    void imageReviewShortcuts();
     void dialogOpacitySlidersPreservePercentValues();
 };
 
@@ -681,6 +683,84 @@ void PreferenceStoreTests::dialogSearchAndOptionalJson()
     previewDialog->close();
     QCoreApplication::sendPostedEvents(nullptr, QEvent::DeferredDelete);
     changeDraft(dialog);
+}
+
+void PreferenceStoreTests::imageReviewShortcuts()
+{
+    QTemporaryDir dir;
+    const auto path = dir.filePath("preference.json");
+    PreferenceDialog dialog(path, {}, {});
+    auto* editor = dialog.findChild<QKeySequenceEdit*>("imageReviewHoldShortcut");
+    QVERIFY(editor);
+    QCOMPARE(editor->maximumSequenceLength(), 1);
+    QCOMPARE(editor->keySequence(), QKeySequence(Qt::Key_Space));
+    auto* mark = dialog.findChild<QKeySequenceEdit*>("imageReviewMarkShortcut");
+    auto* next = dialog.findChild<QKeySequenceEdit*>("imageReviewNextPageShortcut");
+    auto* previous = dialog.findChild<QKeySequenceEdit*>("imageReviewPreviousPageShortcut");
+    auto* save = dialog.findChild<QKeySequenceEdit*>("imageReviewSaveIssueShortcut");
+    auto* cycle = dialog.findChild<QKeySequenceEdit*>("imageReviewNextCategoryShortcut");
+    QVERIFY(mark && next && previous && save && cycle);
+    QCOMPARE(save->keySequence(), QKeySequence("Ctrl+Return"));
+    QCOMPARE(cycle->keySequence(), QKeySequence("Tab"));
+    save->setKeySequence(QKeySequence("Ctrl+S"));
+    cycle->setKeySequence(QKeySequence("F6"));
+    QCOMPARE(previous->keySequence(), QKeySequence(Qt::Key_PageUp));
+    QCOMPARE(mark->keySequence(), QKeySequence(Qt::Key_M));
+    QCOMPARE(next->keySequence(), QKeySequence(Qt::Key_PageDown));
+    mark->setKeySequence(QKeySequence("Ctrl+J"));
+    next->setKeySequence(QKeySequence("Ctrl+J"));
+    applyButton(dialog)->click();
+    QVERIFY(dialog.hasUnsavedChanges());
+    next->setKeySequence(QKeySequence("Ctrl+Right"));
+    previous->setKeySequence(QKeySequence("Ctrl+Left"));
+    // The main editor's search keys live in a different window.
+    const auto shortcut = AppPreferences{}.nextSearchMatchShortcut();
+    editor->setKeySequence(shortcut);
+    QVERIFY(dialog.hasUnsavedChanges());
+    applyButton(dialog)->click();
+    const auto saved = AppPreferences::loadFromFile(path);
+    QVERIFY(saved.warnings.isEmpty());
+    QCOMPARE(saved.preferences.imageReviewHoldShortcut(), shortcut);
+    QCOMPARE(saved.preferences.imageReviewSaveIssueShortcut(), QKeySequence("Ctrl+S"));
+    QCOMPARE(saved.preferences.imageReviewNextCategoryShortcut(), QKeySequence("F6"));
+    save->clear();
+    cycle->clear();
+    QCOMPARE(saved.preferences.imageReviewMarkShortcut(), QKeySequence("Ctrl+J"));
+    QCOMPARE(saved.preferences.imageReviewNextPageShortcut(), QKeySequence("Ctrl+Right"));
+    QCOMPARE(saved.preferences.imageReviewPreviousPageShortcut(), QKeySequence("Ctrl+Left"));
+    previous->clear();
+    mark->clear();
+    next->clear();
+    QCOMPARE(saved.preferences.nextSearchMatchShortcut(), shortcut);
+    editor->clear();
+    applyButton(dialog)->click();
+    const auto disabled = AppPreferences::loadFromFile(path);
+    QVERIFY(disabled.warnings.isEmpty());
+    QVERIFY(disabled.preferences.imageReviewHoldShortcut().isEmpty());
+    QVERIFY(disabled.preferences.imageReviewSaveIssueShortcut().isEmpty());
+    QVERIFY(disabled.preferences.imageReviewNextCategoryShortcut().isEmpty());
+    QVERIFY(disabled.preferences.imageReviewMarkShortcut().isEmpty());
+    QVERIFY(disabled.preferences.imageReviewNextPageShortcut().isEmpty());
+    QVERIFY(disabled.preferences.imageReviewPreviousPageShortcut().isEmpty());
+    const auto aliased = AppPreferences::loadFromJson(R"({"input":{"imageReviewNextCategoryShortcut":"Ctrl+Enter"}})");
+    QCOMPARE(aliased.warnings.size(), 1);
+    QVERIFY(aliased.preferences.imageReviewNextCategoryShortcut().isEmpty());
+    const auto customNext = AppPreferences::loadFromJson(R"({"input":{"imageReviewNextPageShortcut":"PgUp"}})");
+    QCOMPARE(customNext.preferences.imageReviewNextPageShortcut(), QKeySequence(Qt::Key_PageUp));
+    QVERIFY(customNext.preferences.imageReviewPreviousPageShortcut().isEmpty());
+    QCOMPARE(customNext.warnings.size(), 1);
+    const auto legacy = AppPreferences::loadFromJson(R"({"input":{"imageReviewHoldShortcut":"M"}})");
+    QCOMPARE(legacy.preferences.imageReviewHoldShortcut(), QKeySequence(Qt::Key_M));
+    QVERIFY(legacy.preferences.imageReviewMarkShortcut().isEmpty());
+    QCOMPARE(legacy.warnings.size(), 1);
+
+    for (const auto* invalid : {"Ctrl+A, B", "NoSuchKey"}) {
+        const auto loaded = AppPreferences::loadFromJson(
+            QJsonDocument(QJsonObject{{"input", QJsonObject{{"imageReviewHoldShortcut", invalid}}}}).toJson());
+        QCOMPARE(loaded.preferences.imageReviewHoldShortcut(), QKeySequence(Qt::Key_Space));
+        QCOMPARE(loaded.warnings.size(), 1);
+        QCOMPARE(loaded.warnings.first().type, labelqt::core::AppPreferenceWarningType::ImageReviewHoldShortcutInvalid);
+    }
 }
 
 void PreferenceStoreTests::dialogOpacitySlidersPreservePercentValues()

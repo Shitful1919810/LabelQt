@@ -26,7 +26,7 @@ QtGui 原生分页渲染独立于两套前端。移动报告适配位于 `Proofr
 - `ProjectTransferService` 负责导入/导出编排、元数据所有权验证、图源重定位和暂存发布；
   `TransferArchive` 负责格式识别、白名单解码和 ZIP/RAR 预检，`TransferSupport` 负责共用路径、名称与 IO 校验。
   无 TXT 的原图包复用 `ProjectCreationService` 构建新工程；桌面目录新建也复用该服务，不复制工程初始化规则。
-  它们只接受本地文件和工程值快照，不接受 URI、不修改活动工程；libarchive 是移动目标的独立依赖。
+  它们只接受本地文件和工程值快照，不接受 URI、不修改活动工程。`LabelQtArchive` 为移动端和启用归档的桌面端共享 libarchive 适配。
 - `MobileDocument` 是活动工程的命令与呈现适配器：稳定 ID 选择、文本提交、自动保存、只读列表模型；
   标签变更委托 `LabelEditController`，持久化委托 `ProjectController`，撤销使用同一个 `UndoStack`。
 - `WorkspaceStorageService` 管理本机清单改名、确认删除后的目录移出及可丢弃文件的保留/容量策略；
@@ -72,6 +72,7 @@ tests          Qt Test 测试
 src/services/automation   自动化脚本发现、运行、Python 解析、密钥和操作应用
 src/services/preferences  偏好文件的版本基线、写锁与原子保存
 src/services/io           图片异步缓存等输入输出设施
+src/services/imagereview  图校双图视口联动、只读标签投影与定位
 src/services/label        标签编辑、导航、复制剪切粘贴规划
 src/services/project      工程打开保存、合并、页序调整、来源信息、会话状态
 src/services/proofread    校对/工程对比、文本 diff、报告导出和修订元数据
@@ -82,6 +83,7 @@ src/services/proofread    校对/工程对比、文本 diff、报告导出和修
 ```text
 src/ui/automation         自动化菜单、参数窗口、日志窗口和快捷键配置
 src/ui/canvas             图像预览画布、标记绘制、临时文本框和图片页显示控制
+src/ui/imagereview        图校窗口、手动选源与只读画布适配
 src/ui/labeltable         右侧标签表格、委托、选择同步和表格列宽辅助
 src/ui/preferences        偏好设置窗口和复杂配置子控件
 src/ui/project            页面选择、页面顺序调整、工程合并和主界面页控件
@@ -174,7 +176,10 @@ src/ui/widgets            可复用小控件、主题、对话框窗口标志等
 
 - `MainWindow`：菜单、主布局、信号连接、状态栏提示和控制器编排。它可以调用服务，但不应该新增文件格式、脚本解析、标签编辑规则或图片加载状态机。
 - `ImageCanvas`：左侧图像预览、标签标记绘制、悬停气泡、选区模式、缩放/拖动视图，以及点击/拖动标签标记时发出的用户意图信号。它不直接修改 `Project`。悬停气泡使用鼠标透明的顶层 tooltip 窗口显示，允许跨过画布边界但不能拦截右侧标签表格或滚动条的鼠标事件。手动缩放后窗口尺寸变化时，应以当前视口中心对应的 scene 点作为锚点，resize 后把它恢复到新的视口中心，避免布局变化造成视觉焦点跳动。
-- `CanvasBottomBar`：左侧图像区域下边栏。它负责缩放滑条、标签/选区模式按钮、插入分组控件、翻页控件、页码下拉框、来源提示，以及窄宽度下的“更多工具”紧凑菜单。响应式布局、紧凑菜单同步和底栏最小宽度推导都应留在这里；`MainWindow` 只连接它暴露的控件和 `addGroupRequested()` / `removeGroupRequested()` 信号。
+- `WorkspaceShell`：无工程时显示首页，有工程时显示桌面命令栏和原有分割器。脚本按钮和自动化菜单共用命令，分别持有弹窗；查找面板与工具栏通过同一个可勾选 QAction 同步。复用最近工程打开流程；失效记录仅在用户明确移出或成功重新定位后清理；编辑与校对入口只切换展示，不创建、完成或修改轮次。
+- `WorkspaceTools`：桌面共用的主题图标、按钮、分隔线和省略标题；不接触工程状态。
+- `CanvasBottomBar`：提供画布上方的模式和分组控件，以及底部的翻页、文件名与缩放控件。每个值只有一个控件，宽度由布局和最小内容尺寸推导。
+- `PageThumbnailView` 与表格共用 `PageOrderListModel` 和选择模型。视图只负责将指针位置换算成插入行；模型校验拖动所属的页序版本，统一处理联动选区、移动与移除。缩略图按可见需求串行解码，复用受限预览加载器；排序、待应用目标及撤销仍只有一份草稿。
 - `CanvasLabelItems`：标签标记与气泡等 `QGraphicsItem` 绘制细节。
 - `CanvasLabelTextEditController` / `CanvasLabelTextEditor`：双击标签标记后出现的临时文本编辑框生命周期。
 - `ImagePageViewController`：当前页图片显示协调。缓存命中、异步加载 request id、过期结果丢弃、相邻页预加载和延迟恢复视图都属于它。
@@ -200,8 +205,9 @@ src/ui/widgets            可复用小控件、主题、对话框窗口标志等
   显示编号等于可见行号加一，不能与保留删除条目的存储索引或稳定 UUID 混用。
   UI 筛选不参与持久化；TXT 正文独立按全部未删除标签连续编号。
 - `LabelEditDelegates`：表格文本列和类别列的原地编辑控件。
+- `PageThumbnailView`：页序缩略图和修复候选共用的有界预览；页序网格、列表共用选择模型。`PageRepairPanel` 按原页索引维护未提交的选图，加入待处理时通过同一 `PageManagementDraft` 校验；页序预览只读取已排队的引用，输入预览不改变图源。
 - `PageOrderDialog` / `PageOrderListModel`：页面管理界面与对应模型，负责页面排序、移除页面，以及展示按当前顺序生成的图片文件重命名或缺失页引用修复预览；真正的文件系统重命名和项目引用更新仍交给 `ProjectImageRenameService`。
-- `ProjectMergeDialog`：合并工程来源选择及当前冲突导航。仅使用两个 `MergeCandidatePreview`，后者复用 `ImagePageViewController` 和有界图片缓存，候选切换合并为最新请求，每个预览最多一个解码任务；不为隐藏冲突创建画布或解码图片。保留每页的来源选择和视口状态。
+- `ProjectMergeDialog`：合并工程来源选择及当前冲突导航。每个冲突必须显式确认来源，切换 A/B 预览不算确认。仅使用两个 `MergeCandidatePreview`，后者复用 `ImagePageViewController` 和有界图片缓存，候选切换合并为最新请求，每个预览最多一个解码任务；不为隐藏冲突创建画布或解码图片。保留每页的来源选择和视口状态。
 
 合并预览通过 `ImagePageCache::previewLoader` 选择受限解码策略，输出不超过 1600×1600，源图最多 33,554,432 像素；
 源尺寸未知或超限只拒绝预览，不删除候选或禁止选择来源。主界面仍使用默认全分辨率加载，两种策略共用解码和文件版本验证，UI 不自行读取 / 解码图片。
@@ -342,6 +348,35 @@ LabelQt 会把自身需要随工程流转的内部元数据写入 LabelPlus comm
 详细操作、兼容边界及交互测试见 [校对轮次](proofreading-rounds.md)，算法见
 [校对差异](proofreading-diff.md)。
 
+## 图校
+
+[图校](image-proofreading-plan.md)的 G3 工作区只读对照两套图源，与文本校对轮次和工程比较独立。
+共享 `ImageReviewPair` 持有两侧 `ReviewViewport`、A 页标签值快照和独立筛选。中心为转正后图像的归一化坐标，
+缩放为相对适宽的倍率。联动传连续坐标，不读回另一栏的整数滚动条；不同宽高比不应默认视为已对齐。
+编号和筛选使用 `LabelVisibility`，不将可见行号当作标签身份。图校不持有活动页面、编辑器选择或工程撤销栈。
+
+图校两侧异步解码，后到的图片在联动时跟随已显示一侧的视口。两侧就绪前若已发生视口调整，旧书签不得覆盖新位置。桌面单图按住对照时，两侧共用一次平移手势，以全局指针增量驱动当前可见画布；问题框选则只属于起手的画布，隐藏或失焦中断时取消。
+
+- `ReviewSource` 从工程值快照、文件集、目录或受限解包结果生成带相对名和摘要的清单。`core/imagereview/ReviewMapping` 只负责一对一匹配与纠偏，先列 A 再追加未使用的 B。
+- `ReviewInventory` 按实际图片自然排序，跳过 `_history` 和 Finder 资源；通过 `LabelPlusDocument::readFromBytes` 解析候选 TXT。只按 TXT 相对路径在已扫描清单中唯一查找，不按文件主名猜、不打开 TXT 提供的图片路径。每个有效译稿是独立标签层，切换时不换图、不改变配页记录。只有 A 持有标签。
+- `ReviewArchive` 复用 `TransferArchive` 路径和展开预算。桌面仅保留临时图片，`ReviewPage` 与异步预览共持临时目录；Android 额外保存提供标签的 TXT。图校不把归档导入主工程，也不会写回归档。
+- `ImageReviewSession` 管理取消标记、页序、当前行与独立 `UndoStack`；配页持久化失败不前进。`ReviewRecord` 只在本机已绑定清单中解析 ID，校验完整覆盖、重复项和版本。保存使用记录锁、原始字节摘要与原子写入，另存不覆盖。
+- `ReviewState` 保存配页、问题及通过关系，问题锚定冻结清单中的 B 条目（缺成图锚定 A），不锚定行号。改配只撤销受影响配对的通过状态。所有编辑经 `ImageReviewSession::commit` 先持久化再发布；撤销/重做遇到冲突恢复原历史位置。含待复查页或旧稿证据时写 v3，否则写 v2，兼读 v1 配页。
+- `ReviewRevision` 先按摘要与相对名重绑两套已授权清单，或把可唯一匹配的补图覆盖在原 B 槽位。问题保留编号；缺失的目标转为待关联，不随缺页行号漂移。通过状态只沿用到内容未变的原配对。
+- `ReviewIntake` 统一处理桌面与移动端的预览、取消、接续和恢复。预览绑定目标版本，确认前核对离开和将被覆盖的草稿，并将已有记录另存到 `image-review/history/`。目标保存成功后才替换会话并清空旧图源的撤销历史；冲突不覆盖。副本不含图片，需显式删除。
+- 局部补图不改写底包。书签只在本机保存 B 底图和按顺序叠加的来源（最多 32 层），续看时重新读取。可交换记录只保存最终清单，不携带这些路径。
+- `ReviewFeedback` 统一维护两端的临时选区、编辑、定位、预览与重试。后台 `FeedbackImage` 核对同一份字节的摘要后按转正坐标裁切、绘制新 PNG，不截图；切页、取消或换源丢弃迟到结果。预览本身不落盘。
+- `ReviewBookmark` 在 `image-review/last-view.json` 原子覆盖最近一次阅读位置，独立于可交换的配页记录。桌面只记录原始文件、目录、归档或工程路径，移动端只记工作区和图包键。恢复时由平台解析为只读加载任务，活动工程优先使用值快照。两侧任务一起发布，重新配页后按页名定位；解码完成后仅对摘要一致的图片还原视口。导航、手动换源和关闭取消迟到的恢复，不修改正在编辑的工程。
+- 会话的 `ReviewPageList` 为两端提供同一份只读页名、配页说明、配对和可读状态。只在配页清单变化时重建，翻页只改选中行。桌面 `ReviewPageSidebar` 和移动 `ReviewPageList.qml` 不从翻译文本推断状态，配页不产生审阅结论。
+- 桌面 `MainWindow` 只负责单实例入口和显式取工程快照。`ImageReviewWindow` 每侧至多一个后台解码和一个待替换路径，
+  使用 `ImagePageCache::previewLoader` 在后台校验与解码。`ReviewCanvas` 复用只读 `ImageCanvas` 的手势和标记，
+  用共享视口投影替代编辑器的延迟视口恢复。打开新图先清旧图和命中区，后到的旧请求不能覆盖新选择。
+- 移动端 `MobileImageReview` 接受工作区或独立图包，`ImageReviewPage.qml` 复用 `ProjectCanvas.qml`；
+  选择 B 不调用打开工程、导入、保存或导出。详见 [移动端开发约定](android-development.md)。
+
+- `ReviewReport` 按图校会话的值快照构造筛选结果，保留原始编号和页序。配页、记录或译稿改变时废弃预检任务；译文仅按本次明确选择附入，不写回图校记录。
+- `ImageReviewReportService` 后台逐页核验证据，复用 `FeedbackImage` 解码、裁图和绘制选区。`ReportPageView` 只借用当前页的已验证图像，统一生成整页编号和逐项取景。`ReviewReportPdf` 与 `ReviewReportHtml` 分别处理横向分页和响应式分栏，最终复核摘要后默认由 `AtomicFileWriter::streamNew` 创建新文件。桌面 PDF/HTML 在确认覆盖普通文件后走 `streamReplace`，后台核对确认时的路径、大小、修改时间及渲染前后的内容摘要，再由 `QSaveFile` 原子提交。移动端另经分享缓存事务发布。
+
 ## 偏好设置
 
 运行时 UI 配置通过 `AppPreferences` 和 `preference.json` 管理。不要在 UI 类里直接解析 JSON。
@@ -356,7 +391,9 @@ LabelQt 会把自身需要随工程流转的内部元数据写入 LabelPlus comm
 - `automation.shortcuts`：用户给自动化脚本绑定的快捷键。
 - `labelMarker`、`groupStyles`：标签标记默认样式和按分组覆盖的样式。
 - `labelTable`、`labelTextEditor`、`markerTextBubble`、`canvasLabelTextEditor`：表格、文本框、气泡和临时编辑框的字体、透明度和显示细节。`markerTextBubble.maxLineCharacters` 控制气泡单行软换行阈值；真实换行应保留可见换行标记。
-- `input`：主窗口快捷键和修饰键。
+- `input`：主窗口和图校的快捷键、修饰键。`AppPreferences` 按同一张字段表读写键位并区分窗口作用域，偏好页通过成员绑定读写草稿。
+- `input.imageReviewHoldShortcut`、`input.imageReviewMarkShortcut`、`input.imageReviewNextPageShortcut`、`input.imageReviewPreviousPageShortcut`：单图临时对照、标问题、下一页和上一页，默认 `Space`、`M`、`PgDown`、`PgUp`。`input.imageReviewSaveIssueShortcut` 和 `input.imageReviewNextCategoryShortcut` 默认 `Ctrl+Return`、`Tab`。各接受一个按键组合，空串禁用，非法或多段序列回退默认值。图校内不允许重复，读到冲突配置时保留前者、禁用后者并提示。与主窗口查找、自动化快捷键分开处理。
+- `ImageReviewWindow` 负责图校窗口内的快捷键分发，弹出菜单优先。问题编辑区内由 `ReviewIssuePanel` 处理保存和循环切换类型，其他图校快捷键避开文本输入；`ReviewComparisonBar` 处理临时对照的按下、释放和取消。`ReviewCanvas` 将方向键和鼠标拖动产生的滚动量交给同一视口；`ImageReviewPair` 为双端提供视口联动、常显面和按住反转状态。
 - `backupPath`、`backupIntervalSeconds`：自动备份配置。
 - `backupMaximumCount`：每工程自动备份保留上限，0 为全部保留；只清理经核实的自动记录。
 - `input.findProjectShortcut`、`nextSearchMatchShortcut`、`previousSearchMatchShortcut`：查找导航键位；冲突检查统一由 AppPreferences 提供，避免 UI 和运行时各自定义优先级。
@@ -403,7 +440,7 @@ LabelQt 会把自身需要随工程流转的内部元数据写入 LabelPlus comm
 - `labelCount` 是该区间非删除标签总数。
 - 页面重排后必须按新顺序重写这块信息。
 
-解析和重写都由 `PageSourceInfoService` / `ProjectPageOrderService` 负责。UI 只消费结构化结果，例如在左侧图像下边栏显示当前页来源。
+解析和重写都由 `PageSourceInfoService` / `ProjectPageOrderService` 负责。UI 只消费结构化结果，例如在画布上方显示当前页来源。
 
 ## 外部工程文件变化
 

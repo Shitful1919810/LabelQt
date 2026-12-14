@@ -1,4 +1,4 @@
-find_package(Qt6 6.8 REQUIRED COMPONENTS Quick QuickControls2 Svg)
+find_package(Qt6 6.9 REQUIRED COMPONENTS Quick QuickControls2 Svg)
 qt_policy(SET QTP0001 NEW)
 qt_policy(SET QTP0002 NEW)
 
@@ -39,29 +39,24 @@ if(ANDROID)
     FetchContent_MakeAvailable(labelqt_archive)
     set(CMAKE_FIND_PACKAGE_PREFER_CONFIG "${_labelqt_prefer_config}")
     set_target_properties(archive_static PROPERTIES POSITION_INDEPENDENT_CODE ON)
-    set(LABELQT_ARCHIVE_TARGET archive_static)
-else()
-    find_package(LibArchive 3.6 REQUIRED)
-    set(LABELQT_ARCHIVE_TARGET LibArchive::LibArchive)
+    labelqt_add_archive(archive_static)
+    target_include_directories(LabelQtArchive PRIVATE "${labelqt_archive_SOURCE_DIR}/libarchive")
 endif()
 
 add_library(LabelQtTransfer STATIC
     ../services/transfer/ProjectTransferService.cpp
-    ../services/transfer/TransferSupport.cpp
-    ../services/transfer/TransferArchive.cpp
+    ../services/transfer/ReviewPackStore.cpp
     ../services/transfer/WorkspaceStorageService.cpp
     ../services/transfer/ProofreadReportShareService.cpp
     ../services/transfer/ProofreadReportShareService.h
 )
-target_link_libraries(LabelQtTransfer PUBLIC LabelQtShared PRIVATE ${LABELQT_ARCHIVE_TARGET})
-if(ANDROID)
-    target_include_directories(LabelQtTransfer PRIVATE "${labelqt_archive_SOURCE_DIR}/libarchive")
-endif()
+target_link_libraries(LabelQtTransfer PUBLIC LabelQtArchive)
 set_target_properties(LabelQtTransfer PROPERTIES POSITION_INDEPENDENT_CODE ON)
 labelqt_enable_warnings(LabelQtTransfer)
 
 add_library(LabelQtMobilePresentation STATIC
     MobileDocument.cpp MobileDocument.h
+    MobileImageReview.cpp MobileImageReview.h
     MobileSearchController.cpp MobileSearchController.h
     MobileLabelModel.cpp MobileLabelModel.h
     MobileWorkspaceController.cpp MobileWorkspaceController.h
@@ -83,6 +78,17 @@ set(LABELQT_MOBILE_VERSION "${PROJECT_VERSION}-android-preview.1")
 target_compile_definitions(LabelQtMobile PRIVATE LABELQT_MOBILE_VERSION="${LABELQT_MOBILE_VERSION}")
 set_source_files_properties(qml/Main.qml PROPERTIES QT_RESOURCE_ALIAS Main.qml)
 set_source_files_properties(qml/ProjectCanvas.qml PROPERTIES QT_RESOURCE_ALIAS ProjectCanvas.qml)
+set_source_files_properties(qml/IncomingFileDialog.qml PROPERTIES QT_RESOURCE_ALIAS IncomingFileDialog.qml)
+set_source_files_properties(qml/ReviewIntakeSheet.qml PROPERTIES QT_RESOURCE_ALIAS ReviewIntakeSheet.qml)
+set_source_files_properties(qml/ReviewSources.qml PROPERTIES QT_RESOURCE_ALIAS ReviewSources.qml)
+set_source_files_properties(qml/ReviewPairing.qml PROPERTIES QT_RESOURCE_ALIAS ReviewPairing.qml)
+set_source_files_properties(qml/ReviewReportSheet.qml PROPERTIES QT_RESOURCE_ALIAS ReviewReportSheet.qml)
+set_source_files_properties(qml/ReviewIssues.qml PROPERTIES QT_RESOURCE_ALIAS ReviewIssues.qml)
+set_source_files_properties(qml/PageListDialog.qml PROPERTIES QT_RESOURCE_ALIAS PageListDialog.qml)
+set_source_files_properties(qml/ReviewPageList.qml PROPERTIES QT_RESOURCE_ALIAS ReviewPageList.qml)
+set_source_files_properties(qml/ReviewActionBar.qml PROPERTIES QT_RESOURCE_ALIAS ReviewActionBar.qml)
+set_source_files_properties(qml/ImageReviewPage.qml PROPERTIES QT_RESOURCE_ALIAS ImageReviewPage.qml)
+set_source_files_properties(qml/PrimaryButton.qml PROPERTIES QT_RESOURCE_ALIAS PrimaryButton.qml)
 set_source_files_properties(qml/IconButton.qml PROPERTIES QT_RESOURCE_ALIAS IconButton.qml)
 set_source_files_properties(qml/SubmitDialog.qml PROPERTIES QT_RESOURCE_ALIAS SubmitDialog.qml)
 set_source_files_properties(qml/ScrollDialog.qml PROPERTIES QT_RESOURCE_ALIAS ScrollDialog.qml)
@@ -91,19 +97,19 @@ set_source_files_properties(qml/InspectionPanel.qml PROPERTIES QT_RESOURCE_ALIAS
 set_source_files_properties(qml/ReviewNotesPanel.qml PROPERTIES QT_RESOURCE_ALIAS ReviewNotesPanel.qml)
 set_source_files_properties(qml/ReviewNoteDialog.qml PROPERTIES QT_RESOURCE_ALIAS ReviewNoteDialog.qml)
 set_source_files_properties(qml/WorkspaceBrowser.qml PROPERTIES QT_RESOURCE_ALIAS WorkspaceBrowser.qml)
-set(LABELQT_MOBILE_ICONS menu undo-2 redo-2 ellipsis chevron-left chevron-right maximize x keyboard trash-2 locate-fixed)
-set(LABELQT_MOBILE_ICON_FILES)
-foreach(icon IN LISTS LABELQT_MOBILE_ICONS)
-    set(path "qml/icons/${icon}.svg")
-    set_source_files_properties(${path} PROPERTIES QT_RESOURCE_ALIAS "icons/${icon}.svg")
-    list(APPEND LABELQT_MOBILE_ICON_FILES "${path}")
-endforeach()
-set_source_files_properties(qml/icons/LICENSE PROPERTIES QT_RESOURCE_ALIAS "icons/LICENSE")
+set_source_files_properties(qml/WorkspaceNavigation.qml PROPERTIES QT_RESOURCE_ALIAS WorkspaceNavigation.qml)
+set_source_files_properties(qml/LabelEditor.qml PROPERTIES QT_RESOURCE_ALIAS LabelEditor.qml)
+set_source_files_properties(qml/LabelList.qml PROPERTIES QT_RESOURCE_ALIAS LabelList.qml)
+labelqt_add_icons(LabelQtMobilePresentation)
 qt_add_qml_module(LabelQtMobile
     URI LabelQt.Mobile VERSION 1.0
-    QML_FILES qml/Main.qml qml/ProjectCanvas.qml qml/IconButton.qml qml/SubmitDialog.qml qml/WorkspaceBrowser.qml
+    QML_FILES qml/Main.qml qml/ProjectCanvas.qml qml/IconButton.qml qml/PrimaryButton.qml qml/SubmitDialog.qml qml/WorkspaceBrowser.qml
+        qml/ImageReviewPage.qml qml/PageListDialog.qml qml/ReviewPageList.qml qml/ReviewIssues.qml qml/ReviewReportSheet.qml qml/ReviewActionBar.qml
+        qml/WorkspaceNavigation.qml qml/LabelList.qml qml/LabelEditor.qml
+        qml/IncomingFileDialog.qml
+        qml/ReviewIntakeSheet.qml qml/ReviewSources.qml
+        qml/ReviewPairing.qml
         qml/ScrollDialog.qml qml/AboutDialog.qml qml/InspectionPanel.qml qml/ReviewNotesPanel.qml qml/ReviewNoteDialog.qml
-    RESOURCES ${LABELQT_MOBILE_ICON_FILES} qml/icons/LICENSE
 )
 if(Qt6LinguistTools_FOUND)
     qt_add_translations(LabelQtMobile SOURCES ${LABELQT_TRANSLATION_SOURCES}

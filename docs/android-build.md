@@ -31,6 +31,7 @@
 - 开始/确认结束校对，标签/页面批注的编辑、删除、筛选、解决、跳转及重新关联，纯批注与文本差异预览。
   复用桌面校对轮次与批注命令，迟到的 diff 结果不能覆盖新会话，过期对话框不能提交旧草稿。
 - 快照 ZIP 导出，Android 文件选择器、接收 VIEW/SEND 和只读系统分享桥接。
+- 图校问题清单可分享筛选后的 PDF；真机检查无 TXT、缺成图、横屏、取消和重复分享，核实 QQ 可打开 PDF。
 - 分享校对 PDF：可改文件名、选择全部或当前页、取消生成；与桌面共用 A4 分页渲染，含双图、差异和批注。
   PDF/ZIP 共用暂存发布、七天缓存及 2 GiB 配额，不把 PDF 作为工程导入。
 - 分享前可修改 ZIP 文件名，默认使用原导入包的名称并改为 `.zip`；拒绝路径和不安全字符。
@@ -70,7 +71,7 @@ Python 不属于 Android 计划范围。上述其他能力仍在完整首版范�
 - 正常导入/导出的暂存目录在任务结束时释放；异常退出遗留的 `.staging-import-*` / `.staging-export-*`
   仅在超过 24 小时后清理。普通工程、备份和未解决文件事务材料不属于缓存清理范围。
 - 系统接收 `inbox` 原有最多 3 个文件、合计 2 GiB 限制；导入尝试后释放接收副本，启动时清理未完成的 `.part`。
-- 已完成分享文件保存在 `outgoing/<随机 ID>/<分享文件名>.zip` 或 `.pdf`，超过 7 天后可清理；旧版平铺的随机名 ZIP 同样处理。
+- 已完成分享文件保存在 `outgoing/<随机 ID>/<分享文件名>.zip` 或 `.pdf`，以及图校的 `feedback.png` 和 `review.labelqt-qc.json`，超过 7 天后可清理；旧版平铺的随机名 ZIP 同样处理。
   启动、运行中每小时及导出前尝试清理，和导入/导出串行，不在分享面板返回时立即删除。
 - 分享缓存总上限 2 GiB；已满时在生成之前拒绝，发布前再次校验，不为腾空间删除尚未过期的分享包或工程。
   ZIP 预估同时存在的工程副本、压缩包和解压验证副本；PDF 预估图片及文本输出。
@@ -83,6 +84,7 @@ Python 不属于 Android 计划范围。上述其他能力仍在完整首版范�
 
 ## 工具链
 
+移动前端及其主机测试要求 Qt ≥ 6.9（Qt Quick `SafeArea`）；不改变桌面 Widgets 版本要求。
 本次采用：Qt 6.10.2（`android_arm64_v8a`、Qt Image Formats 插件及同版本 `gcc_64` 主机工具）、NDK 27.2.12479018（r27c）、
 Android SDK Platform 36 / Build Tools 36.0.0、JDK 17、CMake >= 3.24、Ninja。
 Gradle 8.14.3、Android Gradle Plugin 8.10.1、AndroidX Core 1.16.0 来自该 Qt 的官方 Android 模板。
@@ -114,10 +116,24 @@ cmake --build --preset android-arm64-debug --parallel 8
 "$ANDROID_SDK_ROOT/platform-tools/adb" install -r build/android/arm64-debug/src/mobile/android-build/LabelQtMobile.apk
 ```
 
-本机本次下载的工具位于 `build/android-tools/`，因此可将上述路径分别设为：
+### 一键构建
+
+工具链和子模块就绪后，可在仓库根目录直接执行以下任一命令，替代上面的手动配置和构建：
+
+```bash
+python scripts/devtool.py build-android --preset arm64-relwithdebinfo
+python scripts/devtool.py build-android --preset arm64-debug
+```
+
+脚本优先使用已有环境变量。未设置时，Qt Android、Qt 主机、SDK、JDK 分别使用：
 `build/android-tools/qt/6.10.2/android_arm64_v8a`、`build/android-tools/qt/6.10.2/gcc_64`、
 `build/android-tools/sdk`、`build/android-tools/jdk-17.0.21+9` 的绝对路径。
-这些是被忽略的本机缓存，并非其他开发者必须采用的目录。
+NDK 默认取 SDK 下的 `ndk/27.2.12479018`，Gradle 缓存默认放在 `build/android-tools/gradle`。
+默认设置 `CCACHE_DISABLE=1`、`CMAKE_BUILD_PARALLEL_LEVEL=6`，将 JDK 的 `bin` 加到构建进程的
+`PATH` 前端，不修改当前终端环境。这些工具和缓存不提交仓库。
+
+若沙箱内的 Gradle 报 `FileLockContentionHandler` 和 `Could not determine a usable wildcard IP`，
+可仅为上面的具体构建命令申请沙箱外执行权限。授权前请确认仓库及其构建脚本可信。
 
 应用启动时会创建并解析系统提供的私有数据根目录，统一使用真实路径。
 Android 的 `/data/user/0` 等系统目录可能经过符号链接；这不属于用户文件授权失败。
@@ -126,9 +142,54 @@ ZIP 条目、工程图片引用和工作区内部的链接仍被拒绝。若旧�
 “传输路径中不允许包含链接：/data/user/0/org.labelqt.mobile/files”，请覆盖安装修正后的 APK；
 无需申请全部文件访问权限，也不必卸载或清除现有数据。
 
+## 优化版与真机帧率基准
+
+沿用上面的 SDK 环境变量，单独构建测试 APK：
+
+```bash
+cmake --preset android-arm64-relwithdebinfo
+cmake --build --preset android-arm64-relwithdebinfo --parallel 8
+"$ANDROID_SDK_ROOT/platform-tools/adb" install -r build/android/arm64-relwithdebinfo/src/mobile/android-build/LabelQtMobile.apk
+```
+
+原生代码和 QML 缓存生成的 C++ 按 `RelWithDebInfo` 优化，未剥离的原生库留在构建目录。
+Qt 部署仍使用 Gradle Debug 变体，便于使用同一台电脑的调试签名覆盖安装和执行 `run-as`。
+这不是正式发行包。若提示签名不匹配，**不要卸载或清除数据**；先导出重要工程，核对签名。
+比较编译优化的影响时，分别安装本次源码的 Debug 和优化包并保持同一刷新率策略。
+
+### 同一 APK 对照
+
+只需安装优化包即可测试手感，默认启用自动高刷请求。量化对比需开启 USB 调试、授权本机，
+用专用测试设备：采集会清空并临时开启**整机** SurfaceFlinger 时间统计，不要与其他测帧任务同时运行。
+脚本使用 SDK 中的 adb，也可在子命令前加 `--adb /path/to/adb`、`--serial SERIAL`。
+
+1. 关闭录屏，固定系统刷新率设置和省电模式，保持相近温度。同一工程、同一页、同一缩放，图片加载后先操作几秒预热。
+2. 运行 `python scripts/android_benchmark.py mode system`，按 Home 再回到应用，暂时不请求高刷。
+3. 运行 `python scripts/android_benchmark.py capture pan`。准备时间 3 秒，看到 GO 后连续操作 15 秒直到 STOP。脚本不注入触摸，也不切换工程。
+4. 运行 `python scripts/android_benchmark.py mode auto`，再次按 Home 并返回，重复采集。**最后留在 auto**。切换仅限调试包，使用应用私有缓存标记，不改系统刷新率设置。
+5. 每组至少三次，交替测试，取各项的中位数。真机基准以同设备的 system 组为准；不同型号或场景不混算。
+
+| 场景参数 | 持续动作 |
+| --- | --- |
+| `pan` | 图片页用浏览工具放大至约 2 倍，在图中央来回平移，不触发翻页 |
+| `pinch` | 同一页反复双指缩放，尽量保持相同节奏和范围 |
+| `review` | 固定图校的单双栏和标签开关，放大后拖动画面 |
+| `scroll` | 同一份长标签列表往返滚动 |
+
+结果在 `build/android/benchmarks/`。仅保存机型、API、时间、场景、刷新率提示和应用帧统计，不保存整机日志、截图或工程内容。
+`last_refresh_hint` 是本进程最近一次调试日志；`requested_hz` 为应用请求（0 代表无请求），
+`reported_hz` 是当时的系统报告，不是测得的应用 FPS。缺失或策略不符时先回到前台核对。
+`estimated_fps` 由 LabelQt SurfaceView 呈现间隔直方图估算，毫秒分桶会有误差；
+重点看 `p95_ms`、`p99_ms` 是否变小，勿以静止画面或手势停顿推算掉帧率。
+若系统不提供有效区间、采样覆盖不到八成时长或进程重启，脚本会报错，不用系统刷新率顶替。ADB 断连导致清理失败时，
+重连后执行 `adb shell dumpsys SurfaceFlinger --timestats -disable`。
+
+参考：[Android 窗口刷新率提示](https://developer.android.com/reference/android/view/WindowManager.LayoutParams#preferredRefreshRate)、
+[SurfaceFlinger 帧间隔统计](https://developer.android.com/games/optimize/vitals/slow-session)。
+
 ## 开发验证
 
-安装主机 Qt >= 6.8 的 Quick / QuickControls2 / Svg / LinguistTools / Test 和 libarchive 开发包：
+安装主机 Qt >= 6.9 的 Quick / QuickControls2 / Svg / LinguistTools / Test 和 libarchive 开发包：
 
 ```bash
 cmake --preset mobile-host-debug
@@ -164,6 +225,22 @@ QQ 各版本、厂商 ROM、软键盘和后台回收行为。
 
 ## 试用顺序
 
+### 图校 G0 / G1 / G1.5
+
+用至少 30 页的工程，在中间页点页码，向上、向下拖动并松手，核对滑动不误选、自动保存不中断滚动；旋转后点选目标页。
+在图校标问题，点补充说明，使用中文输入法连续换行、修改开头与末尾；检查候选栏显示时光标与保存按钮可见，收起键盘后能预览和返回，保存后重开核对内容。横屏同时检查分组输入和批注。新建和修改问题时分别点遮罩取消，核对无新增、已有记录未改；从问题清单打开报告后点遮罩只退回清单。
+在竖屏、低矮横屏和平板上检查页码弹窗、配对状态和外观；从校对页进入图校，点“添加成图”选源。检查左右滑动、放大后边缘再次起手、捏合取消与短拖回弹；平板切换单双栏后退回、杀进程重进，核对图源、页、焦点和常显面。手机按住对照时切后台、松开及翻页，
+检查图像焦点、倍率和系统安全区。多份 TXT、长文件名和放大字体下检查单行操作栏是否遮挡画布。
+
+先从首页导入两份纯图包，确认没有新增工程，再从工程菜单选择图源。测试 QQ 冷启动、连续打开、取消后重投、
+额外封面和中间缺页、顺序配页、撤销、重开恢复、删除图包后原工程完好。检查图包导入与分享、维护不能并发。
+再导入带单份、两份译稿和 README 的图包，确认只读标记对应正确图片，切换译稿不改动缩放、配页或活动工程。
+
+用带标签的工程和不同分辨率的同构成图测试；再换裁边图、缺图和长图。手机检查按住松手、固定切换、
+双指缩放只松一指、后台恢复和返回编辑器；平板检查双栏旋转、分屏和独立定位。长图首屏、反复切换与退出后
+分别记录进程内存、纹理占用、延迟和清晰度。`MobileShellTests` 可导出 `review-320/800/1080.png` 布局样例；
+主机动作用例与 APK 打包成功均不能替代以上真机验收。
+
 ### PDF 与工具栏回归（2026-11-12）
 
 - 桌面 15 组、移动主机 6 组测试通过，包括新增共享 `ProofreadPdfTests` 与持久化审查测试。
@@ -194,7 +271,7 @@ QQ 各版本、厂商 ROM、软键盘和后台回收行为。
 3. “浏览”模式平移/缩放并点选标记；“添加”模式点图像增加标签；“移动”模式拖动已选标记。
 4. 在底部修改文本和分组，用顶部撤销/重做；“标签”页提供文本列表，菜单可筛选分组。
 5. “校对”页开始轮次，编辑正文后查看差异、添加页面或标签批注，完成后结束轮次。
-6. 菜单“分享 ZIP”确认或修改文件名，确定后保存本机副本，再从固定快照生成 ZIP 并打开分享面板；选择 QQ 或其他接收应用。
+6. 顶栏分享面板的“分享 ZIP”确认或修改文件名，确定后保存本机副本，再从固定快照生成 ZIP 并打开分享面板；选择 QQ 或其他接收应用。
 7. 接收方下载后通过文件管理器导入。若 QQ 没有把 LabelQt 列为打开方式，先保存文件再用 LabelQt 的系统选择器导入。
 
 ## 发布前门槛

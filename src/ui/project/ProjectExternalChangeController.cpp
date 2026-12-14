@@ -1,4 +1,5 @@
 #include "ui/project/ProjectExternalChangeController.h"
+#include "ui/widgets/WorkspaceTools.h"
 #include <QApplication>
 #include <QPushButton>
 #include <QScopeGuard>
@@ -10,6 +11,7 @@ ProjectExternalChangeController::ProjectExternalChangeController(QWidget* window
     : QObject(parent), m_window(window), m_notice(new QPushButton(tr("Project changed on disk..."), window)),
       m_callbacks(std::move(callbacks))
 {
+    m_notice->setIcon(workspaceui::icon("triangle-alert", m_notice->palette()));
     m_notice->hide();
     connect(m_notice, &QPushButton::clicked, this, [this] { offer(true); });
     connect(&m_monitor, &ProjectFileMonitor::observationChanged, this, [this] {

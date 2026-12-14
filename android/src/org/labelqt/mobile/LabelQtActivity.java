@@ -37,7 +37,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.regex.Pattern;
 
 /**
- * Platform transport only; archive/TXT validation and workspace publication belong to C++ services.
+ * Platform lifecycle and transport only; archive/TXT validation and workspace publication belong to C++ services.
  *
  * Packaging contract (owned by the Android build integration):
  * - Activity: org.labelqt.mobile.LabelQtActivity, singleTop, narrow archive/TXT VIEW/SEND filters.
@@ -49,13 +49,14 @@ import java.util.regex.Pattern;
  */
 public class LabelQtActivity extends QtActivity {
     private static final Handler MAIN = new Handler(Looper.getMainLooper());
+    private static final int PICK_RECORD = 0x4c52;
     private static final int PICK_FILE = 0x4c51;
     private static final String SAVED_HANDLED = "labelqt.bridge.intentHandled";
     private static final String SAVED_PICKER = "labelqt.bridge.pickerOpen";
     private static final int MAX_PENDING = 3;
     private static final long MAX_BYTES = 2L * 1024 * 1024 * 1024;
     private static final Pattern STAGED_NAME = Pattern.compile(
-            "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\\.(zip|7z|rar|tar|gz|tgz|txt|part)");
+            "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\\.(zip|7z|rar|tar|gz|tgz|txt|json|part)");
     private static final String[][] INPUT_TYPES = {
             {"zip", "application/zip"}, {"zip", "application/x-zip-compressed"},
             {"zip", "application/x-zip"}, {"7z", "application/x-7z-compressed"},
@@ -88,6 +89,7 @@ public class LabelQtActivity extends QtActivity {
 
     // Main-looper-owned, process-scoped transport; neither workers nor native code own an Activity.
     private static volatile BridgeState state;
+    private DisplayRefreshController refreshController;
     private boolean resumed;
     private boolean intentHandled;
     private boolean pickerOpen;
@@ -103,6 +105,7 @@ public class LabelQtActivity extends QtActivity {
         intentHandled = savedInstanceState != null && savedInstanceState.getBoolean(SAVED_HANDLED);
         pickerOpen = savedInstanceState != null && savedInstanceState.getBoolean(SAVED_PICKER);
         super.onCreate(savedInstanceState);
+        refreshController = new DisplayRefreshController(this);
         if (!intentHandled) {
             intentHandled = true;
             receiveIntent(getIntent(), false);
@@ -128,6 +131,7 @@ public class LabelQtActivity extends QtActivity {
     public void onResume() {
         super.onResume();
         resumed = true;
+        refreshController.start();
         state.activity = new WeakReference<>(this);
         state.flush();
     }
@@ -135,6 +139,7 @@ public class LabelQtActivity extends QtActivity {
     @Override
     public void onPause() {
         resumed = false;
+        refreshController.stop();
         super.onPause();
     }
 
@@ -152,17 +157,21 @@ public class LabelQtActivity extends QtActivity {
 
     @Override
     public void onActivityResult(int requestCode, int resultCode, Intent data) {
-        if (requestCode != PICK_FILE) {
+        if (requestCode != PICK_FILE && requestCode != PICK_RECORD) {
             super.onActivityResult(requestCode, resultCode, data);
             return;
         }
         pickerOpen = false;
         if (resultCode == Activity.RESULT_OK)
-            receiveIntent(data, true);
+            receiveIntent(data, true, requestCode == PICK_RECORD);
         // User cancellation is not an error and does not discard existing staged files.
     }
 
     private void receiveIntent(Intent intent, boolean fromPicker) {
+        receiveIntent(intent, fromPicker, false);
+    }
+
+    private void receiveIntent(Intent intent, boolean fromPicker, boolean record) {
         try {
             if (intent == null) {
                 if (fromPicker)
@@ -193,7 +202,7 @@ public class LabelQtActivity extends QtActivity {
                 throw new BridgeException(INVALID_INPUT);
             // Do not persist a capability or reinterpret its path. Copy while the temporary
             // Activity grant is valid. The system picker uses exactly this incoming path.
-            state.accept(uri);
+            state.accept(uri, record);
         } catch (BridgeException e) {
             state.fail(e.code);
         } catch (RuntimeException e) {
@@ -241,7 +250,7 @@ public class LabelQtActivity extends QtActivity {
         });
     }
 
-    public static boolean chooseFile(long receiver) {
+    public static boolean chooseFile(long receiver, boolean record) {
         return state != null && MAIN.post(() -> {
             if (state.receiver != receiver)
                 return;
@@ -257,12 +266,13 @@ public class LabelQtActivity extends QtActivity {
             Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
             intent.addCategory(Intent.CATEGORY_OPENABLE);
             intent.setType("*/*");
-            intent.putExtra(Intent.EXTRA_MIME_TYPES, inputMimeTypes());
+            if (!record)
+                intent.putExtra(Intent.EXTRA_MIME_TYPES, inputMimeTypes());
             intent.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, false);
             intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
             try {
                 activity.pickerOpen = true;
-                activity.startActivityForResult(intent, PICK_FILE);
+                activity.startActivityForResult(intent, record ? PICK_RECORD : PICK_FILE);
             } catch (RuntimeException e) {
                 activity.pickerOpen = false;
                 state.fail(PICKER_FAILED);
@@ -294,7 +304,9 @@ public class LabelQtActivity extends QtActivity {
                     throw new BridgeException(SHARE_FAILED);
                 String name = file.getName().toLowerCase(Locale.ROOT);
                 String mime = name.endsWith(".zip") ? "application/zip"
-                        : name.endsWith(".pdf") ? "application/pdf" : null;
+                        : name.endsWith(".pdf") ? "application/pdf"
+                        : name.equals("review.labelqt-qc.json") ? "application/json"
+                        : name.equals("feedback.png") ? "image/png" : null;
                 if (mime == null)
                     throw new BridgeException(UNSUPPORTED_TYPE);
                 Uri uri = FileProvider.getUriForFile(activity, activity.getPackageName() + ".files", file);
@@ -422,7 +434,7 @@ public class LabelQtActivity extends QtActivity {
                         for (File file : recovered) {
                             Input input = new Input(null);
                             input.file = file;
-                            input.displayName = "project." + safeExtension(file.getName());
+                            input.displayName = file.getName().endsWith(".json") ? "review.labelqt-qc.json" : "project." + safeExtension(file.getName());
                             input.event = new Event(++nextEvent, input, 0);
                             inputs.add(input);
                         }
@@ -430,7 +442,7 @@ public class LabelQtActivity extends QtActivity {
                     if (result != 0)
                         fail(result);
                     while (!startup.isEmpty())
-                        accept(startup.removeFirst());
+                        accept(startup.removeFirst(), false);
                     flush();
                     stopExecutorIfIdle();
                 });
@@ -464,8 +476,12 @@ public class LabelQtActivity extends QtActivity {
             }
         }
 
-        void accept(Uri uri) {
+        void accept(Uri uri, boolean record) {
             if (initializing) {
+                if (record) {
+                    fail(BUSY);
+                    return;
+                }
                 if (startup.contains(uri))
                     return;
                 if (startup.size() == MAX_PENDING)
@@ -496,7 +512,7 @@ public class LabelQtActivity extends QtActivity {
                     StagedFile file = null;
                     int problem = 0;
                     try {
-                        file = copyToInbox(context, uri);
+                        file = copyToInbox(context, uri, record);
                     } catch (BridgeException e) {
                         problem = e.code;
                     } catch (SecurityException e) {
@@ -618,7 +634,7 @@ public class LabelQtActivity extends QtActivity {
         }
     }
 
-    private static StagedFile copyToInbox(Context context, Uri uri) throws Exception {
+    private static StagedFile copyToInbox(Context context, Uri uri, boolean record) throws Exception {
         File inbox = inboxDirectory(context);
         File[] existing = inbox.listFiles();
         if (existing == null)
@@ -635,8 +651,8 @@ public class LabelQtActivity extends QtActivity {
             used += size;
         }
         ContentResolver resolver = context.getContentResolver();
-        String displayName = inputName(resolver, uri);
-        String suffix = safeExtension(displayName);
+        String displayName = record ? "review.labelqt-qc.json" : inputName(resolver, uri);
+        String suffix = record ? "json" : safeExtension(displayName);
         String id = UUID.randomUUID().toString();
         File partial = new File(inbox, id + ".part");
         File complete = new File(inbox, id + "." + suffix);
@@ -658,7 +674,7 @@ public class LabelQtActivity extends QtActivity {
                         throw new BridgeException(INTERRUPTED);
                     if (count == 0)
                         throw new IOException();
-                    if (count > MAX_BYTES - used - copied)
+                    if (count > MAX_BYTES - used - copied || (record && copied + count > 24L * 1024 * 1024))
                         throw new BridgeException(TOO_LARGE);
                     target.write(buffer, 0, count);
                     copied += count;

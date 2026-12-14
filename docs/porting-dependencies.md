@@ -20,6 +20,11 @@ Android 用 NDK 自带 zlib，不能误链接主机 `/usr/lib`；不引入 Qt Vi
 
 ## C++ 构建要求
 
+桌面图校直接读取压缩包可选用系统 libarchive ≥ 3.6（Fedora：`libarchive-devel`，Debian/Ubuntu：`libarchive-dev`，
+Windows：匹配 Qt triplet 的 `libarchive`）。默认探测，缺少时仅隐藏“压缩包”入口；可显式配置
+`-DLABELQT_DESKTOP_ARCHIVES=OFF`。目录和 TXT 标签识别不依赖 libarchive。7z 解码需该库支持 LZMA。
+Windows 发布需核对实际静态或动态依赖及相应许可材料；不要把 Android 的裁剪依赖直接拿来打桌面包。
+
 必需：
 
 - CMake 3.24 或更新版本。

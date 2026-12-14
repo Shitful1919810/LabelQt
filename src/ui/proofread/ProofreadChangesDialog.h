@@ -64,6 +64,7 @@ private:
     int changeIndexForRow(int row) const;
     void scheduleDetailsUpdate(int row);
     void updateDetails(int row);
+    void updateText(int changeIndex);
     void updatePreviewCanvases(const labelqt::services::ReviewChange& change);
     void updateJumpButton();
     void resizeTableRowsToContents();
@@ -91,6 +92,9 @@ private:
     CheckableFilterButton* m_kindFilterButton{nullptr};
     CheckableFilterButton* m_summaryFilterButton{nullptr};
     QTextBrowser* m_diffBrowser{nullptr};
+    QTextBrowser* m_beforeText{nullptr};
+    QTextBrowser* m_afterText{nullptr};
+    bool m_inlineDiff{false};
     ImageCanvas* m_beforeCanvas{nullptr};
     ImageCanvas* m_afterCanvas{nullptr};
     ViewportFittedTableColumns* m_tableColumns{nullptr};

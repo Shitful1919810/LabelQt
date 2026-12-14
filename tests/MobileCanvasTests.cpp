@@ -1,5 +1,6 @@
 #include "core/Label.h"
 #include "mobile/MobileLabelModel.h"
+#include "services/imagereview/ImageReviewPair.h"
 
 #include <QAbstractItemModelTester>
 #include <QDir>
@@ -297,6 +298,58 @@ private slots:
         verifyModelUnchanged();
     }
 
+    void swipeOnlyCommitsFromAnEdgeOnRelease()
+    {
+        auto* canvas = m_host->canvas.get();
+        QVERIFY(canvas->setProperty("pageIndex", 1));
+        QVERIFY(canvas->setProperty("pageCount", 3));
+        QVERIFY(canvas->setProperty("swipeEnabled", true));
+        QSignalSpy turns(canvas, SIGNAL(pageRequested(int)));
+        const auto initial = m_host->image->position();
+        auto touch = QTest::touchEvent(&m_host->window, m_touchDevice, false);
+        touch.press(0, {460, 180}).commit();
+        touch.move(0, {410, 180}).commit();
+        QTest::qWait(frameDelay);
+        touch.move(0, {240, 180}).commit();
+        QTRY_VERIFY(m_host->image->x() < initial.x() - 100);
+        QCOMPARE(turns.count(), 0);
+        touch.release(0, {240, 180}).commit();
+        QTRY_COMPARE(turns.count(), 1);
+        QCOMPARE(turns.takeFirst().first().toInt(), 2);
+        touch.press(0, {460, 180}).commit();
+        touch.move(0, {410, 180}).commit();
+        QTest::qWait(frameDelay);
+        touch.move(0, {240, 180}).commit();
+        QTRY_VERIFY(m_host->image->x() < initial.x() - 100);
+        touch.stationary(0).press(1, {360, 240}).commit();
+        QTRY_COMPARE(m_host->image->position(), initial);
+        touch.release(0, {240, 180}).release(1, {360, 240}).commit();
+        QTest::qWait(frameDelay);
+        QCOMPARE(turns.count(), 0);
+
+        mouseDrag({200, 200}, {180, 0});
+        QCOMPARE(turns.count(), 1);
+        QCOMPARE(turns.takeFirst().first().toInt(), 0);
+        mouseDrag({200, 200}, {64, 0});
+        QTRY_COMPARE(m_host->image->position(), initial);
+        mouseDrag({200, 200}, {140, 180});
+        QVERIFY(canvas->setProperty("pageIndex", 0));
+        mouseDrag({200, 200}, {180, 0});
+        for (const int mode : {1, 2}) {
+            QVERIFY(canvas->setProperty("toolMode", mode));
+            mouseDrag({440, 150}, {-180, 0});
+        }
+        QCOMPARE(turns.count(), 0);
+        QVERIFY(canvas->setProperty("toolMode", 0));
+        QVERIFY(QMetaObject::invokeMethod(canvas, "zoomAt", Q_ARG(QVariant, QPointF(320, 240)), Q_ARG(QVariant, 3.0),
+                                          Q_ARG(QVariant, QVariant{})));
+        mouseDrag({500, 140}, {-360, 0});
+        QCOMPARE(turns.count(), 0);
+        mouseDrag({500, 140}, {-210, 0});
+        QCOMPARE(turns.count(), 1);
+        verifyModelUnchanged();
+    }
+
     void selectedMoveCommitsOnlyOnRelease_data()
     {
         pointerRows();
@@ -554,6 +607,70 @@ private slots:
         QTRY_COMPARE(tapped.count(), 1);
     }
 
+    void linkedReviewPanYieldsToNewerPose()
+    {
+        labelqt::services::ImageReviewPair pair;
+        pair.setImageSizes({2400, 3600}, {1200, 1800}, {640, 480});
+        QVERIFY(m_host->canvas->setProperty("sharedView", QVariant::fromValue<QObject*>(pair.original())));
+        const auto detach =
+            qScopeGuard([&] { m_host->canvas->setProperty("sharedView", QVariant::fromValue<QObject*>(nullptr)); });
+        auto touch = QTest::touchEvent(&m_host->window, m_touchDevice, false);
+        touch.press(0, {300, 220}).commit();
+        QTest::qWait(frameDelay);
+        touch.move(0, {300, 180}).commit();
+        QTest::qWait(frameDelay);
+        touch.move(0, {300, 140}).commit();
+        QTRY_VERIFY(pair.result()->center().y() > .3);
+        pair.result()->moveTo({.5, .75}, 2.);
+        touch.move(0, {300, 137}).commit();
+        touch.release(0, {300, 137}).commit();
+        QTest::qWait(frameDelay);
+        QCOMPARE(pair.original()->zoom(), 2.);
+        QCOMPARE(pair.original()->center(), QPointF(.5, .75));
+        mouseDrag({300, 220}, {0, 60});
+        QVERIFY(pair.original()->center().y() < .75);
+    }
+
+    void linkedReviewPinchKeepsPoseOnRelease_data()
+    {
+        QTest::addColumn<bool>("externalMove");
+        QTest::newRow("release") << false;
+        QTest::newRow("competing-pane") << true;
+    }
+
+    void linkedReviewPinchKeepsPoseOnRelease()
+    {
+        QFETCH(bool, externalMove);
+        labelqt::services::ImageReviewPair pair;
+        pair.setImageSizes({2400, 3600}, {1200, 1800}, {640, 480});
+        QVERIFY(m_host->canvas->setProperty("sharedView", QVariant::fromValue<QObject*>(pair.original())));
+        const auto detach =
+            qScopeGuard([&] { m_host->canvas->setProperty("sharedView", QVariant::fromValue<QObject*>(nullptr)); });
+        auto touch = QTest::touchEvent(&m_host->window, m_touchDevice, false);
+        touch.press(0, {220, 180}).press(1, {400, 200}).commit();
+        QTest::qWait(frameDelay);
+        touch.move(0, {190, 150}).move(1, {430, 230}).commit();
+        QTest::qWait(frameDelay);
+        touch.move(0, {140, 120}).move(1, {480, 270}).commit();
+        QTRY_VERIFY(pair.result()->zoom() > 1.1);
+        if (externalMove) {
+            pair.result()->moveTo({.6, .7}, 2.4);
+            touch.move(0, {120, 110}).move(1, {500, 280}).commit();
+            QTest::qWait(frameDelay);
+            QCOMPARE(pair.result()->center(), QPointF(.6, .7));
+            QCOMPARE(pair.result()->zoom(), 2.4);
+        }
+        const auto center = pair.result()->center();
+        const auto zoom = pair.result()->zoom();
+        touch.release(0, {140, 120}).stationary(1).commit();
+        touch.move(1, {520, 300}).commit();
+        touch.release(1, {520, 300}).commit();
+        QTest::qWait(frameDelay);
+        QCOMPARE(pair.original()->center(), center);
+        QCOMPARE(pair.result()->center(), center);
+        QCOMPARE(pair.original()->zoom(), zoom);
+    }
+
     void markerRenumberingKeepsTapIdentity()
     {
         const auto secondKey = labelKey(m_host->labels[1]);
@@ -617,6 +734,14 @@ private slots:
         QCoreApplication::sendEvent(&m_host->window, &zoomOut);
         QTest::qWait(frameDelay);
         QVERIFY(qAbs(m_host->image->width() - fitWidth) < 0.01);
+    }
+
+    void listNavigationKeepsFittedPageInView()
+    {
+        const auto bounds = m_host->image->mapRectToScene(m_host->image->boundingRect());
+        QVERIFY(QMetaObject::invokeMethod(m_host->canvas.get(), "revealSelected"));
+        QTest::qWait(frameDelay);
+        QCOMPARE(m_host->image->mapRectToScene(m_host->image->boundingRect()), bounds);
     }
 
     void focusSelectedCentersMarkerWithoutZoomingOrEditing()

@@ -29,10 +29,11 @@ release artifacts.
 
 QtKeychain and the Python runner are desktop-only; they are not linked into the Android preview.
 
-## libarchive (Mobile Transfer)
+## libarchive (Mobile Transfer and Optional Desktop Image Review)
 
 - Source: <https://github.com/libarchive/libarchive/releases/tag/v3.8.11>
-- Usage: ZIP/7z/RAR/tar workspace import and ZIP export in `src/services/transfer`; not linked by the desktop-only target.
+- Usage: ZIP/7z/RAR/tar import in `src/services/transfer` and mobile ZIP export. Desktop image review optionally
+  links the installed libarchive (>= 3.6). Include the actual build's notices and those of linked codecs when bundling.
 - Android: source release 3.8.11, SHA256 `a3dc0872b1b39da34dc18ef1b944f0f11ffd37425d70ae04be679279f1cf43d2`,
   fetched by CMake and statically linked. zlib and liblzma are enabled; tools, XML,
   cryptography and other compression dependencies are disabled. Host mobile tests use system libarchive >= 3.6 with LZMA.
@@ -103,17 +104,18 @@ Release packages should include third-party license texts under a `licenses/` di
 
 - `licenses/BreezeStyleSheets-LICENSE.md`
 - `licenses/MaterialUi-LICENSE.txt`
+- `licenses/Lucide-LICENSE.txt`
 - `licenses/diff-match-patch-LICENSE.txt`
 
 Windows shared and static packages additionally collect the exact vcpkg triplet's native dependency notices under
 `licenses/native/` and include `QT_SOURCE_OFFER.txt` pointing to the corresponding Qt source archive controlled by the
 LabelQt project for that release. Static packages additionally include `STATIC_LINKING_NOTICE.txt` and `RELINKING.md`.
 
-## Mobile Icons
+## Interface Icons
 
-The mobile frontend bundles selected unmodified SVG icons from [Lucide 0.468.0](https://github.com/lucide-icons/lucide/tree/0.468.0/icons).
+Both frontends bundle selected SVG icons from [Lucide 0.468.0](https://github.com/lucide-icons/lucide/tree/0.468.0/icons).
 They use the ISC license with upstream attribution to Feather (MIT) portions and Lucide contributors.
-The original license is retained in `src/mobile/qml/icons/LICENSE` and embedded alongside the APK resources.
+The original license is retained in `resources/lucide/LICENSE` and embedded alongside the icons.
 These assets replace font-dependent Unicode symbols; no icon font or remote asset loading is required.
 
 ## Official Automation Scripts

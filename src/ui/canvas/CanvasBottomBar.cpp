@@ -2,32 +2,134 @@
 
 #include "ui/project/PageSelectorComboBox.h"
 
-#include <QAction>
-#include <QActionGroup>
+#include "ui/widgets/WorkspaceTools.h"
+
 #include <QButtonGroup>
 #include <QComboBox>
 #include <QHBoxLayout>
-#include <QIcon>
-#include <QLabel>
 #include <QMenu>
 #include <QPushButton>
-#include <QShowEvent>
-#include <QSizePolicy>
 #include <QSlider>
-#include <QStandardItemModel>
 #include <QStyle>
 #include <QToolButton>
-#include <QWidgetAction>
 
-#include <algorithm>
+CanvasBottomBar::CanvasBottomBar(QWidget* parent) : QWidget(parent), m_modeBar(new QWidget(parent))
+{
+    auto* modes = new QHBoxLayout(m_modeBar);
+    modes->setContentsMargins(0, 0, 0, 0);
+    modes->setSpacing(4);
+    auto* group = new QButtonGroup(m_modeBar);
+    m_labelModeButton = workspaceui::tool(m_modeBar, "map-pin", tr("Label mode"));
+    m_selectionModeButton = workspaceui::tool(m_modeBar, "square-dashed-mouse-pointer", tr("Selection mode"));
+    for (auto* mode : {m_labelModeButton, m_selectionModeButton}) {
+        mode->setCheckable(true);
+        group->addButton(mode);
+        modes->addWidget(mode);
+    }
+    m_labelModeButton->setChecked(true);
+    m_labelModeButton->setText(tr("Label"));
+    m_selectionModeButton->setText(tr("Select"));
+    modes->addWidget(workspaceui::divider(m_modeBar));
+    m_insertCaption = new QLabel(tr("Insert group"), m_modeBar);
+    modes->addWidget(m_insertCaption);
+    m_insertGroupComboBox = new QComboBox(m_modeBar);
+    m_insertGroupComboBox->setAccessibleName(tr("Insert group"));
+    m_insertGroupComboBox->setToolTip(tr("Insert group"));
+    m_insertGroupComboBox->setMinimumWidth(90);
+    m_insertGroupComboBox->setMaximumWidth(168);
+    m_insertGroupComboBox->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Fixed);
+    modes->addWidget(m_insertGroupComboBox, 1);
+    auto* add = workspaceui::tool(m_modeBar, "plus", tr("Add group"));
+    auto* remove = workspaceui::tool(m_modeBar, "minus", tr("Remove selected group"));
+    modes->addWidget(add);
+    modes->addWidget(remove);
+    m_pageSourceLabel = new workspaceui::Caption(m_modeBar);
+    modes->addStretch();
+    modes->addWidget(m_pageSourceLabel, 1);
+    connect(add, &QToolButton::clicked, this, &CanvasBottomBar::addGroupRequested);
+    connect(remove, &QToolButton::clicked, this, &CanvasBottomBar::removeGroupRequested);
 
-namespace {
-constexpr int compactHysteresisWidth = 80;
+    auto* navigation = new QHBoxLayout(this);
+    navigation->setContentsMargins(0, 0, 0, 0);
+    navigation->setSpacing(4);
+    auto pageButton = [this](QStyle::StandardPixmap arrow, const QString& text) {
+        auto* button = new QPushButton(style()->standardIcon(arrow), {}, this);
+        button->setFixedSize(40, 32);
+        button->setToolTip(text);
+        button->setAccessibleName(text);
+        return button;
+    };
+    m_previousButton = pageButton(QStyle::SP_ArrowLeft, tr("Previous"));
+    m_nextButton = pageButton(QStyle::SP_ArrowRight, tr("Next"));
+    m_imageComboBox = new PageSelectorComboBox(this);
+    m_imageComboBox->setAccessibleName(tr("Page"));
+    m_imageComboBox->setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Fixed);
+    navigation->addWidget(m_previousButton);
+    navigation->addWidget(m_imageComboBox);
+    navigation->addWidget(m_nextButton);
+    auto* file = new workspaceui::Caption(this);
+    file->setObjectName("pageFileName");
+    navigation->addWidget(file, 1);
+    connect(m_imageComboBox, &QComboBox::currentIndexChanged, file, [file, pages = m_imageComboBox] {
+        const auto name = pages->currentData().toString();
+        file->setText(name);
+        file->setToolTip(name);
+        pages->setAccessibleDescription(name);
+    });
+    m_zoomOut = workspaceui::tool(this, "minus", tr("Zoom out"));
+    m_zoomIn = workspaceui::tool(this, "plus", tr("Zoom in"));
+    navigation->addWidget(m_zoomOut);
+    m_zoomSlider = new QSlider(Qt::Horizontal, this);
+    m_zoomSlider->setRange(10, 400);
+    m_zoomSlider->setValue(100);
+    m_zoomSlider->setMinimumWidth(80);
+    m_zoomSlider->setMaximumWidth(150);
+    m_zoomSlider->setSingleStep(10);
+    m_zoomSlider->setToolTip(tr("Zoom"));
+    m_zoomSlider->setAccessibleName(tr("Zoom"));
+    navigation->addWidget(m_zoomSlider);
+    connect(m_zoomSlider, &QSlider::valueChanged, this, &CanvasBottomBar::zoomRequested);
+    navigation->addWidget(m_zoomIn);
+    connect(m_zoomOut, &QToolButton::clicked, m_zoomSlider,
+            [slider = m_zoomSlider] { slider->triggerAction(QAbstractSlider::SliderSingleStepSub); });
+    connect(m_zoomIn, &QToolButton::clicked, m_zoomSlider,
+            [slider = m_zoomSlider] { slider->triggerAction(QAbstractSlider::SliderSingleStepAdd); });
+    m_zoomMenu = workspaceui::tool(this, "zoom-in", tr("Zoom"));
+    auto* zoom = new QMenu(m_zoomMenu);
+    zoom->addAction(tr("Fit window"), this, [this] { emit fitRequested(false); });
+    zoom->addAction(tr("Fit width"), this, [this] { emit fitRequested(true); });
+    zoom->addSeparator();
+    for (int percent : {25, 50, 75, 100, 150, 200, 300, 400})
+        zoom->addAction(QString::number(percent) + '%', this, [this, percent] {
+            // A preset also exits automatic fitting when the displayed percentage already matches.
+            if (m_zoomSlider->value() == percent)
+                emit zoomRequested(percent);
+            else
+                m_zoomSlider->setValue(percent);
+        });
+    m_zoomMenu->setMenu(zoom);
+    m_zoomMenu->setPopupMode(QToolButton::InstantPopup);
+    navigation->addWidget(m_zoomMenu);
 }
 
-CanvasBottomBar::CanvasBottomBar(QWidget* parent) : QWidget(parent)
+void CanvasBottomBar::resizeEvent(QResizeEvent* event)
 {
-    buildUi();
+    QWidget::resizeEvent(event);
+    const auto space = width();
+    const int pageWidth = m_previousButton->width() + m_nextButton->width() + m_imageComboBox->sizeHint().width();
+    const int zoomWidth = m_zoomIn->sizeHint().width() + m_zoomOut->sizeHint().width() +
+                          m_zoomMenu->sizeHint().width() + m_zoomSlider->minimumWidth();
+    const bool showSlider = space >= pageWidth + zoomWidth + 8 * layout()->spacing();
+    for (auto* widget :
+         {static_cast<QWidget*>(m_zoomSlider), static_cast<QWidget*>(m_zoomOut), static_cast<QWidget*>(m_zoomIn)})
+        widget->setVisible(showSlider);
+    const bool captions =
+        space >= 380 + m_insertCaption->sizeHint().width() +
+                     fontMetrics().horizontalAdvance(m_selectionModeButton->text() + m_labelModeButton->text());
+    m_insertCaption->setVisible(captions);
+    for (auto* mode : {m_labelModeButton, m_selectionModeButton})
+        mode->setToolButtonStyle(captions || mode->icon().isNull() ? Qt::ToolButtonTextBesideIcon
+                                                                   : Qt::ToolButtonIconOnly);
 }
 
 QSlider* CanvasBottomBar::zoomSlider() const noexcept
@@ -68,226 +170,4 @@ PageSelectorComboBox* CanvasBottomBar::imageComboBox() const noexcept
 QLabel* CanvasBottomBar::pageSourceLabel() const noexcept
 {
     return m_pageSourceLabel;
-}
-
-void CanvasBottomBar::buildUi()
-{
-    setMinimumWidth(0);
-    setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Fixed);
-
-    auto* bottomLayout = new QHBoxLayout(this);
-    bottomLayout->setContentsMargins(0, 0, 0, 0);
-    bottomLayout->setSpacing(6);
-
-    m_zoomSlider = new QSlider(Qt::Horizontal, this);
-    m_zoomSlider->setRange(10, 400);
-    m_zoomSlider->setValue(100);
-    m_zoomSlider->setMinimumWidth(80);
-    m_zoomSlider->setMaximumWidth(240);
-    m_zoomSlider->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
-    m_zoomLabel = new QLabel(tr("Zoom"), this);
-    bottomLayout->addWidget(m_zoomLabel);
-    bottomLayout->addWidget(m_zoomSlider, 1);
-    bottomLayout->addStretch();
-
-    auto* interactionModeGroup = new QButtonGroup(this);
-    interactionModeGroup->setExclusive(true);
-    m_labelModeButton = new QToolButton(this);
-    m_selectionModeButton = new QToolButton(this);
-    m_labelModeButton->setText(tr("Label mode"));
-    m_selectionModeButton->setText(tr("Selection mode"));
-    m_labelModeButton->setCheckable(true);
-    m_selectionModeButton->setCheckable(true);
-    m_labelModeButton->setChecked(true);
-    m_labelModeButton->setToolButtonStyle(Qt::ToolButtonTextOnly);
-    m_selectionModeButton->setToolButtonStyle(Qt::ToolButtonTextOnly);
-    interactionModeGroup->addButton(m_labelModeButton);
-    interactionModeGroup->addButton(m_selectionModeButton);
-    bottomLayout->addWidget(m_labelModeButton);
-    bottomLayout->addWidget(m_selectionModeButton);
-    bottomLayout->addStretch();
-
-    m_insertGroupComboBox = new QComboBox(this);
-    m_insertGroupComboBox->setMinimumWidth(90);
-    m_insertGroupComboBox->setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Fixed);
-    m_addGroupButton = new QToolButton(this);
-    m_removeGroupButton = new QToolButton(this);
-    m_addGroupButton->setIcon(QIcon::fromTheme(QStringLiteral("document-new"), style()->standardIcon(QStyle::SP_FileIcon)));
-    m_removeGroupButton->setIcon(QIcon::fromTheme(QStringLiteral("user-trash"), style()->standardIcon(QStyle::SP_TrashIcon)));
-    m_addGroupButton->setToolButtonStyle(Qt::ToolButtonIconOnly);
-    m_removeGroupButton->setToolButtonStyle(Qt::ToolButtonIconOnly);
-    m_addGroupButton->setToolTip(tr("Add group"));
-    m_removeGroupButton->setToolTip(tr("Remove selected group"));
-    m_addGroupButton->setAutoRaise(true);
-    m_removeGroupButton->setAutoRaise(true);
-    m_addGroupButton->setFixedSize(24, 24);
-    m_removeGroupButton->setFixedSize(24, 24);
-    m_insertGroupLabel = new QLabel(tr("Insert group"), this);
-    bottomLayout->addWidget(m_insertGroupLabel);
-    bottomLayout->addWidget(m_insertGroupComboBox);
-    bottomLayout->addWidget(m_addGroupButton);
-    bottomLayout->addWidget(m_removeGroupButton);
-    bottomLayout->addStretch();
-
-    m_previousButton = new QPushButton(this);
-    m_nextButton = new QPushButton(this);
-    m_previousButton->setIcon(style()->standardIcon(QStyle::SP_ArrowLeft));
-    m_nextButton->setIcon(style()->standardIcon(QStyle::SP_ArrowRight));
-    m_previousButton->setToolTip(tr("Previous"));
-    m_nextButton->setToolTip(tr("Next"));
-    m_previousButton->setFixedSize(40, 32);
-    m_nextButton->setFixedSize(40, 32);
-    m_imageComboBox = new PageSelectorComboBox(this);
-    m_pageModel = new QStandardItemModel(this);
-    m_imageComboBox->setModel(m_pageModel);
-    m_imageComboBox->setMinimumWidth(96);
-    m_imageComboBox->setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Fixed);
-
-    m_compactToolsButton = new QToolButton(this);
-    m_compactToolsButton->setIcon(QIcon::fromTheme(
-        QStringLiteral("view-more-symbolic"), style()->standardIcon(QStyle::SP_ToolBarHorizontalExtensionButton)));
-    m_compactToolsButton->setIconSize(QSize(20, 20));
-    m_compactToolsButton->setToolTip(tr("More tools"));
-    m_compactToolsButton->setAccessibleName(tr("More tools"));
-    m_compactToolsButton->setAutoRaise(false);
-    m_compactToolsButton->setPopupMode(QToolButton::InstantPopup);
-    m_compactToolsButton->setToolButtonStyle(Qt::ToolButtonIconOnly);
-    m_compactToolsButton->setFixedSize(40, 32);
-    m_compactToolsButton->setStyleSheet(QStringLiteral("QToolButton::menu-indicator { image: none; width: 0px; }"));
-    auto* compactToolsMenu = new QMenu(m_compactToolsButton);
-    m_compactToolsButton->setMenu(compactToolsMenu);
-
-    auto* compactZoomWidget = new QWidget(compactToolsMenu);
-    auto* compactZoomLayout = new QHBoxLayout(compactZoomWidget);
-    compactZoomLayout->setContentsMargins(8, 4, 8, 4);
-    compactZoomLayout->setSpacing(8);
-    m_compactZoomSlider = new QSlider(Qt::Horizontal, compactZoomWidget);
-    m_compactZoomSlider->setRange(10, 400);
-    m_compactZoomSlider->setValue(m_zoomSlider->value());
-    m_compactZoomSlider->setMinimumWidth(240);
-    m_compactZoomSlider->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
-    compactZoomLayout->addWidget(new QLabel(tr("Zoom"), compactZoomWidget));
-    compactZoomLayout->addWidget(m_compactZoomSlider, 1);
-    auto* compactZoomAction = new QWidgetAction(compactToolsMenu);
-    compactZoomAction->setDefaultWidget(compactZoomWidget);
-    compactToolsMenu->addAction(compactZoomAction);
-
-    m_compactImageComboBox = new PageSelectorComboBox(compactToolsMenu);
-    m_compactImageComboBox->setModel(m_imageComboBox->model());
-    m_compactImageComboBox->setMinimumWidth(240);
-    auto* compactPageWidget = new QWidget(compactToolsMenu);
-    auto* compactPageLayout = new QHBoxLayout(compactPageWidget);
-    compactPageLayout->setContentsMargins(8, 4, 8, 4);
-    compactPageLayout->setSpacing(8);
-    compactPageLayout->addWidget(new QLabel(tr("Page"), compactPageWidget));
-    compactPageLayout->addWidget(m_compactImageComboBox);
-    auto* compactPageAction = new QWidgetAction(compactToolsMenu);
-    compactPageAction->setDefaultWidget(compactPageWidget);
-    compactToolsMenu->addAction(compactPageAction);
-
-    auto* compactModeGroup = new QActionGroup(compactToolsMenu);
-    compactModeGroup->setExclusive(true);
-    QAction* compactLabelModeAction = compactToolsMenu->addAction(m_labelModeButton->text());
-    compactLabelModeAction->setCheckable(true);
-    compactLabelModeAction->setChecked(true);
-    compactModeGroup->addAction(compactLabelModeAction);
-    QAction* compactSelectionModeAction = compactToolsMenu->addAction(m_selectionModeButton->text());
-    compactSelectionModeAction->setCheckable(true);
-    compactModeGroup->addAction(compactSelectionModeAction);
-    compactToolsMenu->addSeparator();
-    QAction* compactAddGroupAction = compactToolsMenu->addAction(m_addGroupButton->toolTip());
-    QAction* compactRemoveGroupAction = compactToolsMenu->addAction(m_removeGroupButton->toolTip());
-    bottomLayout->addWidget(m_compactToolsButton);
-    m_compactToolsButton->setVisible(false);
-
-    m_pageSourceLabel = new QLabel(this);
-    m_pageSourceLabel->setTextInteractionFlags(Qt::TextSelectableByMouse);
-    m_pageSourceLabel->setVisible(false);
-    bottomLayout->addWidget(m_pageSourceLabel);
-    bottomLayout->addWidget(m_previousButton);
-    bottomLayout->addWidget(m_imageComboBox);
-    bottomLayout->addWidget(m_nextButton);
-
-    connect(m_zoomSlider, &QSlider::valueChanged, m_compactZoomSlider, &QSlider::setValue);
-    connect(m_compactZoomSlider, &QSlider::valueChanged, m_zoomSlider, &QSlider::setValue);
-    connect(m_imageComboBox, &QComboBox::currentIndexChanged, m_compactImageComboBox, &QComboBox::setCurrentIndex);
-    connect(m_compactImageComboBox, &QComboBox::currentIndexChanged, m_imageComboBox, &QComboBox::setCurrentIndex);
-    connect(m_labelModeButton, &QToolButton::clicked, compactLabelModeAction,
-            [compactLabelModeAction]() { compactLabelModeAction->setChecked(true); });
-    connect(m_selectionModeButton, &QToolButton::clicked, compactSelectionModeAction,
-            [compactSelectionModeAction]() { compactSelectionModeAction->setChecked(true); });
-    connect(compactLabelModeAction, &QAction::triggered, m_labelModeButton, &QToolButton::click);
-    connect(compactSelectionModeAction, &QAction::triggered, m_selectionModeButton, &QToolButton::click);
-    connect(m_addGroupButton, &QToolButton::clicked, this, &CanvasBottomBar::addGroupRequested);
-    connect(m_removeGroupButton, &QToolButton::clicked, this, &CanvasBottomBar::removeGroupRequested);
-    connect(compactAddGroupAction, &QAction::triggered, this, &CanvasBottomBar::addGroupRequested);
-    connect(compactRemoveGroupAction, &QAction::triggered, this, &CanvasBottomBar::removeGroupRequested);
-}
-
-void CanvasBottomBar::resizeEvent(QResizeEvent* event)
-{
-    QWidget::resizeEvent(event);
-    updateCompactMode();
-}
-
-void CanvasBottomBar::showEvent(QShowEvent* event)
-{
-    QWidget::showEvent(event);
-    updateCompactMode();
-}
-
-void CanvasBottomBar::updateCompactMode()
-{
-    setMinimumWidth(compactToolbarPreferredWidth());
-
-    const int compactThreshold = inlineToolbarMinimumWidth();
-    const int expandThreshold = compactThreshold + compactHysteresisWidth;
-    const bool shouldCompact = m_compact ? width() < expandThreshold : width() < compactThreshold;
-    if (m_compact == shouldCompact) {
-        return;
-    }
-
-    m_compact = shouldCompact;
-    const bool showInlineTools = !shouldCompact;
-    m_zoomLabel->setVisible(showInlineTools);
-    m_zoomSlider->setVisible(showInlineTools);
-    m_labelModeButton->setVisible(showInlineTools);
-    m_selectionModeButton->setVisible(showInlineTools);
-    m_addGroupButton->setVisible(showInlineTools);
-    m_removeGroupButton->setVisible(showInlineTools);
-    m_imageComboBox->setVisible(showInlineTools);
-    m_compactToolsButton->setVisible(shouldCompact);
-}
-
-int CanvasBottomBar::inlineToolbarMinimumWidth() const
-{
-    const QMargins margins = layout()->contentsMargins();
-    return margins.left() + margins.right() + widgetMinimumWidth(m_zoomLabel) + widgetMinimumWidth(m_zoomSlider) +
-           widgetMinimumWidth(m_labelModeButton) + widgetMinimumWidth(m_selectionModeButton) +
-           widgetMinimumWidth(m_insertGroupLabel) + widgetMinimumWidth(m_insertGroupComboBox) +
-           widgetMinimumWidth(m_addGroupButton) + widgetMinimumWidth(m_removeGroupButton) +
-           widgetMinimumWidth(m_pageSourceLabel) + widgetMinimumWidth(m_previousButton) +
-           widgetMinimumWidth(m_imageComboBox) + widgetMinimumWidth(m_nextButton);
-}
-
-int CanvasBottomBar::compactToolbarPreferredWidth() const
-{
-    const QMargins margins = layout()->contentsMargins();
-    return margins.left() + margins.right() + widgetPreferredWidth(m_compactToolsButton) +
-           widgetPreferredWidth(m_insertGroupLabel) + widgetPreferredWidth(m_insertGroupComboBox) +
-           widgetPreferredWidth(m_pageSourceLabel) + widgetPreferredWidth(m_previousButton) +
-           widgetPreferredWidth(m_nextButton);
-}
-
-int CanvasBottomBar::widgetMinimumWidth(const QWidget* widget) const
-{
-    if (widget == nullptr) {
-        return 0;
-    }
-    return std::max(widget->minimumWidth(), widget->minimumSizeHint().width()) + layout()->spacing();
-}
-
-int CanvasBottomBar::widgetPreferredWidth(const QWidget* widget) const
-{
-    return widget == nullptr ? 0 : widget->sizeHint().width() + layout()->spacing();
 }

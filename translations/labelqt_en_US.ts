@@ -125,6 +125,30 @@
 <context>
     <name>CanvasBottomBar</name>
     <message>
+        <source>Label</source>
+        <translation>Label</translation>
+    </message>
+    <message>
+        <source>Select</source>
+        <translation>Select</translation>
+    </message>
+    <message>
+        <source>Fit window</source>
+        <translation>Fit window</translation>
+    </message>
+    <message>
+        <source>Fit width</source>
+        <translation>Fit width</translation>
+    </message>
+    <message>
+        <source>Zoom out</source>
+        <translation>Zoom out</translation>
+    </message>
+    <message>
+        <source>Zoom in</source>
+        <translation>Zoom in</translation>
+    </message>
+    <message>
         <source>Zoom</source>
         <translation>Zoom</translation>
     </message>
@@ -700,6 +724,10 @@ Last error: %2</translation>
 <context>
     <name>ImageRenamePreviewWidget</name>
     <message>
+        <source>Keep the original extension. Missing pages use the matched file's extension.</source>
+        <translation>Keep the original extension. Missing pages use the matched file's extension.</translation>
+    </message>
+    <message>
         <source>Add to pending</source>
         <translation>Add to pending</translation>
     </message>
@@ -773,6 +801,58 @@ Last error: %2</translation>
 </context>
 <context>
     <name>MainWindow</name>
+    <message>
+        <source>Conflicting image review shortcut disabled: %1</source>
+        <translation>Conflicting image review shortcut disabled: %1</translation>
+    </message>
+    <message>
+        <source>Page labels: %1</source>
+        <translation>Page labels: %1</translation>
+    </message>
+    <message>
+        <source>Translation</source>
+        <translation>Translation</translation>
+    </message>
+    <message>
+        <source>Locate marker</source>
+        <translation>Locate marker</translation>
+    </message>
+    <message>
+        <source>Previous label</source>
+        <translation>Previous label</translation>
+    </message>
+    <message>
+        <source>Next label</source>
+        <translation>Next label</translation>
+    </message>
+    <message>
+        <source>%1 characters</source>
+        <translation>%1 characters</translation>
+    </message>
+    <message>
+        <source>Locate project...</source>
+        <translation>Locate project...</translation>
+    </message>
+    <message>
+        <source>Remove from recent projects</source>
+        <translation>Remove from recent projects</translation>
+    </message>
+    <message>
+        <source>Selection actions</source>
+        <translation>Selection actions</translation>
+    </message>
+    <message>
+        <source>%1 selected</source>
+        <translation>%1 selected</translation>
+    </message>
+    <message>
+        <source>Copy labels</source>
+        <translation>Copy labels</translation>
+    </message>
+    <message>
+        <source>Cut labels</source>
+        <translation>Cut labels</translation>
+    </message>
     <message>
         <source>Conflicting search shortcut disabled: %1</source>
         <translation>Conflicting search shortcut disabled: %1</translation>
@@ -1874,6 +1954,74 @@ Last error: %1</translation>
 <context>
     <name>PageOrderDialog</name>
     <message>
+        <source>Some image choices have not been added to pending. Discard these choices?</source>
+        <translation>Some image choices have not been added to pending. Discard these choices?</translation>
+    </message>
+    <message>
+        <source>Up</source>
+        <translation>Up</translation>
+    </message>
+    <message>
+        <source>Down</source>
+        <translation>Down</translation>
+    </message>
+    <message>
+        <source>Remove</source>
+        <translation>Remove</translation>
+    </message>
+    <message>
+        <source>Order</source>
+        <translation>Order</translation>
+    </message>
+    <message>
+        <source>Batch rename</source>
+        <translation>Batch rename</translation>
+    </message>
+    <message>
+        <source>Repair</source>
+        <translation>Repair</translation>
+    </message>
+    <message>
+        <source>Thumbnail size</source>
+        <translation>Thumbnail size</translation>
+    </message>
+    <message>
+        <source>Pages: %1</source>
+        <translation>Pages: %1</translation>
+    </message>
+    <message>
+        <source>Move to</source>
+        <translation>Move to</translation>
+    </message>
+    <message>
+        <source>Move</source>
+        <translation>Move</translation>
+    </message>
+    <message>
+        <source>Position: %1 / %2
+Original: %3
+Labels: %4</source>
+        <translation>Position: %1 / %2
+Original: %3
+Labels: %4</translation>
+    </message>
+    <message>
+        <source>List</source>
+        <translation>List</translation>
+    </message>
+    <message>
+        <source>Thumbnails</source>
+        <translation>Thumbnails</translation>
+    </message>
+    <message>
+        <source>Move to page...</source>
+        <translation>Move to page...</translation>
+    </message>
+    <message>
+        <source>First page after moving</source>
+        <translation>First page after moving</translation>
+    </message>
+    <message>
         <source>All pages</source>
         <translation>All pages</translation>
     </message>
@@ -1898,10 +2046,6 @@ Last error: %1</translation>
         <translation>Clear selected pending operations</translation>
     </message>
     <message>
-        <source>Issues</source>
-        <translation>Issues</translation>
-    </message>
-    <message>
         <source>Match in folder</source>
         <translation>Match in folder</translation>
     </message>
@@ -1914,16 +2058,8 @@ Last error: %1</translation>
         <translation>No matching images selected.</translation>
     </message>
     <message>
-        <source>Pending</source>
-        <translation>Pending</translation>
-    </message>
-    <message>
         <source>Pending operations</source>
         <translation>Pending operations</translation>
-    </message>
-    <message>
-        <source>Pending: %1</source>
-        <translation>Pending: %1</translation>
     </message>
     <message>
         <source>Redo draft edit</source>
@@ -2051,6 +2187,34 @@ Last error: %1</translation>
 </context>
 <context>
     <name>PreferenceDialog</name>
+    <message>
+        <source>Image review: save issue</source>
+        <translation>Image review: save issue</translation>
+    </message>
+    <message>
+        <source>Image review: next issue type</source>
+        <translation>Image review: next issue type</translation>
+    </message>
+    <message>
+        <source>Image review: mark issue</source>
+        <translation>Image review: mark issue</translation>
+    </message>
+    <message>
+        <source>Image review: previous page</source>
+        <translation>Image review: previous page</translation>
+    </message>
+    <message>
+        <source>Image review: next page</source>
+        <translation>Image review: next page</translation>
+    </message>
+    <message>
+        <source>Use different shortcuts for image review actions.</source>
+        <translation>Use different shortcuts for image review actions.</translation>
+    </message>
+    <message>
+        <source>Image review: hold to compare</source>
+        <translation>Image review: hold to compare</translation>
+    </message>
     <message>
         <source>Advanced</source>
         <translation>Advanced</translation>
@@ -2731,6 +2895,38 @@ Last error: %1</translation>
 <context>
     <name>ProjectMergeDialog</name>
     <message>
+        <source>Conflicting pages</source>
+        <translation>Conflicting pages</translation>
+    </message>
+    <message>
+        <source>Use source</source>
+        <translation>Use source</translation>
+    </message>
+    <message>
+        <source>Next unconfirmed</source>
+        <translation>Next unconfirmed</translation>
+    </message>
+    <message>
+        <source>Continue to page order</source>
+        <translation>Continue to page order</translation>
+    </message>
+    <message>
+        <source>Automatic: %1    Confirmed: %2    Unconfirmed: %3</source>
+        <translation>Automatic: %1    Confirmed: %2    Unconfirmed: %3</translation>
+    </message>
+    <message>
+        <source>Unconfirmed</source>
+        <translation>Unconfirmed</translation>
+    </message>
+    <message>
+        <source>Use A</source>
+        <translation>Use A</translation>
+    </message>
+    <message>
+        <source>Use B</source>
+        <translation>Use B</translation>
+    </message>
+    <message>
         <source>Preview candidate</source>
         <translation>Preview candidate</translation>
     </message>
@@ -2794,6 +2990,10 @@ Last error: %1</translation>
 </context>
 <context>
     <name>ProofreadChangesDialog</name>
+    <message>
+        <source>Inline diff</source>
+        <translation>Inline diff</translation>
+    </message>
     <message>
         <source>Comment</source>
         <translation>Comment</translation>
@@ -3466,6 +3666,18 @@ Missing images: %2</translation>
 <context>
     <name>ProjectSearchPanel</name>
     <message>
+        <source>Find in project</source>
+        <translation>Find in project</translation>
+    </message>
+    <message>
+        <source>Select all</source>
+        <translation>Select all</translation>
+    </message>
+    <message>
+        <source>Selected: %1 / %2 labels</source>
+        <translation>Selected: %1 / %2 labels</translation>
+    </message>
+    <message>
         <source>Filters</source>
         <translation>Filters</translation>
     </message>
@@ -3928,6 +4140,10 @@ Missing images: %2</translation>
 <context>
     <name>Main</name>
     <message>
+        <source>Share</source>
+        <translation>Share</translation>
+    </message>
+    <message>
         <source>About</source>
         <translation>About</translation>
     </message>
@@ -4038,10 +4254,6 @@ Missing images: %2</translation>
     <message>
         <source>Next page</source>
         <translation>Next page</translation>
-    </message>
-    <message>
-        <source>Note</source>
-        <translation>Note</translation>
     </message>
     <message>
         <source>Note for the selected label or current page</source>
@@ -4551,6 +4763,26 @@ Missing images: %2</translation>
 <context>
     <name>WorkspaceBrowser</name>
     <message>
+        <source>Find project</source>
+        <translation>Find project</translation>
+    </message>
+    <message>
+        <source>Sort projects</source>
+        <translation>Sort projects</translation>
+    </message>
+    <message>
+        <source>Recently edited</source>
+        <translation>Recently edited</translation>
+    </message>
+    <message>
+        <source>Project name</source>
+        <translation>Project name</translation>
+    </message>
+    <message>
+        <source>No matches</source>
+        <translation>No matches</translation>
+    </message>
+    <message>
         <source>No local projects</source>
         <translation>No local projects</translation>
     </message>
@@ -4576,6 +4808,14 @@ Missing images: %2</translation>
 </context>
 <context>
     <name>InspectionPanel</name>
+    <message>
+        <source>Add note</source>
+        <translation>Add note</translation>
+    </message>
+    <message>
+        <source>No active review</source>
+        <translation>No active review</translation>
+    </message>
     <message>
         <source>Clear search</source>
         <translation>Clear search</translation>
@@ -4746,6 +4986,910 @@ Missing images: %2</translation>
     <message>
         <source>Original draft</source>
         <translation>Original draft</translation>
+    </message>
+</context>
+<context>
+    <name>ReviewPageSidebar</name>
+    <message>
+        <source>Recheck (%1)</source>
+        <translation>Recheck (%1)</translation>
+    </message>
+    <message>
+        <source>All pages</source>
+        <translation>All pages</translation>
+    </message>
+</context>
+<context>
+    <name>ImageReviewWindow</name>
+    <message>
+        <source>Mark issue</source>
+        <translation>Mark issue</translation>
+    </message>
+    <message>
+        <source>Cancel mark</source>
+        <translation>Cancel mark</translation>
+    </message>
+    <message>
+        <source>Issues</source>
+        <translation>Issues</translation>
+    </message>
+    <message>
+        <source>Undo review edit</source>
+        <translation>Undo review edit</translation>
+    </message>
+    <message>
+        <source>Redo review edit</source>
+        <translation>Redo review edit</translation>
+    </message>
+    <message>
+        <source>Revoke pass</source>
+        <translation>Revoke pass</translation>
+    </message>
+    <message>
+        <source>Pass and next</source>
+        <translation>Pass and next</translation>
+    </message>
+    <message>
+        <source>Pass</source>
+        <translation>Pass</translation>
+    </message>
+    <message>
+        <source>Pages</source>
+        <translation>Pages</translation>
+    </message>
+    <message>
+        <source>Side by side</source>
+        <translation>Side by side</translation>
+    </message>
+    <message>
+        <source>Zoom in</source>
+        <translation>Zoom in</translation>
+    </message>
+    <message>
+        <source>Zoom out</source>
+        <translation>Zoom out</translation>
+    </message>
+    <message>
+        <source>Image files...</source>
+        <translation>Image files...</translation>
+    </message>
+    <message>
+        <source>Archive...</source>
+        <translation>Archive...</translation>
+    </message>
+    <message>
+        <source>Archives (%1)</source>
+        <translation>Archives (%1)</translation>
+    </message>
+    <message>
+        <source>Choose label TXT</source>
+        <translation>Choose label TXT</translation>
+    </message>
+    <message>
+        <source>Folder...</source>
+        <translation>Folder...</translation>
+    </message>
+    <message>
+        <source>Cancel scan</source>
+        <translation>Cancel scan</translation>
+    </message>
+    <message>
+        <source>Pair pages...</source>
+        <translation>Pair pages...</translation>
+    </message>
+    <message>
+        <source>Pairing</source>
+        <translation>Pairing</translation>
+    </message>
+    <message>
+        <source>Open record...</source>
+        <translation>Open record...</translation>
+    </message>
+    <message>
+        <source>Save a copy...</source>
+        <translation>Save a copy...</translation>
+    </message>
+    <message>
+        <source>Review record (*.labelqt-qc.json)</source>
+        <translation>Review record (*.labelqt-qc.json)</translation>
+    </message>
+    <message>
+        <source>Choose original</source>
+        <translation>Choose original</translation>
+    </message>
+    <message>
+        <source>Choose result</source>
+        <translation>Choose result</translation>
+    </message>
+    <message>
+        <source>Unpair</source>
+        <translation>Unpair</translation>
+    </message>
+    <message>
+        <source>Continue in order until the next manual pair</source>
+        <translation>Continue in order until the next manual pair</translation>
+    </message>
+    <message>
+        <source>Image review</source>
+        <translation>Image review</translation>
+    </message>
+    <message>
+        <source>A: Original...</source>
+        <translation>A: Original...</translation>
+    </message>
+    <message>
+        <source>B: Result...</source>
+        <translation>B: Result...</translation>
+    </message>
+    <message>
+        <source>Current project page</source>
+        <translation>Current project page</translation>
+    </message>
+    <message>
+        <source>Images (%1)</source>
+        <translation>Images (%1)</translation>
+    </message>
+    <message>
+        <source>Link views</source>
+        <translation>Link views</translation>
+    </message>
+    <message>
+        <source>Different aspect ratios</source>
+        <translation>Different aspect ratios</translation>
+    </message>
+    <message>
+        <source>Fit width</source>
+        <translation>Fit width</translation>
+    </message>
+    <message>
+        <source>Show labels</source>
+        <translation>Show labels</translation>
+    </message>
+    <message>
+        <source>Previous label</source>
+        <translation>Previous label</translation>
+    </message>
+    <message>
+        <source>Next label</source>
+        <translation>Next label</translation>
+    </message>
+</context>
+<context>
+    <name>ImageReviewPage</name>
+    <message>
+        <source>Add result images</source>
+        <translation>Add result images</translation>
+    </message>
+    <message>
+        <source>Add original images</source>
+        <translation>Add original images</translation>
+    </message>
+    <message>
+        <source>Hold for result</source>
+        <translation>Hold for result</translation>
+    </message>
+    <message>
+        <source>Sync pan and zoom</source>
+        <translation>Sync pan and zoom</translation>
+    </message>
+    <message>
+        <source>Previous pair</source>
+        <translation>Previous pair</translation>
+    </message>
+    <message>
+        <source>Next pair</source>
+        <translation>Next pair</translation>
+    </message>
+    <message>
+        <source>Back</source>
+        <translation>Back</translation>
+    </message>
+    <message>
+        <source>Hold for original</source>
+        <translation>Hold for original</translation>
+    </message>
+    <message>
+        <source>Show result</source>
+        <translation>Show result</translation>
+    </message>
+    <message>
+        <source>Show original</source>
+        <translation>Show original</translation>
+    </message>
+</context>
+<context>
+    <name>ReviewSource</name>
+    <message>
+        <source>Choose a readable source with 1 to 10000 images.</source>
+        <translation>Choose a readable source with 1 to 10000 images.</translation>
+    </message>
+</context>
+<context>
+    <name>ReviewRecord</name>
+    <message>
+        <source>Invalid review record or different image sources. The current pairing was kept.</source>
+        <translation>Invalid review record or different image sources. The current pairing was kept.</translation>
+    </message>
+    <message>
+        <source>Cannot save the review record. Check space or reload the latest record.</source>
+        <translation>Cannot save the review record. Check space or reload the latest record.</translation>
+    </message>
+</context>
+<context>
+    <name>labelqt::services::ImageReviewSession</name>
+    <message>
+        <source>[Recheck] </source>
+        <translation>[Recheck] </translation>
+    </message>
+    <message>
+        <source>[%1 open] </source>
+        <translation>[%1 open] </translation>
+    </message>
+    <message>
+        <source>[Passed] </source>
+        <translation>[Passed] </translation>
+    </message>
+    <message>
+        <source>%1/%2 passed, %3 open</source>
+        <translation>%1/%2 passed, %3 open</translation>
+    </message>
+    <message>
+        <source>Image review</source>
+        <translation>Image review</translation>
+    </message>
+    <message>
+        <source>Cannot save the image review position.</source>
+        <translation>Cannot save the image review position.</translation>
+    </message>
+    <message>
+        <source>Cannot read the image source.</source>
+        <translation>Cannot read the image source.</translation>
+    </message>
+    <message>
+        <source>Manual</source>
+        <translation>Manual</translation>
+    </message>
+    <message>
+        <source>Missing original: %1</source>
+        <translation>Missing original: %1</translation>
+    </message>
+    <message>
+        <source>Missing result: %1</source>
+        <translation>Missing result: %1</translation>
+    </message>
+    <message>
+        <source>Pair pages</source>
+        <translation>Pair pages</translation>
+    </message>
+    <message>
+        <source>Same name</source>
+        <translation>Same name</translation>
+    </message>
+    <message>
+        <source>Same stem</source>
+        <translation>Same stem</translation>
+    </message>
+    <message>
+        <source>%1 paired, %2 unpaired, %3 unreadable</source>
+        <translation>%1 paired, %2 unpaired, %3 unreadable</translation>
+    </message>
+</context>
+<context>
+    <name>ReviewArchive</name>
+    <message>
+        <source>Choose an archive containing supported images.</source>
+        <translation>Choose an archive containing supported images.</translation>
+    </message>
+</context>
+<context>
+    <name>labelqt::mobile::MobileImageReview</name>
+    <message>
+        <source>Reopen the review and select the record again.</source>
+        <translation>Reopen the review and select the record again.</translation>
+    </message>
+    <message>
+        <source>Clear the image sources before removing this image pack.</source>
+        <translation>Clear the image sources before removing this image pack.</translation>
+    </message>
+</context>
+<context>
+    <name>ReviewSources</name>
+    <message>
+        <source>Share record</source>
+        <translation>Share record</translation>
+    </message>
+    <message>
+        <source>Records include file names and notes, not images.</source>
+        <translation>Records include file names and notes, not images.</translation>
+    </message>
+    <message>
+        <source>Clear sources</source>
+        <translation>Clear sources</translation>
+    </message>
+    <message>
+        <source>A  Original</source>
+        <translation>A  Original</translation>
+    </message>
+    <message>
+        <source>B  Result</source>
+        <translation>B  Result</translation>
+    </message>
+    <message>
+        <source>Image sources</source>
+        <translation>Image sources</translation>
+    </message>
+    <message>
+        <source>Image packs</source>
+        <translation>Image packs</translation>
+    </message>
+    <message>
+        <source>Import archive</source>
+        <translation>Import archive</translation>
+    </message>
+    <message>
+        <source>Remove image pack...</source>
+        <translation>Remove image pack...</translation>
+    </message>
+    <message>
+        <source>Remove the local image pack %1? Pairing records and projects will be kept.</source>
+        <translation>Remove the local image pack %1? Pairing records and projects will be kept.</translation>
+    </message>
+</context>
+<context>
+    <name>IncomingFileDialog</name>
+    <message>
+        <source>Import as</source>
+        <translation>Import as</translation>
+    </message>
+    <message>
+        <source>Translation project</source>
+        <translation>Translation project</translation>
+    </message>
+    <message>
+        <source>Image pack for review</source>
+        <translation>Image pack for review</translation>
+    </message>
+</context>
+<context>
+    <name>WorkspaceShell</name>
+    <message>
+        <source>Edit</source>
+        <translation>Edit</translation>
+    </message>
+    <message>
+        <source>%1 (missing)</source>
+        <translation>%1 (missing)</translation>
+    </message>
+    <message>
+        <source>Open</source>
+        <translation>Open</translation>
+    </message>
+    <message>
+        <source>Undo</source>
+        <translation>Undo</translation>
+    </message>
+    <message>
+        <source>Redo</source>
+        <translation>Redo</translation>
+    </message>
+    <message>
+        <source>Pages</source>
+        <translation>Pages</translation>
+    </message>
+    <message>
+        <source>Find</source>
+        <translation>Find</translation>
+    </message>
+    <message>
+        <source>Compare</source>
+        <translation>Compare</translation>
+    </message>
+    <message>
+        <source>Preferences</source>
+        <translation>Preferences</translation>
+    </message>
+    <message>
+        <source>Changes</source>
+        <translation>Changes</translation>
+    </message>
+    <message>
+        <source>Recent projects</source>
+        <translation>Recent projects</translation>
+    </message>
+    <message>
+        <source>No recent projects</source>
+        <translation>No recent projects</translation>
+    </message>
+    <message>
+        <source>Proofreading</source>
+        <translation>Proofreading</translation>
+    </message>
+    <message>
+        <source>Scripts</source>
+        <translation>Scripts</translation>
+    </message>
+</context>
+<context>
+    <name>WorkspaceNavigation</name>
+    <message>
+        <source>Find</source>
+        <translation>Find</translation>
+    </message>
+</context>
+<context>
+    <name>PageRepairPanel</name>
+    <message>
+        <source>Missing pages</source>
+        <translation>Missing pages</translation>
+    </message>
+    <message>
+        <source>Match in folder...</source>
+        <translation>Match in folder...</translation>
+    </message>
+    <message>
+        <source>Assign image...</source>
+        <translation>Assign image...</translation>
+    </message>
+    <message>
+        <source>Current image</source>
+        <translation>Current image</translation>
+    </message>
+    <message>
+        <source>Selected source</source>
+        <translation>Selected source</translation>
+    </message>
+    <message>
+        <source>Add to pending</source>
+        <translation>Add to pending</translation>
+    </message>
+    <message>
+        <source>Only image references will change.</source>
+        <translation>Only image references will change.</translation>
+    </message>
+    <message>
+        <source>No missing images</source>
+        <translation>No missing images</translation>
+    </message>
+    <message>
+        <source>Not selected</source>
+        <translation>Not selected</translation>
+    </message>
+    <message>
+        <source>Missing: %1   Selected: %2   Pending: %3</source>
+        <translation>Missing: %1   Selected: %2   Pending: %3</translation>
+    </message>
+</context>
+<context>
+    <name>labelqt::services::ReviewFeedback</name>
+    <message>
+        <source> · Earlier position</source>
+        <translation> · Earlier position</translation>
+    </message>
+    <message>
+        <source> · Unlinked</source>
+        <translation> · Unlinked</translation>
+    </message>
+    <message>
+        <source>Saving will attach this issue to the current result page.</source>
+        <translation>Saving will attach this issue to the current result page.</translation>
+    </message>
+    <message>
+        <source>Select a result page to reattach this issue.</source>
+        <translation>Select a result page to reattach this issue.</translation>
+    </message>
+    <message>
+        <source>Unsuitable font</source>
+        <translation>Unsuitable font</translation>
+    </message>
+    <message>
+        <source>Missing text</source>
+        <translation>Missing text</translation>
+    </message>
+    <message>
+        <source>Typo</source>
+        <translation>Typo</translation>
+    </message>
+    <message>
+        <source>Layout</source>
+        <translation>Layout</translation>
+    </message>
+    <message>
+        <source>Retouch</source>
+        <translation>Retouch</translation>
+    </message>
+    <message>
+        <source>Other</source>
+        <translation>Other</translation>
+    </message>
+    <message>
+        <source>Missing result</source>
+        <translation>Missing result</translation>
+    </message>
+    <message>
+        <source>Resolved</source>
+        <translation>Resolved</translation>
+    </message>
+    <message>
+        <source>Open</source>
+        <translation>Open</translation>
+    </message>
+    <message>
+        <source>Check the selection and keep the note within 240 characters.</source>
+        <translation>Check the selection and keep the note within 240 characters.</translation>
+    </message>
+    <message>
+        <source>Cannot render feedback. Check image size and reload changed files.</source>
+        <translation>Cannot render feedback. Check image size and reload changed files.</translation>
+    </message>
+</context>
+<context>
+    <name>ReviewIssuePanel</name>
+    <message>
+        <source>Redraw</source>
+        <translation>Redraw</translation>
+    </message>
+    <message>
+        <source>Issues (%1)</source>
+        <translation>Issues (%1)</translation>
+    </message>
+    <message>
+        <source>Close</source>
+        <translation>Close</translation>
+    </message>
+    <message>
+        <source>Note (optional, 240 characters)</source>
+        <translation>Note (optional, 240 characters)</translation>
+    </message>
+    <message>
+        <source>Include original crop</source>
+        <translation>Include original crop</translation>
+    </message>
+    <message>
+        <source>Save issue</source>
+        <translation>Save issue</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>Cancel</translation>
+    </message>
+    <message>
+        <source>Delete issue</source>
+        <translation>Delete issue</translation>
+    </message>
+    <message>
+        <source>Preview feedback</source>
+        <translation>Preview feedback</translation>
+    </message>
+    <message>
+        <source>Copy image</source>
+        <translation>Copy image</translation>
+    </message>
+    <message>
+        <source>Save PNG...</source>
+        <translation>Save PNG...</translation>
+    </message>
+    <message>
+        <source>Back</source>
+        <translation>Back</translation>
+    </message>
+    <message>
+        <source>Save issue and copy</source>
+        <translation>Save issue and copy</translation>
+    </message>
+    <message>
+        <source>No issues yet</source>
+        <translation>No issues yet</translation>
+    </message>
+    <message>
+        <source>New issue</source>
+        <translation>New issue</translation>
+    </message>
+</context>
+<context>
+    <name>ReviewIssues</name>
+    <message>
+        <source>Save issue and share</source>
+        <translation>Save issue and share</translation>
+    </message>
+    <message>
+        <source>Share image</source>
+        <translation>Share image</translation>
+    </message>
+</context>
+<context>
+    <name>ReviewRevision</name>
+    <message>
+        <source>%1 to recheck · %2 unchanged</source>
+        <translation>%1 to recheck · %2 unchanged</translation>
+    </message>
+    <message>
+        <source>%1 issues</source>
+        <translation>%1 issues</translation>
+    </message>
+    <message>
+        <source>Changed</source>
+        <translation>Changed</translation>
+    </message>
+    <message>
+        <source>Added</source>
+        <translation>Added</translation>
+    </message>
+    <message>
+        <source>Previously passed</source>
+        <translation>Previously passed</translation>
+    </message>
+    <message>
+        <source>Renamed</source>
+        <translation>Renamed</translation>
+    </message>
+    <message>
+        <source>Missing</source>
+        <translation>Missing</translation>
+    </message>
+    <message>
+        <source>The images cannot be matched safely. Check the original and result sources.</source>
+        <translation>The images cannot be matched safely. Check the original and result sources.</translation>
+    </message>
+    <message>
+        <source>Some patch images have no unique match. Use matching file names or load a full set.</source>
+        <translation>Some patch images have no unique match. Use matching file names or load a full set.</translation>
+    </message>
+    <message>
+        <source>Load a full set before adding more patches.</source>
+        <translation>Load a full set before adding more patches.</translation>
+    </message>
+</context>
+<context>
+    <name>ReviewIntakeDialog</name>
+    <message>
+        <source>Continue review</source>
+        <translation>Continue review</translation>
+    </message>
+    <message>
+        <source>Load revisions</source>
+        <translation>Load revisions</translation>
+    </message>
+    <message>
+        <source>Full set</source>
+        <translation>Full set</translation>
+    </message>
+    <message>
+        <source>Patch</source>
+        <translation>Patch</translation>
+    </message>
+    <message>
+        <source>Replace local checks and issues. A recovery copy will be kept.</source>
+        <translation>Replace local checks and issues. A recovery copy will be kept.</translation>
+    </message>
+    <message>
+        <source>Only matching pages will be replaced.</source>
+        <translation>Only matching pages will be replaced.</translation>
+    </message>
+    <message>
+        <source>Omitted images will be marked missing. The old record is kept.</source>
+        <translation>Omitted images will be marked missing. The old record is kept.</translation>
+    </message>
+    <message>
+        <source>Load and recheck</source>
+        <translation>Load and recheck</translation>
+    </message>
+    <message>
+        <source>Recovery copies</source>
+        <translation>Recovery copies</translation>
+    </message>
+    <message>
+        <source>Delete copy</source>
+        <translation>Delete copy</translation>
+    </message>
+    <message>
+        <source>Delete this recovery copy?</source>
+        <translation>Delete this recovery copy?</translation>
+    </message>
+</context>
+<context>
+    <name>labelqt::services::ReviewIntake</name>
+    <message>
+        <source>Cannot save the revision. Check storage and reload the latest record.</source>
+        <translation>Cannot save the revision. Check storage and reload the latest record.</translation>
+    </message>
+</context>
+<context>
+    <name>ImageReviewReportService</name>
+    <message>
+        <source>The destination changed or is not a regular file. Choose the file again.</source>
+        <translation>The destination changed or is not a regular file. Choose the file again.</translation>
+    </message>
+    <message>
+        <source>An image changed. Check the sources and try again.</source>
+        <translation>An image changed. Check the sources and try again.</translation>
+    </message>
+    <message>
+        <source>Cannot write the report. Check available space or select fewer pages.</source>
+        <translation>Cannot write the report. Check available space or select fewer pages.</translation>
+    </message>
+    <message>
+        <source>No matching issues.</source>
+        <translation>No matching issues.</translation>
+    </message>
+    <message>
+        <source>Original unavailable or not aligned</source>
+        <translation>Original unavailable or not aligned</translation>
+    </message>
+    <message>
+        <source>Page %1</source>
+        <translation>Page %1</translation>
+    </message>
+    <message>
+        <source>Result evidence unavailable</source>
+        <translation>Result evidence unavailable</translation>
+    </message>
+    <message>
+        <source>Translation link unavailable</source>
+        <translation>Translation link unavailable</translation>
+    </message>
+    <message>
+        <source>Issues: %1   ·   Open: %2   ·   Resolved: %3</source>
+        <translation>Issues: %1   ·   Open: %2   ·   Resolved: %3</translation>
+    </message>
+    <message>
+        <source>Unlinked issues</source>
+        <translation>Unlinked issues</translation>
+    </message>
+</context>
+<context>
+    <name>ReviewReportDialog</name>
+    <message>
+        <source>Replace the existing file?</source>
+        <translation>Replace the existing file?</translation>
+    </message>
+    <message>
+        <source>Attachments</source>
+        <translation>Attachments</translation>
+    </message>
+    <message>
+        <source>Categories</source>
+        <translation>Categories</translation>
+    </message>
+    <message>
+        <source>Current page</source>
+        <translation>Current page</translation>
+    </message>
+    <message>
+        <source>Export image review report</source>
+        <translation>Export image review report</translation>
+    </message>
+    <message>
+        <source>Export...</source>
+        <translation>Export...</translation>
+    </message>
+    <message>
+        <source>Format</source>
+        <translation>Format</translation>
+    </message>
+    <message>
+        <source>Report layout</source>
+        <translation>Report layout</translation>
+    </message>
+    <message>
+        <source>Annotated pages</source>
+        <translation>Annotated pages</translation>
+    </message>
+    <message>
+        <source>Issue details</source>
+        <translation>Issue details</translation>
+    </message>
+    <message>
+        <source>Original images (A)</source>
+        <translation>Original images (A)</translation>
+    </message>
+    <message>
+        <source>Page overview</source>
+        <translation>Page overview</translation>
+    </message>
+    <message>
+        <source>Page range</source>
+        <translation>Page range</translation>
+    </message>
+    <message>
+        <source>Pages</source>
+        <translation>Pages</translation>
+    </message>
+    <message>
+        <source>Preparing report...</source>
+        <translation>Preparing report...</translation>
+    </message>
+    <message>
+        <source>Some evidence is unavailable. Use placeholders?</source>
+        <translation>Some evidence is unavailable. Use placeholders?</translation>
+    </message>
+    <message>
+        <source>Status</source>
+        <translation>Status</translation>
+    </message>
+    <message>
+        <source>Translations (%1)</source>
+        <translation>Translations (%1)</translation>
+    </message>
+</context>
+<context>
+    <name>ReviewReportSheet</name>
+    <message>
+        <source>Continue</source>
+        <translation>Continue</translation>
+    </message>
+    <message>
+        <source>Share PDF</source>
+        <translation>Share PDF</translation>
+    </message>
+    <message>
+        <source>Share review PDF</source>
+        <translation>Share review PDF</translation>
+    </message>
+</context>
+<context>
+    <name>labelqt::services::ReviewReport</name>
+    <message>
+        <source>Pages: %1 · Issues: %2 · Open: %3</source>
+        <translation>Pages: %1 · Issues: %2 · Open: %3</translation>
+    </message>
+    <message>
+        <source>All categories</source>
+        <translation>All categories</translation>
+    </message>
+    <message>
+        <source>All pages</source>
+        <translation>All pages</translation>
+    </message>
+    <message>
+        <source>Could not check the images.</source>
+        <translation>Could not check the images.</translation>
+    </message>
+    <message>
+        <source>Earlier version: %1</source>
+        <translation>Earlier version: %1</translation>
+    </message>
+    <message>
+        <source>Enter page numbers from 1 to %1, e.g. 1,3-5.</source>
+        <translation>Enter page numbers from 1 to %1, e.g. 1,3-5.</translation>
+    </message>
+    <message>
+        <source>Image review report</source>
+        <translation>Image review report</translation>
+    </message>
+    <message>
+        <source>No translation</source>
+        <translation>No translation</translation>
+    </message>
+    <message>
+        <source>Page %1</source>
+        <translation>Page %1</translation>
+    </message>
+    <message>
+        <source>Pages: %1</source>
+        <translation>Pages: %1</translation>
+    </message>
+    <message>
+        <source>Translation: %1</source>
+        <translation>Translation: %1</translation>
+    </message>
+</context>
+<context>
+    <name>ReviewActionBar</name>
+    <message>
+        <source>Hold A</source>
+        <translation>Hold A</translation>
+    </message>
+    <message>
+        <source>Hold B</source>
+        <translation>Hold B</translation>
+    </message>
+    <message>
+        <source>Mark</source>
+        <translation>Mark</translation>
+    </message>
+    <message>
+        <source>Next</source>
+        <translation>Next</translation>
     </message>
 </context>
 </TS>

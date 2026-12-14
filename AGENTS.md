@@ -31,6 +31,14 @@ python scripts/devtool.py check --mode fast
 python scripts/devtool.py check --mode all --preset linux-debug
 ```
 
+For the optimized ARM64 test APK, run this exact command from the repo root so a narrow
+command approval can be reused. Do not prepend environment assignments or chain commands.
+Gradle's file-lock service may require running this command outside the sandbox.
+
+```bash
+python scripts/devtool.py build-android --preset arm64-relwithdebinfo
+```
+
 When entering an unfamiliar area, use the module router before reading large files:
 
 ```bash
@@ -95,7 +103,8 @@ See `docs/devtools.md` for the current helper commands.
   composition behavior, and test rotation, keyboard resizing, background process death and delayed results.
 - Text focus can outlive the Android IME. Do not hide navigation based on focus alone; armed add/move tools must
   always retain an accessible exit. Tool changes share editor commit and focus handoff rules.
-- PDF reports use the shared ProofreadReportService renderer, never a mobile-only diff or screenshot implementation.
+- Text proofreading PDF reports use ProofreadReportService; image-review reports use ImageReviewReportService.
+  Both share renderers across platforms; never use a mobile-only diff or screenshot implementation.
   Publish PDF and ZIP through the same serialized share-cache transaction; PDFs are reports, not editable imports.
 - Disabling mobile Python must not remove shared identity/version/commit infrastructure or break desktop automation.
 - New QML text uses `qsTr()`/`qsTranslate()` and all four translations. Keep translation extraction/checks covering

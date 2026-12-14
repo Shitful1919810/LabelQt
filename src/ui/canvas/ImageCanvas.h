@@ -16,13 +16,14 @@
 
 #include <optional>
 
+class CanvasLabelTextBubbleItem;
 class QGraphicsItem;
 class QGraphicsOpacityEffect;
 class QGraphicsRectItem;
 class QGraphicsTextItem;
 class QLabel;
 
-class ImageCanvas final : public QGraphicsView {
+class ImageCanvas : public QGraphicsView {
     Q_OBJECT
 
 public:
@@ -67,6 +68,7 @@ public:
     QRectF normalizedSelectionRect() const noexcept;
     bool copyImageToClipboard();
     std::optional<QPointF> normalizedCursorImagePosition() const;
+    void fitImage(bool widthOnly);
     void setZoomPercent(int percent);
     int zoomPercent() const noexcept;
     QPointF normalizedViewCenter() const;
@@ -88,6 +90,10 @@ signals:
     void imageCopiedToClipboard();
 
 protected:
+    bool event(QEvent* event) override;
+    void updateScenePadding();
+    void hideHoveredLabelToolTip();
+    void scrollContentsBy(int dx, int dy) override;
     void keyPressEvent(QKeyEvent* event) override;
     void mousePressEvent(QMouseEvent* event) override;
     void mouseDoubleClickEvent(QMouseEvent* event) override;
@@ -101,8 +107,9 @@ private:
     void clearSceneItems();
     void showSceneMessage(const QString& message);
     void rebuildLabelItems();
+    void placeSelectedBubbles();
+    void applyAutomaticFit();
     void applyZoom();
-    void updateScenePadding();
     void setZoomPercentAt(int percent, QPointF sceneAnchor, QPointF globalAnchor);
     void scrollScenePointToViewportPosition(QPointF scenePoint, QPointF viewportPosition);
     void scheduleResizeCenterRestore(QPointF sceneCenter);
@@ -115,7 +122,6 @@ private:
     int displayNumberForLabel(int index) const;
     QString displayTextForLabel(int index) const;
     void updateHoveredLabelToolTip(const QPoint& viewportPosition, const QPoint& globalPosition);
-    void hideHoveredLabelToolTip();
     void setHoveredLabelIndex(int index);
     labelqt::core::LabelGroupStyle styleForGroup(const QString& group) const;
     QPointF normalizedPositionFromScene(QPointF scenePosition) const;
@@ -127,8 +133,9 @@ private:
     void clearSelection();
     void updateCursorForInteractionMode();
     void resetPointerInteraction();
-    QVector<QPointF> movingLabelPositionsForViewportPosition(QPoint viewportPosition) const;
-    void previewMovingLabels(QPoint viewportPosition);
+    void validateMarkerPress(const QVector<labelqt::core::Label>& labels);
+    QPointF markerDragDelta(QPoint viewportPosition) const;
+    QPointF displayedPosition(int index) const;
 
     QGraphicsScene m_scene;
     QGraphicsPixmapItem* m_pixmapItem{nullptr};
@@ -138,6 +145,7 @@ private:
     QGraphicsOpacityEffect* m_hoverOpacityEffect{nullptr};
     QVector<labelqt::core::Label> m_labels;
     QVector<QGraphicsItem*> m_labelItems;
+    QVector<CanvasLabelTextBubbleItem*> m_bubbles;
     QString m_imagePath;
     QSet<int> m_selectedLabels;
     bool m_selectedLabelTextBubblesVisible{true};
@@ -158,12 +166,9 @@ private:
     PointerInteractionState m_pointerState{PointerInteractionState::Idle};
     int m_pendingLabelSelectIndex{-1};
     int m_hoveredLabelIndex{-1};
-    int m_movingLabelIndex{-1};
-    int m_pendingLabelMoveIndex{-1};
     Qt::KeyboardModifiers m_pendingLabelSelectModifiers{Qt::NoModifier};
     QVector<int> m_movingLabelIndexes;
-    QVector<QPointF> m_movingLabelStartPositions;
-    QPointF m_movingLabelAnchorStartPosition;
+    QPointF m_dragDelta;
     std::optional<QPointF> m_wheelZoomSceneAnchor;
     QPointF m_wheelZoomGlobalAnchor;
     std::optional<QPointF> m_resizeSceneCenterAnchor;

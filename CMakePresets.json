@@ -12,10 +12,9 @@
       }
     },
     {
-      "name": "android-arm64-debug",
-      "displayName": "Android ARM64 preview APK",
-      "inherits": "debug-base",
-      "binaryDir": "${sourceDir}/build/android/arm64-debug",
+      "name": "android-arm64-base",
+      "hidden": true,
+      "inherits": "base",
       "toolchainFile": "$env{QT_ANDROID_DIR}/lib/cmake/Qt6/qt.toolchain.cmake",
       "cacheVariables": {
         "QT_HOST_PATH": "$env{QT_HOST_PATH}",
@@ -30,6 +29,22 @@
         "LABELQT_BUILD_MOBILE": "ON",
         "LABELQT_ENABLE_TESTS": "OFF",
         "LABELQT_REQUIRE_LINGUIST_TOOLS": "ON"
+      }
+    },
+    {
+      "name": "android-arm64-debug",
+      "displayName": "Android ARM64 preview APK",
+      "inherits": ["android-arm64-base", "debug-base"],
+      "binaryDir": "${sourceDir}/build/android/arm64-debug"
+    },
+    {
+      "name": "android-arm64-relwithdebinfo",
+      "displayName": "Android ARM64 performance test APK (debug signed)",
+      "inherits": "android-arm64-base",
+      "binaryDir": "${sourceDir}/build/android/arm64-relwithdebinfo",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "RelWithDebInfo",
+        "QT_ANDROID_DEPLOYMENT_TYPE": "Debug"
       }
     },
     {
@@ -211,6 +226,11 @@
     {
       "name": "android-arm64-debug",
       "configurePreset": "android-arm64-debug",
+      "targets": ["apk"]
+    },
+    {
+      "name": "android-arm64-relwithdebinfo",
+      "configurePreset": "android-arm64-relwithdebinfo",
       "targets": ["apk"]
     },
     {

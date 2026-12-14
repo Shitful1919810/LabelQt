@@ -2,7 +2,6 @@
 
 #include "services/project/ProjectImageRenameService.h"
 
-#include <QGridLayout>
 #include <QHBoxLayout>
 #include <QKeyEvent>
 #include <QLabel>
@@ -14,6 +13,7 @@
 #include <QSpinBox>
 #include <QSyntaxHighlighter>
 #include <QTextCharFormat>
+#include <QToolButton>
 #include <QVBoxLayout>
 
 #include <algorithm>
@@ -106,16 +106,10 @@ private:
 
 } // namespace
 
-ImageRenamePreviewWidget::ImageRenamePreviewWidget(QWidget* parent) : QWidget(parent)
+ImageRenamePreviewWidget::ImageRenamePreviewWidget(const labelqt::services::PageManagementDraft& draft, QWidget* parent)
+    : QWidget(parent), m_draft(draft)
 {
     buildUi();
-    updatePreview();
-}
-
-void ImageRenamePreviewWidget::setProject(labelqt::core::Project project)
-{
-    m_project = std::move(project);
-    updatePreview();
 }
 
 ImageRenamePreviewWidget::~ImageRenamePreviewWidget()
@@ -124,34 +118,10 @@ ImageRenamePreviewWidget::~ImageRenamePreviewWidget()
         disconnect(child, nullptr, this, nullptr);
 }
 
-void ImageRenamePreviewWidget::setTargetImageIndexes(QVector<int> imageIndexes)
+void ImageRenamePreviewWidget::refreshTargets(QVector<int> imageIndexes)
 {
-    if (m_targetImageIndexes == imageIndexes) {
-        return;
-    }
-
     m_targetImageIndexes = std::move(imageIndexes);
     updatePreview();
-}
-
-labelqt::services::ProjectImageRenamePlan ImageRenamePreviewWidget::renamePlan() const
-{
-    return m_plan;
-}
-
-void ImageRenamePreviewWidget::setPendingPlan(labelqt::services::ProjectImageRenamePlan pending)
-{
-    m_pending = std::move(pending);
-    updatePreview();
-}
-
-void ImageRenamePreviewWidget::setRenameQueued(bool queued)
-{
-    if (m_isRenameQueued == queued) {
-        return;
-    }
-    m_isRenameQueued = queued;
-    updateStatus();
 }
 
 void ImageRenamePreviewWidget::buildUi()
@@ -159,17 +129,6 @@ void ImageRenamePreviewWidget::buildUi()
     auto* rootLayout = new QVBoxLayout(this);
     rootLayout->setContentsMargins(0, 0, 0, 0);
     rootLayout->setSpacing(8);
-
-    auto* hintLabel = new QLabel(
-        tr("Rename existing image files according to the current page order. Missing pages will be linked to a matching existing image file, using that file's extension."),
-        this);
-    hintLabel->setWordWrap(true);
-    rootLayout->addWidget(hintLabel);
-
-    auto* controlLayout = new QGridLayout;
-    controlLayout->setContentsMargins(0, 0, 0, 0);
-    controlLayout->setHorizontalSpacing(8);
-    controlLayout->setVerticalSpacing(6);
 
     m_patternEdit = new SingleLinePatternEdit(this);
     new RenamePatternHighlighter(m_patternEdit->document());
@@ -185,21 +144,34 @@ void ImageRenamePreviewWidget::buildUi()
 
     m_actionButton = new QPushButton(tr("Add to pending"), this);
     m_actionButton->setMinimumWidth(160);
-    connect(m_actionButton, &QPushButton::clicked, this, [this]() {
-        if (m_plan.isValid() && m_plan.hasChanges()) {
-            setRenameQueued(true);
-            emit renameQueued(m_incoming);
-        }
-    });
+    connect(m_actionButton, &QPushButton::clicked, this, [this]() { emit renameQueued(m_incoming); });
 
-    controlLayout->addWidget(new QLabel(tr("File name pattern"), this), 0, 0);
-    controlLayout->addWidget(m_patternEdit, 0, 1);
-    controlLayout->addWidget(new QLabel(tr("Start index"), this), 0, 2);
-    controlLayout->addWidget(m_startIndexSpinBox, 0, 3);
-    controlLayout->addWidget(m_statusLabel, 1, 1, 1, 2);
-    controlLayout->addWidget(m_actionButton, 1, 3);
-    controlLayout->setColumnStretch(1, 1);
-    rootLayout->addLayout(controlLayout);
+    rootLayout->addWidget(new QLabel(tr("File name pattern"), this));
+    rootLayout->addWidget(m_patternEdit);
+    auto* tokens = new QHBoxLayout;
+    for (auto token : {QStringLiteral("{index}"), QStringLiteral("{index:03}"), QStringLiteral("{stem}")}) {
+        auto* insert = new QToolButton(this);
+        insert->setText(token);
+        insert->setAutoRaise(true);
+        tokens->addWidget(insert);
+        connect(insert, &QToolButton::clicked, this, [this, token] {
+            m_patternEdit->insertPlainText(token);
+            m_patternEdit->setFocus();
+        });
+    }
+    tokens->addStretch();
+    rootLayout->addLayout(tokens);
+    auto* index = new QHBoxLayout;
+    index->addWidget(new QLabel(tr("Start index"), this));
+    index->addStretch();
+    index->addWidget(m_startIndexSpinBox);
+    rootLayout->addLayout(index);
+    auto* hint = new QLabel(tr("Keep the original extension. Missing pages use the matched file's extension."), this);
+    hint->setWordWrap(true);
+    rootLayout->addWidget(hint);
+    rootLayout->addSpacing(10);
+    rootLayout->addWidget(m_statusLabel);
+    rootLayout->addWidget(m_actionButton);
 
     setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Maximum);
 
@@ -209,33 +181,18 @@ void ImageRenamePreviewWidget::buildUi()
 
 void ImageRenamePreviewWidget::updatePreview()
 {
-    m_isRenameQueued = false;
     m_incoming = m_targetImageIndexes.isEmpty()
                      ? labelqt::services::ProjectImageRenamePlan{}
-                     : labelqt::services::ProjectImageRenameService::createPlan(m_project, options());
-    m_plan = labelqt::services::ProjectImageRenameService::mergePlans(m_pending, m_incoming);
-
-    updateStatus();
-    if (m_actionButton != nullptr) {
-        m_actionButton->setEnabled(!m_targetImageIndexes.isEmpty() && m_plan.isValid() && m_incoming.hasChanges());
-    }
-    emit previewChanged(m_incoming);
-}
-
-void ImageRenamePreviewWidget::updateStatus()
-{
-    if (m_plan.isValid()) {
-        const int changedCount = static_cast<int>(std::count_if(m_plan.items.cbegin(), m_plan.items.cend(),
-                                                                [](const auto& item) { return item.isChanged(); }));
-        QString status = tr("Selected: %1; pending result: %2").arg(m_targetImageIndexes.size()).arg(changedCount);
-        if (m_isRenameQueued) {
-            status += QLatin1Char(' ');
-            status += tr("Queued until you click OK.");
-        }
-        m_statusLabel->setText(status);
-    } else {
-        m_statusLabel->setText(m_plan.error);
-    }
+                     : labelqt::services::ProjectImageRenameService::createPlan(m_draft.project(), options());
+    const auto plan = m_draft.preview(m_incoming);
+    const bool queued = plan == m_draft.pending() && plan.hasChanges();
+    m_actionButton->setEnabled(!queued && plan.isValid() && m_incoming.hasChanges());
+    const auto changes = std::ranges::count_if(plan.items, [](const auto& item) { return item.isChanged(); });
+    const auto summary = tr("Selected: %1; pending result: %2").arg(m_targetImageIndexes.size()).arg(changes);
+    m_statusLabel->setText(queued                                             ? tr("Queued until you click OK.")
+                           : plan.isValid() || m_targetImageIndexes.isEmpty() ? summary
+                                                                              : plan.error);
+    emit previewChanged(plan);
 }
 
 labelqt::services::ProjectImageRenameOptions ImageRenamePreviewWidget::options() const

@@ -123,8 +123,7 @@ ColumnLayout {
     SubmitDialog {
         id: confirm
         parent: Overlay.overlay
-        anchors.centerIn: parent
-        width: Math.min(parent.width - 32, 440)
+        width: Math.min(safeWidth - 32, 440)
         modal: true
         property bool removing: false
         property string noteKey

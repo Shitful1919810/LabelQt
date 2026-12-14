@@ -10,14 +10,42 @@ ApplicationWindow {
     height: 820
     visible: true
     title: "LabelQt"
-    Material.primary: "#165f78"
-    Material.accent: "#147d70"
-    property bool wide: width >= 840
+    Material.theme: Material.System
+    Material.accent: Material.theme === Material.Dark ? "#6ec4ff" : "#006eb3"
+    readonly property bool wide: contentItem.width >= 840 && contentItem.height >= 410
+    readonly property bool shortScreen: contentItem.height < 450
+    readonly property bool hasSelection: mobileDocument.selectedLabel.length > 0
     property int panel: 0
     property int canvasTool: 0
-    readonly property bool editingText: editor.activeFocus && mobileDocument.selectedLabel.length > 0 && panel !== 2
+    readonly property bool editingText: editorPanel.editing && hasSelection && panel < 2
     // Focus can outlive the Android keyboard. Compact only while it is visible or space is constrained.
     readonly property bool compactEditor: editingText && (Qt.inputMethod.visible || contentItem.height < 480)
+
+    readonly property bool showDock: mobileDocument.opened && !compactEditor
+    readonly property bool showPageNav: showDock && (wide || panel < 2) && !(shortScreen && hasSelection && panel < 2)
+    readonly property bool canAdd: mobileDocument.visibleGroups.length > 0
+    onCanAddChanged: if (!canAdd && canvasTool === 1) canvasTool = 0
+
+    function selectAdjacent(offset) {
+        const key = mobileDocument.labels.keyAt(mobileDocument.selectedRow + offset)
+        if (!key || !finishEditing()) return
+        mobileDocument.selectLabel(key)
+        if (wide || panel === 0) canvas.revealSelected()
+    }
+
+    readonly property var pageNames: mobileDocument.pageNames
+    function goToPage(index) {
+        if (index >= 0 && index < window.pageNames.length && finishEditing())
+            mobileDocument.setPage(index)
+    }
+
+    function changePanel(destination) {
+        if (!finishEditing()) return
+        window.contentItem.forceActiveFocus()
+        Qt.inputMethod.hide()
+        if (destination !== 0) canvasTool = 0
+        panel = destination
+    }
 
     function selectCanvasTool(tool) {
         if (!finishEditing()) return
@@ -57,7 +85,139 @@ ApplicationWindow {
         else mobileReview.startRound()
     }
 
+    Action {
+        id: reviewCommand
+        text: qsTranslate("ImageReviewWindow", "Image review")
+        enabled: !workspaceController.busy && (!mobileDocument.opened || mobileDocument.pageIndex >= 0)
+        onTriggered: {
+            if (mobileDocument.opened && !window.finishEditing()) return
+            Qt.inputMethod.hide()
+            if (mobileImageReview.begin()) imageReview.open()
+        }
+    }
+    Action {
+        id: zipCommand
+        text: qsTr("Share ZIP")
+        enabled: mobileDocument.opened && !workspaceController.busy
+        onTriggered: {
+            if (!window.finishEditing()) return
+            workspaceController.clearMessage()
+            shareName.text = workspaceController.suggestedShareName
+            shareDialog.open()
+        }
+    }
+    Action {
+        id: pdfCommand
+        text: qsTr("Share proofreading PDF")
+        enabled: mobileDocument.opened && !workspaceController.busy
+            && (mobileReview.roundState === "active" || mobileReview.roundState === "completed")
+        onTriggered: {
+            if (!window.finishEditing()) return
+            workspaceController.clearMessage()
+            reportName.text = workspaceController.suggestedReportName
+            reportScope.currentIndex = 0
+            reportDialog.open()
+        }
+    }
+    Action {
+        id: previousExportCommand
+        text: qsTr("Share last export")
+        enabled: workspaceController.lastExport.length > 0 && !workspaceController.lastExportIsReview && !workspaceController.busy
+        onTriggered: workspaceController.shareLastExport()
+    }
+
+    RowLayout {
+        id: pageNav
+        objectName: "pageNavigation"
+        parent: window.wide ? tabletPages : phonePages
+        anchors.fill: parent
+        IconButton { iconName: "chevron-left"; text: qsTr("Previous page"); enabled: mobileDocument.pageIndex > 0; onClicked: window.goToPage(mobileDocument.pageIndex - 1) }
+        ToolButton {
+            id: pagePicker
+            objectName: "projectPagePicker"
+            Layout.fillWidth: true
+            Layout.minimumWidth: 0
+            Layout.preferredWidth: Math.max(114, implicitWidth)
+            Layout.preferredHeight: 48
+            enabled: window.pageNames.length > 0
+            text: (mobileDocument.pageIndex + 1) + " / " + window.pageNames.length
+            icon.source: "qrc:/icons/list.svg"
+            icon.width: 17
+            icon.height: 17
+            display: AbstractButton.TextBesideIcon
+            font.bold: true
+            Accessible.name: qsTranslate("ReviewPageSidebar", "All pages") + " " + text
+            onClicked: {
+                Qt.inputMethod.hide();
+                projectPages.open();
+            }
+        }
+        Label {
+            visible: !window.wide && pageNav.width >= Math.max(300, pagePicker.implicitWidth + 180)
+            Layout.fillWidth: true
+            Layout.minimumWidth: 0
+            Layout.preferredWidth: 128
+            elide: Text.ElideMiddle
+            textFormat: Text.PlainText
+            text: window.pageNames[mobileDocument.pageIndex] || ""
+            TapHandler { onTapped: pagePicker.click() }
+        }
+        IconButton { iconName: "chevron-right"; text: qsTr("Next page"); enabled: mobileDocument.pageIndex + 1 < window.pageNames.length; onClicked: window.goToPage(mobileDocument.pageIndex + 1) }
+    }
+    PageListDialog {
+        id: projectPages
+        objectName: "projectPages"
+        currentPage: mobileDocument.pageIndex
+        pageModel: window.pageNames
+        pageDelegate: ItemDelegate {
+            id: pageRow
+            required property int index
+            required property string modelData
+            objectName: "projectRow" + index
+            width: ListView.view.width
+            height: Math.max(projectPages.rowHeight, implicitHeight)
+            highlighted: ListView.isCurrentItem
+            Accessible.name: (index + 1) + "  " + modelData
+            contentItem: RowLayout {
+                spacing: 14
+                Label {
+                    text: pageRow.index + 1
+                    color: pageRow.highlighted ? palette.highlight : palette.placeholderText
+                    font.bold: true
+                    horizontalAlignment: Text.AlignRight
+                    Layout.minimumWidth: 32
+                }
+                Label {
+                    Layout.fillWidth: true
+                    Layout.minimumWidth: 0
+                    text: pageRow.modelData
+                    textFormat: Text.PlainText
+                    font.bold: pageRow.highlighted
+                    elide: Text.ElideMiddle
+                }
+            }
+            onClicked: {
+                if (index !== mobileDocument.pageIndex) window.goToPage(index);
+                projectPages.close();
+            }
+        }
+    }
+    WorkspaceNavigation {
+        id: dock
+        objectName: "mainTabs"
+        parent: window.wide ? tabletTabs : phoneTabs
+        anchors.fill: parent
+        current: window.wide && window.panel === 0 ? 1 : window.panel
+        wide: window.wide
+        compact: window.shortScreen
+        onNavigate: destination => window.changePanel(destination)
+    }
+
     header: ToolBar {
+        Material.background: window.palette.window
+        Material.foreground: window.palette.windowText
+        enabled: !imageReview.visible
+        background: Rectangle { color: window.palette.window }
         RowLayout {
             anchors.fill: parent
             spacing: 0
@@ -70,10 +230,37 @@ ApplicationWindow {
             }
             Label {
                 objectName: "projectTitle"
+                Layout.leftMargin: mobileDocument.opened ? 0 : 16
+                font.bold: true
+                font.pixelSize: 17
+                color: window.palette.windowText
                 text: mobileDocument.opened ? mobileDocument.title + (mobileDocument.dirty ? " *" : "") : "LabelQt"
                 textFormat: Text.PlainText
                 elide: Text.ElideMiddle
+                Layout.fillWidth: !tabletPages.visible
+                Layout.preferredWidth: tabletPages.visible ? (parent.width - tabletPages.implicitWidth) / 2 - 48 : 1
+                Layout.minimumWidth: 0
+            }
+            IconButton {
+                objectName: "homeImageReview"
+                visible: !mobileDocument.opened
+                iconName: "columns-2"
+                text: reviewCommand.text
+                display: AbstractButton.TextBesideIcon
+                implicitWidth: Math.min(150, implicitContentWidth + 24)
+                enabled: reviewCommand.enabled
+                onClicked: reviewCommand.trigger()
+            }
+            Item {
+                id: tabletPages
+                visible: window.wide && window.showPageNav
+                implicitWidth: 250
+                implicitHeight: pageNav.implicitHeight
+            }
+            Item {
+                visible: tabletPages.visible
                 Layout.fillWidth: true
+                Layout.minimumWidth: 0
             }
             IconButton {
                 iconName: "undo-2"
@@ -101,6 +288,14 @@ ApplicationWindow {
                 }
             }
             IconButton {
+                iconName: "share-2"
+                visible: mobileDocument.opened && !window.editingText
+                text: qsTr("Share")
+                enabled: !workspaceController.busy
+                objectName: "openShare"
+                onClicked: shareSheet.open()
+            }
+            IconButton {
                 iconName: "ellipsis"
                 text: qsTr("Project actions")
                 onClicked: actions.open()
@@ -109,42 +304,18 @@ ApplicationWindow {
                     objectName: "projectActionsMenu"
                     MenuItem { text: qsTr("Save"); visible: mobileDocument.opened; height: visible ? implicitHeight : 0; enabled: mobileDocument.opened; onTriggered: if (window.finishEditing()) mobileDocument.save() }
                     MenuItem {
-                        objectName: "shareZipAction"
-                        text: qsTr("Share ZIP")
+                        objectName: "imageReviewAction"
+                        text: reviewCommand.text
                         visible: mobileDocument.opened
+                        enabled: visible && reviewCommand.enabled
                         height: visible ? implicitHeight : 0
-                        enabled: mobileDocument.opened && !workspaceController.busy
-                        onTriggered: {
-                            if (window.finishEditing()) {
-                                workspaceController.clearMessage()
-                                shareName.text = workspaceController.suggestedShareName
-                                shareDialog.open()
-                            }
-                        }
+                        onTriggered: reviewCommand.trigger()
                     }
-                    MenuItem { text: qsTr("Groups"); visible: mobileDocument.opened; height: visible ? implicitHeight : 0; enabled: mobileDocument.opened; onTriggered: groupsDialog.open() }
                     MenuItem {
                         objectName: "shareLastExportAction"
-                        text: qsTr("Share last export")
-                        visible: workspaceController.lastExport.length > 0
+                        action: previousExportCommand
+                        visible: workspaceController.lastExport.length > 0 && !workspaceController.lastExportIsReview
                         height: visible ? implicitHeight : 0
-                        enabled: visible && !workspaceController.busy
-                        onTriggered: workspaceController.shareLastExport()
-                    }
-                    MenuItem {
-                        objectName: "sharePdfAction"
-                        text: qsTr("Share proofreading PDF")
-                        visible: mobileDocument.opened
-                        height: visible ? implicitHeight : 0
-                        enabled: mobileDocument.opened && !workspaceController.busy
-                            && (mobileReview.roundState === "active" || mobileReview.roundState === "completed")
-                        onTriggered: {
-                            if (!window.finishEditing()) return
-                            workspaceController.clearMessage()
-                            reportName.text = workspaceController.suggestedReportName
-                            reportScope.currentIndex = 0
-                            reportDialog.open()
-                        }
                     }
                     MenuItem { objectName: "aboutAction"; text: qsTr("About"); onTriggered: aboutDialog.open() }
                 }
@@ -154,6 +325,7 @@ ApplicationWindow {
 
     ColumnLayout {
         anchors.fill: parent
+        enabled: !imageReview.visible
         spacing: 0
         ProgressBar { Layout.fillWidth: true; visible: workspaceController.busy; indeterminate: true }
         RowLayout {
@@ -182,28 +354,11 @@ ApplicationWindow {
                 }
             }
         }
-        RowLayout {
-            objectName: "pageNavigation"
-            visible: mobileDocument.opened && !window.compactEditor && window.panel !== 2
+        Item {
+            id: phonePages
+            visible: window.showPageNav && !window.wide
             Layout.fillWidth: true
-            IconButton { iconName: "chevron-left"; text: qsTr("Previous page"); enabled: mobileDocument.pageIndex > 0; onClicked: if (window.finishEditing()) mobileDocument.setPage(mobileDocument.pageIndex - 1) }
-            ComboBox {
-                Layout.fillWidth: true
-                model: mobileDocument.pageNames
-                currentIndex: mobileDocument.pageIndex
-                onActivated: if (window.finishEditing()) mobileDocument.setPage(currentIndex)
-            }
-            IconButton { iconName: "chevron-right"; text: qsTr("Next page"); enabled: mobileDocument.pageIndex + 1 < mobileDocument.pageNames.length; onClicked: if (window.finishEditing()) mobileDocument.setPage(mobileDocument.pageIndex + 1) }
-        }
-        TabBar {
-            objectName: "mainTabs"
-            visible: mobileDocument.opened && !window.compactEditor
-            Layout.fillWidth: true
-            currentIndex: window.panel
-            onCurrentIndexChanged: { window.finishEditing(); window.panel = currentIndex }
-            TabButton { text: qsTr("Image") }
-            TabButton { text: qsTr("Labels") }
-            TabButton { text: qsTr("Find and Review") }
+            Layout.preferredHeight: pageNav.implicitHeight
         }
         Item {
             Layout.fillWidth: true
@@ -213,7 +368,8 @@ ApplicationWindow {
                 objectName: "homeProjects"
                 anchors.fill: parent
                 anchors.margins: 16
-                workspaceModel: workspaceController.workspaces
+                workspaceModel: workspaceController.homeProjects
+                onFilterRequested: (query, byName) => workspaceController.filterHome(query, byName)
                 busy: workspaceController.busy
                 onImportRequested: window.importProject()
                 onOpenRequested: key => { if (window.finishEditing()) workspaceController.openWorkspace(key) }
@@ -221,150 +377,209 @@ ApplicationWindow {
                 onDeleteRequested: (key, title) => window.deleteProject(key, title)
             }
         }
-        RowLayout {
-            visible: mobileDocument.opened && window.panel !== 2
+        GridLayout {
+            columns: window.wide ? 2 : 1
+            visible: mobileDocument.opened
             Layout.fillWidth: true
             Layout.fillHeight: true
-            spacing: 1
+            columnSpacing: 1
+            rowSpacing: 0
             ColumnLayout {
+                spacing: 0
+                Layout.minimumHeight: 0
                 visible: window.wide || window.panel === 0 || window.compactEditor
                 Layout.fillWidth: true
                 Layout.fillHeight: true
-                Layout.preferredWidth: window.width * 0.6
+                Layout.preferredWidth: window.width * 0.65
                 ProjectCanvas {
                     id: canvas
                     objectName: "projectCanvas"
+                    enabled: !projectPages.visible
                     Layout.fillWidth: true
                     Layout.fillHeight: true
                     Layout.minimumHeight: 0
                     imageSource: mobileDocument.imageSource
+                    pageIndex: mobileDocument.pageIndex
+                    pageCount: window.pageNames.length
+                    swipeEnabled: !window.compactEditor && !workspaceController.busy
+                    onPageRequested: index => window.goToPage(index)
                     labelModel: mobileDocument.labels
                     selectedLabel: mobileDocument.selectedLabel
-                    toolMode: window.canvasTool
-                    onLabelTapped: key => { if (window.finishEditing()) mobileDocument.selectLabel(key) }
+                    toolMode: window.panel >= 2 ? 0 : window.canvasTool
+                    onLabelTapped: key => {
+                        if (!window.finishEditing()) return
+                        if (window.wide && window.panel >= 2) window.changePanel(1)
+                        mobileDocument.selectLabel(key)
+                    }
                     onLabelAdded: (x, y) => { if (window.finishEditing()) mobileDocument.addLabel(x, y) }
                     onLabelMoved: (key, x, y) => mobileDocument.moveLabel(key, x, y)
                 }
                 RowLayout {
                     objectName: "canvasTools"
-                    visible: !window.compactEditor || window.canvasTool !== 0
-                    Layout.alignment: Qt.AlignHCenter
-                    ButtonGroup { id: tools }
-                    Button { objectName: "browseTool"; text: qsTr("Browse"); checkable: true; checked: window.canvasTool === 0; ButtonGroup.group: tools; onClicked: window.selectCanvasTool(0) }
-                    Button { text: qsTr("Add"); checkable: true; checked: window.canvasTool === 1; ButtonGroup.group: tools; onClicked: window.selectCanvasTool(1) }
-                    Button { text: qsTr("Move"); checkable: true; checked: window.canvasTool === 2; ButtonGroup.group: tools; onClicked: window.selectCanvasTool(2) }
+                    visible: window.panel < 2 && (!window.compactEditor || window.canvasTool !== 0)
+                    Layout.fillWidth: true
+                    spacing: 0
+                    component ModeButton: ToolButton {
+                        required property int mode
+                        Layout.fillWidth: true
+                        Layout.minimumWidth: 48
+                        Layout.preferredWidth: 1
+                        Layout.preferredHeight: 48
+                        Layout.maximumWidth: 104
+                        checked: window.canvasTool === mode
+                        focusPolicy: Qt.NoFocus
+                        icon.width: 18
+                        icon.height: 18
+                        icon.color: checked ? palette.highlight : palette.buttonText
+                        padding: 3
+                        display: width >= 82 ? AbstractButton.TextBesideIcon : AbstractButton.IconOnly
+                        Accessible.name: text
+                        ToolTip.text: text
+                        ToolTip.visible: hovered && display === AbstractButton.IconOnly
+                        onClicked: window.selectCanvasTool(mode)
+                    }
+                    ModeButton { objectName: "browseTool"; text: qsTr("Browse"); mode: 0; icon.source: "qrc:/icons/hand.svg" }
+                    ModeButton { enabled: window.canAdd; text: qsTr("Add"); mode: 1; icon.source: "qrc:/icons/plus.svg" }
+                    ModeButton { text: qsTr("Move"); mode: 2; icon.source: "qrc:/icons/move.svg" }
+                    Label {
+                        visible: window.wide
+                        Layout.fillWidth: true
+                        Layout.preferredWidth: 1
+                        color: palette.placeholderText
+                        horizontalAlignment: Text.AlignRight
+                        elide: Text.ElideMiddle
+                        textFormat: Text.PlainText
+                        text: window.pageNames[mobileDocument.pageIndex] || ""
+                    }
                     IconButton { iconName: "maximize"; text: qsTr("Fit image"); onClicked: canvas.resetView() }
                 }
             }
-            ListView {
-                visible: window.wide || (window.panel === 1 && !window.compactEditor)
-                Layout.fillWidth: true
-                Layout.fillHeight: true
-                Layout.preferredWidth: window.width * 0.4
-                clip: true
-                model: mobileDocument.labels
-                ScrollBar.vertical: ScrollBar {}
-                delegate: ItemDelegate {
-                    required property string labelKey
-                    required property string labelText
-                    required property string groupName
-                    required property color markerColor
-                    required property int markerNumber
-                    width: ListView.view.width
-                    highlighted: labelKey === mobileDocument.selectedLabel
-                    onClicked: if (window.finishEditing()) mobileDocument.selectLabel(labelKey)
-                    contentItem: ColumnLayout {
-                        Label { text: "#" + markerNumber + "  " + groupName; textFormat: Text.PlainText; font.pixelSize: 12; color: markerColor }
-                        Label { visible: labelText.trim().length > 0; text: labelText; textFormat: Text.PlainText; wrapMode: Text.Wrap; maximumLineCount: 3; elide: Text.ElideRight; Layout.fillWidth: true }
-                        Label {
-                            visible: labelText.trim().length === 0
-                            text: qsTr("Empty label")
-                            font.bold: true
-                            padding: 6
-                            background: Rectangle { color: "transparent"; border.color: palette.mid; radius: 3 }
-                        }
-                    }
-                }
-            }
-        }
-        InspectionPanel {
-            visible: mobileDocument.opened && window.panel === 2
-            Layout.fillWidth: true
-            Layout.fillHeight: true
-            document: mobileDocument
-            search: mobileSearch
-            review: mobileReview
-            finishEditing: window.finishEditing
-            onRoundRequested: window.changeReviewState()
-            onNoteRequested: noteDialog.createNote()
-            onEditNoteRequested: note => noteDialog.showNote(note)
-            onTargetRequested: (pageKey, labelKey) => {
-                if (window.finishEditing() && mobileDocument.navigateToLabel(pageKey, labelKey)) {
-                    window.panel = 0
-                    Qt.inputMethod.hide()
-                    if (labelKey.length > 0) canvas.focusSelected()
-                }
-            }
-            onMatchRequested: row => {
-                if (!window.finishEditing()) return
-                const match = mobileSearch.results[row]
-                if (mobileSearch.navigate(row)) {
-                    window.panel = 1
-                    Qt.inputMethod.hide()
-                    Qt.callLater(() => {
-                        if (window.panel === 1 && mobileDocument.selectedLabel === match.labelKey)
-                            editor.select(match.start, match.start + match.length)
-                    })
-                }
-            }
-        }
-        Frame {
-            id: editorPanel
-            visible: mobileDocument.selectedLabel.length > 0 && window.panel !== 2
-            Layout.fillWidth: true
-            padding: window.compactEditor ? 4 : 12
             ColumnLayout {
-                anchors.fill: parent
-                RowLayout {
-                    visible: !window.compactEditor
-                    IconButton {
-                        objectName: "focusMarkerButton"
-                        iconName: "locate-fixed"
-                        text: qsTr("Locate marker")
-                        onClicked: {
-                            if (!window.finishEditing()) return
+                visible: window.wide || window.panel !== 0 || window.hasSelection
+                Layout.fillWidth: true
+                Layout.fillHeight: window.wide || window.panel >= 2 || (window.panel === 1 && !window.compactEditor)
+                Layout.preferredWidth: Math.max(330, window.width * 0.35)
+                Layout.minimumWidth: 0
+                spacing: 0
+                Item {
+                    id: tabletTabs
+                    visible: window.showDock && window.wide
+                    Layout.fillWidth: true
+                    Layout.preferredHeight: dock.implicitHeight
+                }
+                LabelList {
+                    id: labelList
+                    visible: window.panel < 2 && (window.wide || (window.panel === 1 && !window.compactEditor))
+                    Layout.fillWidth: true
+                    Layout.fillHeight: true
+                    compact: window.shortScreen
+                    document: mobileDocument
+                    onSelected: key => {
+                        if (!window.finishEditing()) return
+                        mobileDocument.selectLabel(key)
+                        if (window.wide) canvas.revealSelected()
+                    }
+                    onGroupsRequested: groupsDialog.open()
+                    onAddGroupRequested: {
+                        groupsDialog.open()
+                        newGroup.forceActiveFocus()
+                    }
+                }
+                InspectionPanel {
+                    visible: mobileDocument.opened && window.panel >= 2
+                    reviewing: window.panel === 3
+                    imageReviewEnabled: reviewCommand.enabled
+                    onImageReviewRequested: reviewCommand.trigger()
+                    canExport: pdfCommand.enabled
+                    onPdfRequested: pdfCommand.trigger()
+                    Layout.fillWidth: true
+                    Layout.fillHeight: true
+                    document: mobileDocument
+                    search: mobileSearch
+                    review: mobileReview
+                    finishEditing: window.finishEditing
+                    onRoundRequested: window.changeReviewState()
+                    onNoteRequested: noteDialog.createNote()
+                    onEditNoteRequested: note => noteDialog.showNote(note)
+                    onTargetRequested: (pageKey, labelKey) => {
+                        if (window.finishEditing() && mobileDocument.navigateToLabel(pageKey, labelKey)) {
                             window.panel = 0
-                            canvas.forceActiveFocus()
                             Qt.inputMethod.hide()
-                            canvas.focusSelected()
+                            if (labelKey.length > 0) canvas.revealSelected()
                         }
                     }
-                    ComboBox { model: mobileDocument.groups; currentIndex: model.indexOf(mobileDocument.selectedGroup); Layout.fillWidth: true; onActivated: if (window.finishEditing()) mobileDocument.setGroup(currentText) }
-                    IconButton { iconName: "trash-2"; text: qsTr("Delete label"); onClicked: deleteDialog.open() }
-                }
-                ScrollView {
-                    Layout.fillWidth: true
-                    Layout.preferredHeight: window.compactEditor ? Math.min(104, Math.max(64, window.contentItem.height * 0.27)) : Math.min(150, Math.max(70, window.height * 0.16))
-                    Layout.maximumHeight: Layout.preferredHeight
-                    clip: true
-                    TextArea {
-                        id: editor
-                        objectName: "labelTextEditor"
-                        wrapMode: TextEdit.Wrap
-                        selectByMouse: true
-                        persistentSelection: true
-                        text: mobileDocument.textDraft
-                        onTextChanged: if (activeFocus && !inputMethodComposing) mobileDocument.updateText(text)
-                        onInputMethodComposingChanged: if (!inputMethodComposing && activeFocus) mobileDocument.updateText(text)
-                        onActiveFocusChanged: if (!activeFocus) { mobileDocument.updateText(text); mobileDocument.commitText() }
+                    onMatchRequested: row => {
+                        if (!window.finishEditing()) return
+                        const match = mobileSearch.results[row]
+                        if (mobileSearch.navigate(row)) {
+                            window.panel = 1
+                            Qt.inputMethod.hide()
+                            Qt.callLater(() => {
+                                if (window.panel === 1 && mobileDocument.selectedLabel === match.labelKey)
+                                    editorPanel.select(match.start, match.start + match.length)
+                            })
+                        }
                     }
                 }
+                LabelEditor {
+                    id: editorPanel
+                    visible: window.hasSelection && window.panel < 2
+                    Layout.fillWidth: true
+                    document: mobileDocument
+                    count: labelList.count
+                    shortScreen: window.shortScreen
+                    showActions: !window.shortScreen || (window.compactEditor && window.contentItem.height >= 380)
+                    preferredEditorHeight: shortScreen ? Math.max(52, Math.min(88, window.contentItem.height * 0.23))
+                                                       : Math.min(150, window.height * 0.14)
+                    onLocateRequested: {
+                        if (!window.finishEditing()) return
+                        window.panel = 0
+                        canvas.forceActiveFocus()
+                        Qt.inputMethod.hide()
+                        canvas.focusSelected()
+                    }
+                    onAdjacentRequested: offset => window.selectAdjacent(offset)
+                    onGroupRequested: group => {
+                        if (window.finishEditing()) mobileDocument.setGroup(group)
+                    }
+                    onDeleteRequested: deleteDialog.open()
+                }
             }
+        }
+        Item {
+            id: phoneTabs
+            visible: window.showDock && !window.wide
+            Layout.fillWidth: true
+            Layout.preferredHeight: dock.implicitHeight
         }
     }
 
+    ScrollDialog {
+        id: shareSheet
+        objectName: "shareSheet"
+        standardButtons: Dialog.Close
+        parent: Overlay.overlay
+        sheet: true
+        title: qsTr("Share")
+        modal: true
+        focus: true
+        component ShareOption: ItemDelegate {
+            required property Action command
+            Layout.fillWidth: true
+            text: command.text
+            enabled: command.enabled
+            onClicked: {
+                shareSheet.close()
+                command.trigger()
+            }
+        }
+        ShareOption { objectName: "shareZipAction"; command: zipCommand; icon.source: "qrc:/icons/files.svg" }
+        ShareOption { objectName: "sharePdfAction"; command: pdfCommand; icon.source: "qrc:/icons/file-text.svg" }
+        ShareOption { command: previousExportCommand; visible: command.enabled; icon.source: "qrc:/icons/history.svg" }
+    }
     Drawer {
         id: projects
+        interactive: !imageReview.visible
         objectName: "projectsDrawer"
         width: Math.max(0, Math.min(window.width - 48, 420))
         height: window.height
@@ -405,13 +620,13 @@ ApplicationWindow {
             Label { text: qsTr("Edits are saved to a local copy. Export a ZIP to send your changes."); Layout.fillWidth: true; wrapMode: Text.Wrap; font.pixelSize: 12 }
         }
     }
-    FileDialog { id: localFile; nameFilters: [qsTr("Project files (*.zip *.7z *.rar *.tar *.tar.gz *.tgz *.txt)")]; onAccepted: workspaceController.importLocal(selectedFile) }
+    FileDialog { id: localFile; nameFilters: [qsTr("Project files (*.zip *.7z *.rar *.tar *.tar.gz *.tgz *.txt)")]; onAccepted: workspaceController.offerLocal(selectedFile) }
     SubmitDialog {
         id: shareDialog
         objectName: "shareZipDialog"
         modal: true
-        anchors.centerIn: parent
-        width: Math.min(window.width - 32, 440)
+        parent: Overlay.overlay
+        sheet: true
         title: qsTr("Share ZIP")
         onSubmitRequested: if (window.finishEditing() && workspaceController.exportProject(shareName.text)) accept()
         ColumnLayout {
@@ -425,10 +640,9 @@ ApplicationWindow {
     SubmitDialog {
         id: reportDialog
         objectName: "sharePdfDialog"
-        parent: Overlay.overlay
         modal: true
-        anchors.centerIn: parent
-        width: Math.min(window.width - 32, 440)
+        parent: Overlay.overlay
+        sheet: true
         title: qsTr("Share proofreading PDF")
         onSubmitRequested: if (window.finishEditing() && workspaceController.exportProofreadingPdf(reportName.text, reportScope.currentIndex === 1)) accept()
         ColumnLayout {
@@ -449,8 +663,7 @@ ApplicationWindow {
         objectName: "renameProjectDialog"
         property string projectKey
         modal: true
-        anchors.centerIn: parent
-        width: Math.min(window.width - 32, 440)
+        width: Math.min(safeWidth - 32, 440)
         title: qsTr("Rename project")
         onSubmitRequested: if (workspaceController.renameWorkspace(projectKey, projectName.text)) accept()
         ColumnLayout {
@@ -465,8 +678,7 @@ ApplicationWindow {
         property string projectKey
         property string projectTitle
         modal: true
-        anchors.centerIn: parent
-        width: Math.min(window.width - 32, 440)
+        width: Math.min(safeWidth - 32, 440)
         title: qsTr("Delete project")
         onSubmitRequested: if (window.finishEditing() && workspaceController.deleteWorkspace(projectKey)) accept()
         ColumnLayout {
@@ -486,8 +698,7 @@ ApplicationWindow {
         property bool completing: false
         property string token
         modal: true
-        anchors.centerIn: parent
-        width: Math.min(window.width - 32, 440)
+        width: Math.min(safeWidth - 32, 440)
         title: completing ? qsTr("Finish this review?") : qsTr("Start a new review?")
         onSubmitRequested: {
             if (!window.finishEditing()) return
@@ -509,8 +720,7 @@ ApplicationWindow {
     ScrollDialog {
         id: deleteDialog
         modal: true
-        anchors.centerIn: parent
-        width: Math.min(window.width - 32, 440)
+        width: Math.min(safeWidth - 32, 440)
         title: qsTr("Delete selected label?")
         standardButtons: Dialog.Ok | Dialog.Cancel
         onAccepted: if (window.finishEditing()) mobileDocument.deleteSelected()
@@ -521,23 +731,26 @@ ApplicationWindow {
         document: mobileDocument
         review: mobileReview
         finishEditing: window.finishEditing
-        anchors.centerIn: parent
-        width: Math.min(window.width - 32, 440)
+        width: Math.min(safeWidth - 32, 440)
     }
-    Dialog {
+    ScrollDialog {
         id: groupsDialog
+        objectName: "groupsDialog"
         modal: true
-        anchors.centerIn: parent
-        width: Math.min(window.width - 32, 400)
-        height: Math.min(window.height - 64, 480)
+        width: Math.min(safeWidth - 32, 400)
+        height: Math.max(0, Math.min(safeHeight - (lowHeight ? 8 : 24), 480))
         title: qsTr("Groups")
         standardButtons: Dialog.Close
-        ColumnLayout {
-            anchors.fill: parent
+        contentItem: ColumnLayout {
+            id: groupContent
             ListView {
                 Layout.fillWidth: true
                 Layout.fillHeight: true
+                Layout.minimumHeight: 0
+                Layout.preferredHeight: 1
+                visible: !newGroup.activeFocus || groupContent.height >= newGroup.implicitHeight + 54
                 clip: true
+                ScrollBar.vertical: ScrollBar {}
                 model: mobileDocument.groups
                 delegate: CheckDelegate {
                     required property string modelData
@@ -553,11 +766,32 @@ ApplicationWindow {
                 }
             }
             RowLayout {
-                TextField { id: newGroup; Layout.fillWidth: true; placeholderText: qsTr("New group") }
+                visible: !newGroup.activeFocus || groupContent.height >= newGroup.implicitHeight + 108
+                Button { flat: true; text: qsTranslate("GroupFilterComboBox", "Select All"); onClicked: if (window.finishEditing()) mobileDocument.setVisibleGroups(mobileDocument.groups) }
+                Button { flat: true; text: qsTranslate("GroupFilterComboBox", "Clear"); onClicked: if (window.finishEditing()) mobileDocument.setVisibleGroups([]) }
+            }
+            RowLayout {
+                Layout.fillWidth: true
+                Layout.minimumHeight: implicitHeight
+                TextField {
+                    id: newGroup
+                    objectName: "newGroup"
+                    Layout.minimumWidth: 0
+                    Layout.fillWidth: true
+                    placeholderText: qsTr("New group")
+                }
                 Button { text: qsTr("Add"); onClicked: { if (window.finishEditing() && mobileDocument.addGroup(newGroup.text)) newGroup.clear() } }
             }
             Label { text: mobileDocument.error; textFormat: Text.PlainText; visible: text.length > 0; wrapMode: Text.Wrap; Layout.fillWidth: true }
         }
+    }
+    IncomingFileDialog { controller: workspaceController }
+    ImageReviewPage {
+        id: imageReview
+        review: mobileImageReview
+        controller: workspaceController
+        onImportRequested: window.importProject()
+        workspaces: workspaceController.workspaces
     }
     AboutDialog { id: aboutDialog }
 }

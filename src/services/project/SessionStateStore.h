@@ -44,6 +44,8 @@ enum class FileDialogScope {
     MergeSaveProject,
     CompareProject,
     ExportProofreadingReport,
+    ReviewOriginal,
+    ReviewResult,
 };
 
 class SessionStateStore {
@@ -66,6 +68,8 @@ public:
     void savePageOrderColumnWidths(const QVector<int>& widths) const;
     QVector<int> proofreadingChangesColumnWidths(const QVector<int>& defaultWidths) const;
     void saveProofreadingChangesColumnWidths(const QVector<int>& widths) const;
+    bool annotatedReviewReport() const;
+    void saveAnnotatedReviewReport(bool annotated) const;
     bool shouldOpenMergedProjectAfterSave() const;
     void saveShouldOpenMergedProjectAfterSave(bool shouldOpen) const;
 

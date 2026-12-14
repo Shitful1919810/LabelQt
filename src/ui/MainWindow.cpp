@@ -1,4 +1,6 @@
 #include "ui/MainWindow.h"
+#include "ui/WorkspaceShell.h"
+#include "ui/widgets/WorkspaceTools.h"
 
 #include "core/LabelPlusDocument.h"
 #include "services/automation/ProjectTaskService.h"
@@ -17,6 +19,7 @@
 #include "ui/canvas/CanvasBottomBar.h"
 #include "ui/canvas/CanvasLabelTextEditController.h"
 #include "ui/canvas/ImagePageViewController.h"
+#include "ui/imagereview/ImageReviewWindow.h"
 #include "ui/labeltable/LabelEditDelegates.h"
 #include "ui/labeltable/LabelSelectionController.h"
 #include "ui/labeltable/LabelTableView.h"
@@ -55,6 +58,7 @@
 #include <QMenu>
 #include <QMenuBar>
 #include <QMessageBox>
+#include <QPixmap>
 #include <QPlainTextEdit>
 #include <QPushButton>
 #include <QScopedValueRollback>
@@ -72,7 +76,6 @@
 #include <QTimer>
 #include <QToolButton>
 #include <QVBoxLayout>
-#include <QWidgetAction>
 
 #include <algorithm>
 #include <expected>
@@ -204,13 +207,6 @@ MainWindow::MainWindow(QWidget* parent)
     m_imagePageViewController->setProjectProvider([this]() -> const labelqt::core::Project& { return project(); });
     m_imagePageViewController->setCurrentImageIndexProvider([this]() { return m_currentImageIndex; });
     m_imagePageViewController->setPreviewTargetSizeProvider([this]() { return imagePreviewTargetSize(); });
-    connect(m_imagePageViewController, &ImagePageViewController::viewRestored, this, [this](int zoomPercent) {
-        if (m_zoomSlider == nullptr) {
-            return;
-        }
-        const QSignalBlocker zoomBlocker(m_zoomSlider);
-        m_zoomSlider->setValue(zoomPercent);
-    });
     m_canvasTextEditController = new CanvasLabelTextEditController(this);
     m_canvasTextEditController->setCommitShortcut(m_preferences.commitLabelTextShortcut());
     m_canvasTextEditController->setEditorOpacity(m_preferences.canvasLabelTextEditorOpacity());
@@ -362,6 +358,29 @@ MainWindow::MainWindow(QWidget* parent)
     m_proofreadingController->setUi(m_startProofreadingAction, m_showProofreadingChangesAction,
                                     m_compareWithProjectAction, m_proofreadingStatusLabel, m_proofreadingMenu,
                                     m_proofreadNotes, m_labelModel);
+    m_workspace = new WorkspaceShell(m_rootSplitter,
+                                     {.open = m_openProjectAction,
+                                      .create = m_newProjectAction,
+                                      .merge = m_mergeProjectsAction,
+                                      .recover = m_recoveryController->action(),
+                                      .save = m_saveProjectAction,
+                                      .undo = m_undoAction,
+                                      .redo = m_redoAction,
+                                      .pages = m_reorderPagesAction,
+                                      .find = m_searchPanel->findAction(),
+                                      .imageReview = m_imageReviewAction,
+                                      .compare = m_compareWithProjectAction,
+                                      .preferences = m_preferencesAction,
+                                      .round = m_startProofreadingAction,
+                                      .changes = m_showProofreadingChangesAction,
+                                      .revision = m_proofreadingController->revisionAction(),
+                                      .scripts = m_automationMenu},
+                                     this);
+    setCentralWidget(m_workspace);
+    m_workspace->setRecentProjects(m_sessionStateStore.recentProjectPaths());
+    connect(m_workspace, &WorkspaceShell::editingRequested, m_searchPanel, &ProjectSearchPanel::closeSearch);
+    connect(m_workspace, &WorkspaceShell::openRecent, this, &MainWindow::requestOpenRecent);
+    connect(m_workspace, &WorkspaceShell::reviewToolsToggled, m_proofreadNotes, &ProofreadNotesWidget::setExpanded);
     statusBar()->showMessage(tr("Ready"));
     statusBar()->addPermanentWidget(m_recoveryController->notice());
     m_externalChangeController = new ProjectExternalChangeController(
@@ -496,6 +515,12 @@ void MainWindow::createActions()
 
 void MainWindow::createMenus()
 {
+    // Some native styles draw menu items with a different palette role from the window.
+    menuBar()->setStyleSheet(QStringLiteral(
+        "QMenuBar { background-color: palette(window); }"
+        "QMenuBar::item { background-color: transparent; color: palette(window-text); }"
+        "QMenuBar::item:selected { background-color: palette(highlight); color: palette(highlighted-text); }"
+        "QMenuBar::item:disabled { color: palette(mid); }"));
     QMenu* fileMenu = menuBar()->addMenu(tr("&File"));
     fileMenu->addAction(m_newProjectAction);
     fileMenu->addAction(m_openProjectAction);
@@ -521,10 +546,13 @@ void MainWindow::createMenus()
     m_proofreadingMenu->addAction(m_startProofreadingAction);
     m_proofreadingMenu->addAction(m_showProofreadingChangesAction);
     editMenu->addAction(m_compareWithProjectAction);
+    m_imageReviewAction =
+        editMenu->addAction(ImageReviewWindow::tr("Image review"), this, &MainWindow::showImageReview);
+    m_imageReviewAction->setObjectName("imageReviewAction");
 
-    QMenu* automationMenu = menuBar()->addMenu(tr("&Automation"));
+    m_automationMenu = menuBar()->addMenu(tr("&Automation"));
     if (m_automationController != nullptr) {
-        m_automationController->setMenu(automationMenu);
+        m_automationController->setMenu(m_automationMenu);
         m_automationController->refreshScripts();
     }
 }
@@ -545,7 +573,14 @@ void MainWindow::createCentralWidget()
     leftLayout->addWidget(m_canvas, 1);
 
     auto* bottomBar = new CanvasBottomBar(leftPanel);
-    m_zoomSlider = bottomBar->zoomSlider();
+    connect(bottomBar, &CanvasBottomBar::zoomRequested, m_canvas, &ImageCanvas::setZoomPercent);
+    connect(bottomBar, &CanvasBottomBar::fitRequested, m_canvas, &ImageCanvas::fitImage);
+    const auto displayZoom = [slider = bottomBar->zoomSlider()](int percent) {
+        const QSignalBlocker blocker(slider);
+        slider->setValue(percent);
+    };
+    connect(m_imagePageViewController, &ImagePageViewController::viewRestored, bottomBar, displayZoom);
+    connect(m_canvas, &ImageCanvas::zoomPercentChanged, bottomBar, displayZoom);
     m_labelModeButton = bottomBar->labelModeButton();
     m_selectionModeButton = bottomBar->selectionModeButton();
     m_insertGroupComboBox = bottomBar->insertGroupComboBox();
@@ -554,6 +589,7 @@ void MainWindow::createCentralWidget()
     m_imageComboBox = bottomBar->imageComboBox();
     m_pageSourceLabel = bottomBar->pageSourceLabel();
     m_projectViewController->setWidgets(m_imageComboBox, m_previousButton, m_nextButton, m_pageSourceLabel);
+    leftLayout->insertWidget(0, bottomBar->modeBar());
     leftLayout->addWidget(bottomBar);
 
     auto* rightPanel = new QWidget(m_rootSplitter);
@@ -566,8 +602,15 @@ void MainWindow::createCentralWidget()
     groupLayout->setContentsMargins(0, 0, 0, 0);
     groupLayout->setSpacing(6);
     m_groupFilterComboBox = new GroupFilterComboBox(groupBar);
-    groupLayout->addWidget(new QLabel(tr("Group"), groupBar));
-    groupLayout->addWidget(m_groupFilterComboBox, 1);
+    m_groupFilterComboBox->setIcon(workspaceui::icon("filter", groupBar->palette()));
+    m_groupFilterComboBox->setAccessibleName(tr("Group"));
+    auto* labelCount = new QLabel(groupBar);
+    auto titleFont = labelCount->font();
+    titleFont.setWeight(QFont::Medium);
+    labelCount->setFont(titleFont);
+    groupLayout->addWidget(labelCount);
+    groupLayout->addStretch();
+    groupLayout->addWidget(m_groupFilterComboBox);
     rightLayout->addWidget(groupBar);
 
     m_rightSplitter = new QSplitter(Qt::Vertical, rightPanel);
@@ -576,8 +619,9 @@ void MainWindow::createCentralWidget()
     m_labelView = new LabelTableView(m_rightSplitter);
     m_defaultLabelTableFont = m_labelView->font();
     m_labelView->setModel(m_labelModel);
-    m_labelView->setItemDelegateForColumn(1, m_labelTextDelegate);
-    m_labelView->setItemDelegateForColumn(2, m_labelGroupDelegate);
+    m_labelView->setItemDelegateForColumn(LabelTableModel::NumberColumn, new LabelNumberDelegate(m_labelView));
+    m_labelView->setItemDelegateForColumn(LabelTableModel::TextColumn, m_labelTextDelegate);
+    m_labelView->setItemDelegateForColumn(LabelTableModel::GroupColumn, m_labelGroupDelegate);
     m_labelView->setEditTriggers(QAbstractItemView::DoubleClicked | QAbstractItemView::EditKeyPressed);
     m_labelView->setSelectionBehavior(QAbstractItemView::SelectRows);
     m_labelView->setSelectionMode(QAbstractItemView::ExtendedSelection);
@@ -605,6 +649,14 @@ void MainWindow::createCentralWidget()
     m_labelTableColumns->setColumnsChangedCallback([this]() { resizeLabelRowsToContents(); });
     m_labelTableColumns->fitToViewport();
     m_labelView->setAlternatingRowColors(true);
+    m_labelView->setShowGrid(false);
+    m_labelView->setFrameShape(QFrame::NoFrame);
+    auto* selection = new QLabel(groupBar);
+    groupLayout->insertWidget(1, selection);
+    auto* batch = workspaceui::tool(groupBar, "ellipsis", tr("Selection actions"));
+    groupLayout->addWidget(batch);
+    connect(batch, &QToolButton::clicked, this,
+            [this, batch] { showSelectionMenu(batch->mapToGlobal(batch->rect().bottomLeft())); });
     m_labelView->installEventFilter(this);
     m_labelView->viewport()->installEventFilter(this);
     auto* labelRowsResizeTimer = new QTimer(m_labelView);
@@ -626,8 +678,19 @@ void MainWindow::createCentralWidget()
     labelGroupLayout->setContentsMargins(0, 0, 0, 0);
     labelGroupLayout->setSpacing(6);
     m_labelGroupComboBox = new QComboBox(labelGroupBar);
-    labelGroupLayout->addWidget(new QLabel(tr("Label group"), labelGroupBar));
-    labelGroupLayout->addWidget(m_labelGroupComboBox, 1);
+    auto* title = new QLabel(tr("Translation"), labelGroupBar);
+    title->setFont(titleFont);
+    labelGroupLayout->addWidget(title, 1);
+    auto* locate = workspaceui::tool(labelGroupBar, "locate-fixed", tr("Locate marker"));
+    connect(locate, &QToolButton::clicked, this, [this] {
+        if (m_currentLabelIndex >= 0)
+            m_canvas->centerOnLabel(m_currentLabelIndex);
+    });
+    labelGroupLayout->addWidget(locate);
+    m_labelGroupComboBox->setAccessibleName(tr("Label group"));
+    m_labelGroupComboBox->setSizeAdjustPolicy(QComboBox::AdjustToMinimumContentsLengthWithIcon);
+    m_labelGroupComboBox->setMinimumContentsLength(8);
+    labelGroupLayout->addWidget(m_labelGroupComboBox);
     editorLayout->addWidget(labelGroupBar);
 
     m_textEdit = new QPlainTextEdit(editorPanel);
@@ -636,6 +699,59 @@ void MainWindow::createCentralWidget()
     m_textEdit->setTabChangesFocus(true);
     m_textEdit->installEventFilter(this);
     editorLayout->addWidget(m_textEdit, 1);
+    auto* footer = new QWidget(editorPanel);
+    auto* footerLayout = new QHBoxLayout(footer);
+    footerLayout->setContentsMargins(0,0,0,0);
+    auto* textSize = new QLabel(footer);
+    footerLayout->addWidget(textSize);
+    footerLayout->addStretch();
+    auto* previous = workspaceui::tool(footer,"chevron-up",tr("Previous label"), true);
+    auto* next = workspaceui::tool(footer,"chevron-down",tr("Next label"), true);
+    footerLayout->addWidget(previous);
+    footerLayout->addWidget(next);
+    connect(previous, &QToolButton::clicked, this, &MainWindow::selectPreviousVisibleLabel);
+    connect(next, &QToolButton::clicked, this, &MainWindow::selectNextVisibleLabel);
+    connect(m_textEdit->document(), &QTextDocument::contentsChanged, textSize, [this, textSize] {
+        textSize->setText(tr("%1 characters").arg(m_textEdit->document()->characterCount()-1));
+    });
+    editorLayout->addWidget(footer);
+    auto* batchBar = new QWidget(rightPanel);
+    batchBar->setObjectName("batchLabels");
+    auto* batchLayout = new QHBoxLayout(batchBar);
+    batchLayout->setContentsMargins(0, 0, 0, 0);
+    auto addCommand = [batchBar, batchLayout, this](const QString& icon, const QString& name, auto slot) {
+        auto* button = workspaceui::tool(batchBar, icon, name);
+        auto* command = new QAction(button->icon(), name, this);
+        connect(command, &QAction::triggered, this, slot);
+        m_selectionActions.append(command);
+        button->setDefaultAction(command);
+        batchLayout->addWidget(button);
+    };
+    addCommand("copy", tr("Copy labels"), &MainWindow::copySelectedLabelsToClipboard);
+    addCommand("scissors", tr("Cut labels"), &MainWindow::cutSelectedLabelsToClipboard);
+    addCommand("trash-2", tr("Delete selected labels"), &MainWindow::deleteSelectedLabels);
+    batchLayout->addStretch();
+    auto* assign = workspaceui::tool(batchBar, "tags", tr("Change label group"), true);
+    batchLayout->addWidget(assign);
+    connect(assign, &QToolButton::clicked, this,
+            [this, assign] { showSelectionMenu(assign->mapToGlobal(assign->rect().bottomLeft()), true); });
+    batchBar->hide();
+    rightLayout->addWidget(batchBar);
+    auto switchEditor = [this, selection, batch, batchBar, groupBar, labelGroupBar, labelCount, footer, locate] {
+        const auto count = m_labelView->selectionModel()->selectedRows().size();
+        labelCount->setText(tr("Page labels: %1").arg(m_labelModel->rowCount()));
+        locate->setEnabled(count == 1);
+        selection->setText(count > 1 ? tr("%1 selected").arg(count) : QString());
+        batch->setEnabled(count > 0);
+        const bool multiple = count > 1;
+        batchBar->setVisible(multiple && !groupBar->isHidden());
+        m_textEdit->setVisible(!multiple);
+        labelGroupBar->setVisible(!multiple);
+        footer->setVisible(!multiple);
+    };
+    connect(m_labelView->selectionModel(), &QItemSelectionModel::selectionChanged, groupBar, switchEditor);
+    connect(m_labelModel, &QAbstractItemModel::modelReset, groupBar, switchEditor);
+    switchEditor();
     m_proofreadNotes = new ProofreadNotesWidget(editorPanel);
     m_proofreadNotes->hide();
     editorLayout->addWidget(m_proofreadNotes);
@@ -663,15 +779,23 @@ void MainWindow::createCentralWidget()
                 const QString& text) { return m_labelEditController->replaceTexts(revision, std::move(edits), text); }},
         this, rightPanel);
     m_searchPanel->setPreferences(m_preferences);
-    rightLayout->addWidget(m_searchPanel);
+    rightLayout->addWidget(m_searchPanel, 1);
+    connect(m_searchPanel, &ProjectSearchPanel::searchModeChanged, rightPanel,
+            [this, groupBar, batchBar](bool searching) {
+        groupBar->setVisible(!searching);
+        m_rightSplitter->setVisible(!searching);
+        batchBar->setVisible(!searching && m_labelView->selectionModel()->selectedRows().size() > 1);
+        if (!searching)
+            m_labelView->setFocus();
+    });
     m_editMenu->addSeparator();
     m_editMenu->addActions(m_searchPanel->actions());
 
     m_rootSplitter->addWidget(leftPanel);
     m_rootSplitter->addWidget(rightPanel);
-    m_rootSplitter->setStretchFactor(0, 3);
-    m_rootSplitter->setStretchFactor(1, 2);
-    setCentralWidget(m_rootSplitter);
+    m_rootSplitter->setStretchFactor(0, 1);
+    m_rootSplitter->setStretchFactor(1, 0);
+    m_rootSplitter->setSizes({900, 450});
 
     m_editorStateController->setWidgets(m_textEdit, m_labelView, m_canvasTextEditController);
     m_shortcutController->setLabelWorkspaceWidgets({m_canvas, m_labelView, m_textEdit});
@@ -697,8 +821,6 @@ void MainWindow::createCentralWidget()
     connect(m_canvas, &ImageCanvas::labelTextEditRequested, this, &MainWindow::openCanvasLabelTextEditor);
     connect(m_canvas, &ImageCanvas::labelDeleteRequested, this, &MainWindow::deleteSingleLabelFromCanvas);
     connect(m_canvas, &ImageCanvas::labelHovered, this, &MainWindow::selectLabelFromCanvasHover);
-    connect(m_canvas, &ImageCanvas::zoomPercentChanged, m_zoomSlider, &QSlider::setValue);
-    connect(m_zoomSlider, &QSlider::valueChanged, m_canvas, &ImageCanvas::setZoomPercent);
     connect(m_imageComboBox, &QComboBox::currentIndexChanged, this, &MainWindow::selectImage);
     connect(m_previousButton, &QPushButton::clicked, this, &MainWindow::selectPreviousPage);
     connect(m_nextButton, &QPushButton::clicked, this, &MainWindow::selectNextPage);
@@ -836,18 +958,20 @@ void MainWindow::openProject()
     }
     saveProjectSessionState();
 
-    const QString path =
-        QFileDialog::getOpenFileName(this, tr("Open LabelPlus text"),
-                                     m_sessionStateStore.lastFileDialogDirectory(
-                                         labelqt::services::FileDialogScope::OpenProject),
-                                     tr("LabelPlus text (*.txt);;All files (*)"));
+    const QString path = chooseProjectFile();
+    if (!path.isEmpty())
+        openProjectFile(path);
+}
 
-    if (path.isEmpty()) {
-        return;
-    }
-
-    m_sessionStateStore.saveLastFileDialogPath(labelqt::services::FileDialogScope::OpenProject, path);
-    openProjectFile(path);
+QString MainWindow::chooseProjectFile()
+{
+    using labelqt::services::FileDialogScope;
+    const auto path = QFileDialog::getOpenFileName(
+        this, tr("Open LabelPlus text"), m_sessionStateStore.lastFileDialogDirectory(FileDialogScope::OpenProject),
+        tr("LabelPlus text (*.txt);;All files (*)"));
+    if (!path.isEmpty())
+        m_sessionStateStore.saveLastFileDialogPath(FileDialogScope::OpenProject, path);
+    return path;
 }
 
 void MainWindow::mergeProjects()
@@ -950,7 +1074,7 @@ void MainWindow::reorderPages()
         return;
     }
 
-    PageOrderDialog dialog(project(), m_preferences, this, true);
+    PageOrderDialog dialog(project(), m_preferences, this, true, m_currentImageIndex);
     dialog.setPendingImageRenameHandler(
         [this](const labelqt::services::ProjectImageRenamePlan& plan) { return executeImageRenamePlan(plan); });
     if (dialog.exec() != QDialog::Accepted) {
@@ -1048,6 +1172,27 @@ void MainWindow::compareWithProject()
     if (m_proofreadingController != nullptr) m_proofreadingController->compareWithProject();
 }
 
+void MainWindow::showImageReview()
+{
+    if (!m_imageReview) {
+        m_imageReview = new ImageReviewWindow(m_preferences, this);
+        m_imageReview->setAttribute(Qt::WA_DeleteOnClose);
+        const auto capturePage = [this] {
+            commitActiveTextInput();
+            if (currentImage())
+                m_imageReview->setProject(project(), m_currentImageIndex);
+        };
+        connect(m_imageReview, &ImageReviewWindow::projectPageRequested, this, capturePage);
+        connect(&m_projectController, &labelqt::services::ProjectController::storageChanged, m_imageReview,
+                [this] { m_imageReview->setProjectAvailable(!project().images().isEmpty()); });
+        commitActiveTextInput();
+        m_imageReview->begin(project(), m_currentImageIndex);
+    }
+    m_imageReview->show();
+    m_imageReview->raise();
+    m_imageReview->activateWindow();
+}
+
 void MainWindow::showAutomationDiscoveryWarnings(const QStringList& warnings)
 {
     if (warnings.isEmpty()) {
@@ -1072,13 +1217,8 @@ bool MainWindow::openProjectFile(const QString& path)
 bool MainWindow::openMostRecentProject()
 {
     const QString path = m_sessionStateStore.mostRecentProjectPath();
-    if (path.isEmpty() || !QFileInfo::exists(path)) {
-        if (!path.isEmpty()) {
-            m_sessionStateStore.removeRecentProjectPath(path);
-            updateRecentProjectsMenu();
-        }
+    if (path.isEmpty() || !QFileInfo::exists(path))
         return false;
-    }
 
     return loadProjectFile(path, false, tr("Loaded recent project: %1").arg(path));
 }
@@ -1120,35 +1260,45 @@ bool MainWindow::loadProjectFile(const QString& path, bool showErrors, const QSt
     }
 }
 
-void MainWindow::openRecentProjectFromAction()
+QString MainWindow::resolveRecentPath(const QString& path)
 {
-    if (isProjectEditingBlocked()) {
-        return;
-    }
+    if (QFileInfo::exists(path))
+        return path;
 
-    const auto* action = qobject_cast<const QAction*>(sender());
-    if (action == nullptr) {
-        return;
+    QMessageBox box(QMessageBox::Warning, tr("Open failed"), tr("%1 does not exist.").arg(path), QMessageBox::Cancel,
+                    this);
+    box.setTextFormat(Qt::PlainText);
+    auto* locate = box.addButton(tr("Locate project..."), QMessageBox::AcceptRole);
+    auto* remove = box.addButton(tr("Remove from recent projects"), QMessageBox::DestructiveRole);
+    box.setDefaultButton(QMessageBox::Cancel);
+    box.exec();
+    if (box.clickedButton() == locate)
+        return chooseProjectFile();
+    if (box.clickedButton() == remove) {
+        m_sessionStateStore.removeRecentProjectPath(path);
+        updateRecentProjectsMenu();
     }
+    return {};
+}
 
-    const QString path = action->data().toString();
-    if (path.isEmpty()) {
+void MainWindow::requestOpenRecent(const QString& path)
+{
+    if (path.isEmpty() || isProjectEditingBlocked()) {
         return;
     }
 
     // Saving can rebuild this menu too, so leave the action's trigger stack first.
     QTimer::singleShot(0, this, [this, path]() {
-        if (isProjectEditingBlocked() || !promptToSaveIfDirty()) {
+        if (isProjectEditingBlocked())
             return;
-        }
+        const auto target = resolveRecentPath(path);
+        if (target.isEmpty() || isProjectEditingBlocked() || !promptToSaveIfDirty())
+            return;
         saveProjectSessionState();
-        if (!QFileInfo::exists(path)) {
+        if (openProjectFile(target) && target != path) {
             m_sessionStateStore.removeRecentProjectPath(path);
             updateRecentProjectsMenu();
-            showMainWindowWarning(this, tr("Open failed"), tr("%1 does not exist.").arg(path));
-            return;
         }
-        openProjectFile(path);
     });
 }
 
@@ -1689,41 +1839,33 @@ void MainWindow::showLabelContextMenu(const QPoint& position)
         m_labelView->selectRow(clickedIndex.row());
     }
 
-    const QVector<int> labelIndexes = selectedLabelIndexes();
-    if (labelIndexes.isEmpty()) {
+    showSelectionMenu(m_labelView->viewport()->mapToGlobal(position));
+}
+
+void MainWindow::showSelectionMenu(const QPoint& globalPosition, bool groupsOnly)
+{
+    if (isProjectEditingBlocked() || selectedLabelIndexes().isEmpty())
         return;
-    }
 
     QMenu menu(this);
-    QAction* deleteAction = menu.addAction(tr("Delete selected labels"));
-    connect(deleteAction, &QAction::triggered, this, &MainWindow::deleteSelectedLabels);
-    m_automationController->addSelectionCommands(menu);
-    menu.addSeparator();
-
-    for (const QString& group : project().groups()) {
-        auto* groupAction = new QWidgetAction(&menu);
-        auto* groupButton = new QPushButton(group, &menu);
-        groupButton->setFlat(true);
-        groupButton->setCursor(Qt::PointingHandCursor);
-        groupButton->setMinimumWidth(180);
-        groupButton->setStyleSheet(QStringLiteral("QPushButton { text-align: left; padding: 4px 18px; border: none; }"
-                                                  "QPushButton:hover { background: palette(highlight); }"));
-        const QColor color = colorForGroup(group);
-        if (color.isValid()) {
-            groupButton->setStyleSheet(QStringLiteral("QPushButton { color: %1; text-align: left; padding: 4px 18px; "
-                                                      "border: none; }"
-                                                      "QPushButton:hover { background: palette(highlight); }")
-                                           .arg(color.name()));
-        }
-        groupAction->setDefaultWidget(groupButton);
-        menu.addAction(groupAction);
-        connect(groupButton, &QPushButton::clicked, &menu, [this, &menu, group]() {
-            menu.close();
-            changeSelectedLabelsGroup(group);
-        });
+    if (!groupsOnly) {
+        menu.addActions(m_selectionActions);
+        m_automationController->addSelectionCommands(menu);
+        menu.addSeparator();
     }
 
-    menu.exec(m_labelView->viewport()->mapToGlobal(position));
+    for (const QString& group : project().groups()) {
+        auto* action = menu.addAction(QString(group).replace('&', "&&"));
+        const QColor color = colorForGroup(group);
+        if (color.isValid()) {
+            QPixmap swatch(14, 14);
+            swatch.fill(color);
+            action->setIcon(QIcon(swatch));
+        }
+        connect(action, &QAction::triggered, this, [this, group] { changeSelectedLabelsGroup(group); });
+    }
+
+    menu.exec(globalPosition);
 }
 
 void MainWindow::reorderLabels(QVector<int> sourceIndexes, int visibleDropRow)
@@ -2476,6 +2618,7 @@ void MainWindow::selectLabelIndexes(const QVector<int>& sourceIndexes, int prima
 
 void MainWindow::refreshProjectUi()
 {
+    m_workspace->showProject(!project().isEmpty() || !project().filePath().isEmpty());
     if (m_searchPanel)
         m_searchPanel->invalidate();
     m_isUpdatingUi = true;
@@ -2968,6 +3111,8 @@ void MainWindow::applyPreferences(labelqt::core::AppPreferencesLoadResult result
     m_preferences = result.preferences;
     if (m_searchPanel)
         m_searchPanel->setPreferences(m_preferences);
+    if (m_imageReview)
+        m_imageReview->applyShortcuts(m_preferences);
     m_preferenceWarnings = std::move(result.warnings);
     labelqt::services::TextDiffService::setCleanupMode(m_preferences.textDiffCleanupMode());
     m_labelTableMaxTextRows = m_preferences.labelTableMaxTextRows();
@@ -3128,6 +3273,8 @@ QString MainWindow::preferenceWarningText(const labelqt::core::AppPreferenceWarn
     case AppPreferenceWarningType::MoveLabelModifierInvalid:
     case AppPreferenceWarningType::PreviousLabelModifierInvalid:
         return tr("%1 must be a modifier name or modifier combination; using the default value.").arg(warning.key);
+    case AppPreferenceWarningType::ImageReviewShortcutConflict:
+        return tr("Conflicting image review shortcut disabled: %1").arg(warning.key);
     case AppPreferenceWarningType::UndoShortcutInvalid:
     case AppPreferenceWarningType::RedoShortcutInvalid:
     case AppPreferenceWarningType::NextLabelShortcutInvalid:
@@ -3141,6 +3288,12 @@ QString MainWindow::preferenceWarningText(const labelqt::core::AppPreferenceWarn
     case AppPreferenceWarningType::FindProjectShortcutInvalid:
     case AppPreferenceWarningType::NextSearchMatchShortcutInvalid:
     case AppPreferenceWarningType::PreviousSearchMatchShortcutInvalid:
+    case AppPreferenceWarningType::ImageReviewSaveIssueShortcutInvalid:
+    case AppPreferenceWarningType::ImageReviewNextCategoryShortcutInvalid:
+    case AppPreferenceWarningType::ImageReviewMarkShortcutInvalid:
+    case AppPreferenceWarningType::ImageReviewPreviousPageShortcutInvalid:
+    case AppPreferenceWarningType::ImageReviewNextPageShortcutInvalid:
+    case AppPreferenceWarningType::ImageReviewHoldShortcutInvalid:
         return tr("%1 must be a valid key sequence; using the default value.").arg(warning.key);
     case AppPreferenceWarningType::BackupPathWrongType:
         return tr("%1 must be a non-empty string; using the default value.").arg(warning.key);
@@ -3244,6 +3397,8 @@ void MainWindow::updateRecentProjectsMenu()
     m_recentProjectsMenu->setEnabled(!m_automationEditingBlocked);
     m_recentProjectsMenu->clear();
     const QStringList paths = m_sessionStateStore.recentProjectPaths();
+    if (m_workspace)
+        m_workspace->setRecentProjects(paths);
     if (paths.isEmpty()) {
         QAction* emptyAction = m_recentProjectsMenu->addAction(tr("No recent projects"));
         emptyAction->setEnabled(false);
@@ -3258,7 +3413,7 @@ void MainWindow::updateRecentProjectsMenu()
         if (!fileInfo.exists()) {
             action->setText(tr("%1 (missing)").arg(action->text()));
         }
-        connect(action, &QAction::triggered, this, &MainWindow::openRecentProjectFromAction);
+        connect(action, &QAction::triggered, this, [this, path] { requestOpenRecent(path); });
     }
 }
 

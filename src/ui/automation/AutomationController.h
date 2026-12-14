@@ -19,7 +19,6 @@
 
 class AutomationRunDialog;
 class AutomationReviewPanel;
-class QAction;
 class QMenu;
 class QWidget;
 
@@ -82,7 +81,6 @@ private:
     QPointer<AutomationReviewPanel> m_review;
     bool m_applying{false};
     QPointer<QMenu> m_menu;
-    QAction* m_cancelAction{nullptr};
     Callbacks m_callbacks;
     labelqt::core::AppPreferences m_preferences;
     QVector<labelqt::services::AutomationScript> m_scripts;

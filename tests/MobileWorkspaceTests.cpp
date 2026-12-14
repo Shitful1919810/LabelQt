@@ -1,4 +1,5 @@
 #include "core/LabelPlusDocument.h"
+#include "mobile/MobileImageReview.h"
 #include "mobile/MobileReviewController.h"
 #include "mobile/MobileWorkspaceController.h"
 #include "services/transfer/TransferSupport.h"
@@ -115,8 +116,8 @@ private slots:
         QCOMPARE(original.readAll(), bytes);
         original.close();
         if (invalidatedBy == "expired") {
-            QVERIFY(WorkspaceStorageService(root.filePath("app")).cleanDisposableFiles(
-                QDateTime::currentDateTimeUtc().addDays(8)));
+            QVERIFY(WorkspaceStorageService(root.filePath("app"))
+                        .cleanDisposableFiles(QDateTime::currentDateTimeUtc().addDays(8)));
             QVERIFY(!QFileInfo::exists(exported));
         }
         else if (invalidatedBy == "parent-symlink") {
@@ -380,6 +381,71 @@ private slots:
         QVERIFY(workspace.lastExport().endsWith(".zip"));
     }
 
+    void incomingPackIsNeverAnActiveProject()
+    {
+        QTemporaryDir root;
+        const auto app = root.filePath("app");
+        QVERIFY(QDir().mkpath(app + "/inbox"));
+        createInput(root.path());
+        const auto first = app + "/inbox/first.zip", second = app + "/inbox/second.zip";
+        transfer::writeZip(root.path(), {"page.png", "translation.txt"}, first, {});
+        QVERIFY(QFile::copy(first, second));
+        MobileDocument document;
+        MobileWorkspaceController workspace(document, app);
+        MobileImageReview review(document, workspace, {});
+        workspace.offerReceived(first, "first.zip");
+        workspace.offerReceived(second, "second.zip");
+        QCOMPARE(workspace.incomingName(), "first.zip");
+        workspace.resolveIncoming(false, false);
+        QVERIFY(!QFileInfo::exists(first));
+        QCOMPARE(workspace.incomingName(), "second.zip");
+        workspace.resolveIncoming(true, true);
+        workspace.offerReceived(second, "duplicate.zip");
+        QVERIFY(workspace.incomingName().isEmpty());
+        QTRY_VERIFY(!workspace.busy());
+        QCOMPARE(workspace.workspaces()->rowCount(), 0);
+        QVERIFY(!document.opened());
+        QVERIFY(!QFileInfo::exists(second));
+        QCOMPARE(review.packs().size(), 1);
+        auto key = review.packs().first().toMap().value("key").toString();
+        QVERIFY(review.begin());
+        QCOMPARE(review.session()->pageCount(), 0);
+        review.choosePack(key, true);
+        review.choosePack(key, false);
+        QTRY_VERIFY(!review.session()->loading());
+        QVERIFY(review.session()->hasBoth());
+        auto* pair = review.session()->pair();
+        QCOMPARE(review.session()->labelSources(), QStringList{"translation.txt"});
+        pair->setShowLabels(true);
+        QCOMPARE(pair->count(), 1);
+        pair->locate(0);
+        QCOMPARE(pair->selectedText(), "Original");
+        review.removePack(key);
+        QVERIFY(!review.session()->error().isEmpty());
+        review.clear();
+        QVERIFY(review.begin());
+        QTRY_VERIFY(!review.session()->loading());
+        QVERIFY(review.session()->hasBoth());
+        QVERIFY(review.session()->usesPack(key));
+        QVERIFY(review.shareRecord());
+        QTRY_VERIFY(!workspace.busy());
+        QVERIFY(workspace.lastExport().endsWith("/review.labelqt-qc.json"));
+        QVERIFY(workspace.shareLastExport());
+        const auto record = workspace.root() + "/inbox/record.json";
+        QVERIFY(QDir().mkpath(QFileInfo(record).absolutePath()));
+        QVERIFY(QFile::copy(workspace.lastExport(), record));
+        review.requestRecord();
+        workspace.offerReceived(record, "review.labelqt-qc.json");
+        QVERIFY(!QFileInfo::exists(record));
+        QVERIFY(review.session()->intake()->pending());
+        QVERIFY(review.session()->intake()->apply());
+        review.session()->resetSources();
+        review.removePack(key);
+        QTRY_VERIFY(!workspace.busy());
+        QVERIFY(review.packs().isEmpty());
+        QVERIFY(!document.opened());
+    }
+
     void receivedArchiveKeepsDisplayNameAcrossReopen()
     {
         QTemporaryDir root;
@@ -395,7 +461,8 @@ private slots:
         QString key;
         {
             MobileWorkspaceController workspace(document, app);
-            workspace.importReceived(received, QStringLiteral("Chapter 02 revised.zip"));
+            workspace.offerReceived(received, QStringLiteral("Chapter 02 revised.zip"));
+            workspace.resolveIncoming(true, false);
             QTRY_COMPARE_WITH_TIMEOUT(workspace.workspaces()->rowCount(), 1, 10000);
             QTRY_VERIFY(!workspace.busy());
             const auto row = workspace.workspaces()->entries().first();
@@ -423,7 +490,7 @@ private slots:
         QVERIFY(document.openProject(path));
         const auto session = document.controller().documentSession();
         MobileWorkspaceController workspace(document, root.filePath("app"));
-        workspace.importReceived(path);
+        workspace.offerReceived(path, {});
         QVERIFY(!workspace.message().isEmpty());
         QVERIFY(!workspace.busy());
         workspace.importLocal(QUrl(QStringLiteral("content://provider/unknown")));

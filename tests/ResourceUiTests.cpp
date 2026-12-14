@@ -5,6 +5,8 @@
 #include "ui/project/ProjectMergeDialog.h"
 
 #include <QComboBox>
+#include <QDialogButtonBox>
+#include <QPushButton>
 #include <QDir>
 #include <QFile>
 #include <QGraphicsPixmapItem>
@@ -17,6 +19,7 @@
 #include <QTextBlock>
 #include <QTextEdit>
 #include <QThreadPool>
+#include <QToolButton>
 
 #include <atomic>
 #include <memory>
@@ -386,9 +389,21 @@ private slots:
         auto* conflicts = dialog.findChild<QListWidget*>(QStringLiteral("mergeConflicts"));
         auto* source = dialog.findChild<QComboBox*>(QStringLiteral("mergeSourceChoice"));
         auto* comparison = dialog.findChild<QComboBox*>(QStringLiteral("mergePreviewChoice1"));
+        auto* next = dialog.findChild<QToolButton*>("nextMergeConflict");
+        auto* ok = dialog.findChild<QDialogButtonBox*>()->button(QDialogButtonBox::Ok);
+        QVERIFY(next && ok && !ok->isEnabled());
         QCOMPARE(source->currentIndex(), 3);
         comparison->setCurrentIndex(7);
         QCOMPARE(dialog.selectedCandidateIndexes()[0], 3);
+        auto* useB = dialog.findChild<QToolButton*>("useMergeCandidate1");
+        QVERIFY(useB);
+        useB->click();
+        QCOMPARE(dialog.selectedCandidateIndexes()[0], 7);
+        QCOMPARE(dialog.findChild<QComboBox*>("mergePreviewChoice0")->currentIndex(), 3);
+        next->click();
+        QCOMPARE(conflicts->currentRow(), 1);
+        QVERIFY(!ok->isEnabled());
+        conflicts->setCurrentRow(0);
         source->setCurrentIndex(9);
         QCOMPARE(dialog.selectedCandidateIndexes()[0], 9);
         conflicts->setCurrentRow(40);
@@ -415,6 +430,15 @@ private slots:
         dialog.setShouldOpenMergedProjectAfterSave(false);
         QVERIFY(!dialog.shouldOpenMergedProjectAfterSave());
         dialog.done(QDialog::Accepted);
+        QVERIFY(dialog.isVisible());
+        for (int i = 0; i < conflicts->count() - 2; ++i) {
+            next->click();
+            useB->click();
+        }
+        QVERIFY(ok->isEnabled());
+        QVERIFY(!next->isEnabled());
+        ok->click();
+        QCOMPARE(dialog.result(), int(QDialog::Accepted));
         QCOMPARE(dialog.selectedCandidateIndexes()[0], 9);
         for (auto* canvas : canvases)
             QVERIFY(canvasImage(canvas).isNull());
