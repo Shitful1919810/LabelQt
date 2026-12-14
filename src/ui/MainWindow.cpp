@@ -66,6 +66,7 @@
 #include <QSignalBlocker>
 #include <QSlider>
 #include <QSplitter>
+#include <QStackedLayout>
 #include <QStatusBar>
 #include <QStringList>
 #include <QStringView>
@@ -668,7 +669,15 @@ void MainWindow::createCentralWidget()
     connect(m_labelView->horizontalHeader(), &QHeaderView::sectionResized, m_labelTableColumns,
             &ViewportFittedTableColumns::rebalanceFromSectionResize);
 
-    auto* editorPanel = new QWidget(m_rightSplitter);
+    auto* detailsPanel = new QWidget(m_rightSplitter);
+    auto* detailsLayout = new QVBoxLayout(detailsPanel);
+    detailsLayout->setContentsMargins(0, 0, 0, 0);
+    detailsLayout->setSpacing(6);
+    // Keep the table viewport stable when switching between single and batch editing.
+    auto* editors = new QStackedLayout;
+    detailsLayout->addLayout(editors, 1);
+    auto* editorPanel = new QWidget(detailsPanel);
+    editors->addWidget(editorPanel);
     auto* editorLayout = new QVBoxLayout(editorPanel);
     editorLayout->setContentsMargins(0, 0, 0, 0);
     editorLayout->setSpacing(6);
@@ -715,10 +724,11 @@ void MainWindow::createCentralWidget()
         textSize->setText(tr("%1 characters").arg(m_textEdit->document()->characterCount()-1));
     });
     editorLayout->addWidget(footer);
-    auto* batchBar = new QWidget(rightPanel);
+    auto* batchBar = new QWidget(detailsPanel);
     batchBar->setObjectName("batchLabels");
     auto* batchLayout = new QHBoxLayout(batchBar);
     batchLayout->setContentsMargins(0, 0, 0, 0);
+    batchLayout->setAlignment(Qt::AlignTop);
     auto addCommand = [batchBar, batchLayout, this](const QString& icon, const QString& name, auto slot) {
         auto* button = workspaceui::tool(batchBar, icon, name);
         auto* command = new QAction(button->icon(), name, this);
@@ -735,26 +745,21 @@ void MainWindow::createCentralWidget()
     batchLayout->addWidget(assign);
     connect(assign, &QToolButton::clicked, this,
             [this, assign] { showSelectionMenu(assign->mapToGlobal(assign->rect().bottomLeft()), true); });
-    batchBar->hide();
-    rightLayout->addWidget(batchBar);
-    auto switchEditor = [this, selection, batch, batchBar, groupBar, labelGroupBar, labelCount, footer, locate] {
+    editors->addWidget(batchBar);
+    auto switchEditor = [this, selection, batch, editors, editorPanel, batchBar, labelCount, locate] {
         const auto count = m_labelView->selectionModel()->selectedRows().size();
         labelCount->setText(tr("Page labels: %1").arg(m_labelModel->rowCount()));
         locate->setEnabled(count == 1);
         selection->setText(count > 1 ? tr("%1 selected").arg(count) : QString());
         batch->setEnabled(count > 0);
-        const bool multiple = count > 1;
-        batchBar->setVisible(multiple && !groupBar->isHidden());
-        m_textEdit->setVisible(!multiple);
-        labelGroupBar->setVisible(!multiple);
-        footer->setVisible(!multiple);
+        editors->setCurrentWidget(count > 1 ? batchBar : editorPanel);
     };
     connect(m_labelView->selectionModel(), &QItemSelectionModel::selectionChanged, groupBar, switchEditor);
     connect(m_labelModel, &QAbstractItemModel::modelReset, groupBar, switchEditor);
     switchEditor();
-    m_proofreadNotes = new ProofreadNotesWidget(editorPanel);
+    m_proofreadNotes = new ProofreadNotesWidget(detailsPanel);
     m_proofreadNotes->hide();
-    editorLayout->addWidget(m_proofreadNotes);
+    detailsLayout->addWidget(m_proofreadNotes);
     m_rightSplitter->setStretchFactor(0, 3);
     m_rightSplitter->setStretchFactor(1, 1);
     rightLayout->addWidget(m_rightSplitter, 1);
@@ -781,10 +786,9 @@ void MainWindow::createCentralWidget()
     m_searchPanel->setPreferences(m_preferences);
     rightLayout->addWidget(m_searchPanel, 1);
     connect(m_searchPanel, &ProjectSearchPanel::searchModeChanged, rightPanel,
-            [this, groupBar, batchBar](bool searching) {
+            [this, groupBar](bool searching) {
         groupBar->setVisible(!searching);
         m_rightSplitter->setVisible(!searching);
-        batchBar->setVisible(!searching && m_labelView->selectionModel()->selectedRows().size() > 1);
         if (!searching)
             m_labelView->setFocus();
     });

@@ -324,6 +324,51 @@ private slots:
         QCOMPARE(table->currentIndex().row(), 0);
     }
 
+    void multiSelectionKeepsLabelRowsUnderPointer()
+    {
+        QTemporaryDir directory;
+        const auto path = createProject(directory);
+        auto project = labelqt::core::LabelPlusDocument::loadFromFile(path);
+        for (int i = 1; i < 40; ++i)
+            project.images()[0].labels.append(labelqt::core::Label(QString::number(i), "A", {0.25, 0.5}));
+        labelqt::core::LabelPlusDocument::saveToFile(project, path);
+        MainWindow window;
+        window.show();
+        QVERIFY(window.openProjectFile(path));
+        auto* table = window.findChild<LabelTableView*>();
+        auto* batch = window.findChild<QWidget*>("batchLabels");
+        auto* search = window.findChild<ProjectSearchPanel*>();
+        QVERIFY(table && batch && search);
+        auto* viewport = table->viewport();
+        QTRY_VERIFY(viewport->isVisible());
+        table->scrollToBottom();
+        QCoreApplication::processEvents();
+        const auto rowCenter = [table, viewport](int row) {
+            return viewport->mapToGlobal(table->visualRect(table->model()->index(row, 1)).center());
+        };
+        const auto click = [viewport](QPoint point, Qt::KeyboardModifiers modifiers) {
+            QTest::mouseClick(viewport, Qt::LeftButton, modifiers, viewport->mapFromGlobal(point));
+            QCoreApplication::processEvents();
+        };
+        click(rowCenter(37), Qt::NoModifier);
+        const auto second = rowCenter(38);
+        const auto third = rowCenter(39);
+        click(second, Qt::ControlModifier);
+        QVERIFY(batch->isVisible());
+        QCOMPARE(rowCenter(38), second);
+        QCOMPARE(rowCenter(39), third);
+        QVERIFY(batch->mapToGlobal(QPoint()).y() > third.y());
+        click(third, Qt::ControlModifier);
+        QCOMPARE(table->selectionModel()->selectedRows().size(), 3);
+        search->findAction()->trigger();
+        QVERIFY(!batch->isVisible());
+        search->findAction()->trigger();
+        QVERIFY(batch->isVisible());
+        click(second, Qt::NoModifier);
+        QVERIFY(!batch->isVisible());
+        QCOMPARE(rowCenter(38), second);
+    }
+
     void imageReviewIsAnIndependentSnapshot()
     {
         QTemporaryDir directory;
