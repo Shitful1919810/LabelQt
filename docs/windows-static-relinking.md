@@ -38,6 +38,33 @@ cmake --build --preset windows-vs-static-release
 若要验证重链接能力，可以修改 Qt 源码、以相同静态配置重新构建并安装 Qt，然后让
 `CMAKE_PREFIX_PATH` 或 `Qt6_DIR` 指向修改后的 Qt，再重新配置和构建 LabelQt。
 
+## GitHub Actions 构建
+
+`Windows Static Release` 使用 Windows Server 2022、Visual Studio 2022 和固定版本的 vcpkg。
+推送至 `feat/github-actions` 可试运行。工作流合入默认分支后，可在 Actions 页面手动选择分支或标签，
+或在已登录且有写权限的终端执行以下命令。工作流只读取仓库，不会创建或修改 Release。
+
+```bash
+repo=Shitful1919810/LabelQt
+gh workflow run windows-static.yml -R "$repo" --ref main
+gh run list -R "$repo" --workflow windows-static.yml --limit 5 --json databaseId,headSha,status
+```
+
+使用返回的运行编号，并确认该次运行的 `headSha` 与待构建提交一致。以下示例将附件下载至独立目录：
+
+```bash
+run=123456789
+gh run watch "$run" -R "$repo" --exit-status
+sha=$(gh run view "$run" -R "$repo" --json headSha --jq .headSha)
+gh run download "$run" -R "$repo" -n "windows-static-$sha" -D "dist/actions/$run"
+(cd "dist/actions/$run" && sha256sum -c SHA256SUMS.windows)
+```
+
+附件保留 14 天，包含独立 EXE、配套材料 ZIP 和校验文件。发布前应核对 ZIP 内 `build.json` 的
+`commit`、`vcpkg` 和 EXE 摘要。仅使用与正式标签对应的构建，不要将分支测试包直接作为正式附件。
+工作流按工具链和构建脚本版本缓存 vcpkg 二进制包及 Qt 源码。手动运行时指定 `-f clean=true`
+可跳过缓存。缺失的 Qt 源码从 Qt 归档站点获取并按固定版本的 port 校验 SHA-512。
+
 ## 验证
 
 使用 Visual Studio 的依赖工具检查最终文件：

@@ -245,6 +245,8 @@ MODULE_TOPICS = (
         name="release",
         keywords=("release", "package", "zip", "msi", "deb", "rpm"),
         files=(
+            ".github/workflows/windows-static.yml",
+            "scripts/build_windows_static.py",
             "scripts/package_windows_release.py",
             "scripts/package_windows_msi.py",
             "scripts/release_packaging.py",

@@ -1,10 +1,14 @@
 #!/usr/bin/env python3
 """Focused tests for release tree filtering and static compliance files."""
 
+import hashlib
+import io
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
+from build_windows_static import check_startup, qt_source
 from release_packaging import (
     copy_native_dependency_licenses,
     prepare_windows_release_tree,
@@ -15,6 +19,36 @@ from package_windows_msi import msi_version
 
 
 class ReleasePackagingTests(unittest.TestCase):
+    def test_static_source_is_verified_on_download_and_cache_hit(self) -> None:
+        source = b"qt source archive"
+        hashes = f'set(qtbase_HASH "{hashlib.sha512(source).hexdigest()}")'
+        with tempfile.TemporaryDirectory() as work, patch("urllib.request.urlopen") as request:
+            args = Path(work), "qtbase", "6.8.3", hashes
+            with self.assertRaises(ValueError):
+                qt_source(*args, fetch=False)
+            request.assert_not_called()
+            request.return_value = io.BytesIO(b"corrupt")
+            with self.assertRaisesRegex(ValueError, "SHA-512"):
+                qt_source(*args, fetch=True)
+            self.assertEqual(list(Path(work).iterdir()), [])
+            request.return_value = io.BytesIO(source)
+            archive = qt_source(*args, fetch=True)
+            self.assertEqual(archive.read_bytes(), source)
+            request.reset_mock()
+            self.assertEqual(qt_source(*args, fetch=True), archive)
+            archive.write_bytes(b"corrupt")
+            with self.assertRaises(ValueError):
+                qt_source(*args, fetch=True)
+            request.assert_not_called()
+
+    @patch("build_windows_static.subprocess.run")
+    def test_static_startup_requires_expected_version(self, run) -> None:
+        run.return_value.stdout = "LabelQt 1.0.0\n"
+        check_startup(Path("example.exe"), "1.0.0")
+        self.assertEqual(run.call_args.kwargs["env"]["QT_QPA_PLATFORM"], "windows")
+        with self.assertRaisesRegex(RuntimeError, "Unexpected version"):
+            check_startup(Path("example.exe"), "2.0.0")
+
     def create_source_tree(self, root: Path) -> Path:
         source = root / "source"
         (source / "scripts" / "official" / "test").mkdir(parents=True)
