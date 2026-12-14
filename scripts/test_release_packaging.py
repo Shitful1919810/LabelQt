@@ -1,10 +1,14 @@
 #!/usr/bin/env python3
 """Focused tests for release tree filtering and static compliance files."""
 
+import hashlib
+import io
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
+from build_windows_static import check_startup, qt_source
 from release_packaging import (
     copy_native_dependency_licenses,
     prepare_windows_release_tree,
@@ -12,9 +16,90 @@ from release_packaging import (
     write_static_linking_notice,
 )
 from package_windows_msi import msi_version
+from windows_dependencies import WindowsDependencies
 
 
 class ReleasePackagingTests(unittest.TestCase):
+    def test_release_triplets_match_install_configure_and_redistribution(self) -> None:
+        with tempfile.TemporaryDirectory() as work:
+            deps = WindowsDependencies(Path(work), release_only=True)
+            install = deps.install_command()
+            configure = deps.cmake_args()
+            self.assertEqual(install[install.index("--triplet") + 1], deps.target)
+            self.assertEqual(install[install.index("--host-triplet") + 1], deps.host)
+            self.assertIn(f"qttools[linguist]:{deps.host}", install)
+            self.assertIn(f"--overlay-triplets={deps.triplets}", install)
+            self.assertIn(f"-DVCPKG_OVERLAY_TRIPLETS={deps.triplets}", configure)
+            self.assertIn(f"-DVCPKG_HOST_TRIPLET={deps.host}", configure)
+            self.assertIn(f"-DVCPKG_TARGET_TRIPLET={deps.target}", configure)
+            self.assertIn("-DCMAKE_CONFIGURATION_TYPES=Release", configure)
+            self.assertIn("-DCMAKE_TRY_COMPILE_CONFIGURATION=Release", configure)
+            host_share = deps.root / "installed" / deps.host / "share"
+            self.assertIn(f"-DQt6LinguistTools_DIR={host_share / 'Qt6LinguistTools'}", configure)
+            self.assertEqual(deps.share, Path(work) / "installed" / deps.target / "share")
+            deps.copy_triplets(Path(work))
+            for name, linkage in [(deps.target, "static"), (deps.host, "dynamic")]:
+                config = (Path(work) / f"{name}.cmake").read_text()
+                self.assertIn("set(VCPKG_BUILD_TYPE release)", config)
+                self.assertIn(f"set(VCPKG_CRT_LINKAGE {linkage})", config)
+                self.assertIn(f"set(VCPKG_LIBRARY_LINKAGE {linkage})", config)
+
+    def test_static_package_list_excludes_host_and_preserves_versions(self) -> None:
+        deps = WindowsDependencies(Path("vcpkg"), release_only=True)
+        spec = f"vcpkg-cmake-config-with-a-long-name:{deps.target}"
+        listing = {
+            spec: {"triplet": deps.target, "version": "2026-10-16", "port_version": 2},
+            f"qtbase:{deps.target}": {"triplet": deps.target, "version": "6.11.2", "port_version": 0},
+            f"qtbase:{deps.host}": {"triplet": deps.host, "version": "6.11.2", "port_version": 0},
+        }
+        self.assertEqual(deps.target_packages(listing),
+                         [[f"qtbase:{deps.target}", "6.11.2"], [spec, "2026-10-16#2"]])
+        with self.assertRaises(ValueError):
+            deps.target_packages({})
+
+    def test_existing_local_windows_install_is_reused_by_default(self) -> None:
+        deps = WindowsDependencies(Path("vcpkg"))
+        self.assertEqual(deps.target, "x64-windows-static")
+        self.assertEqual(deps.host, "x64-windows")
+        self.assertEqual(deps.triplets, deps.root / "triplets")
+        self.assertFalse(any("overlay" in arg.lower() for arg in deps.install_command() + deps.cmake_args()))
+
+    def test_static_source_is_verified_on_download_and_cache_hit(self) -> None:
+        source = b"qt source archive"
+        hashes = f'set(qtbase_HASH "{hashlib.sha512(source).hexdigest()}")'
+        with tempfile.TemporaryDirectory() as work, patch("urllib.request.urlopen") as request:
+            downloads = Path(work) / "downloads"
+            downloads.mkdir()
+            port = Path(work) / "ports/qtbase"
+            (port / "cmake").mkdir(parents=True)
+            (port / "port.data.cmake").write_text(hashes)
+            args = downloads, "qtbase", "6.8.3", port.parent
+            with self.assertRaises(ValueError):
+                qt_source(*args, fetch=False)
+            request.assert_not_called()
+            request.return_value = io.BytesIO(b"corrupt")
+            with self.assertRaisesRegex(ValueError, "SHA-512"):
+                qt_source(*args, fetch=True)
+            self.assertEqual(list(downloads.iterdir()), [])
+            request.return_value = io.BytesIO(source)
+            archive = qt_source(*args, fetch=True)
+            self.assertEqual(archive.read_bytes(), source)
+            request.reset_mock()
+            (port / "port.data.cmake").rename(port / "cmake/qt_port_data.cmake")
+            self.assertEqual(qt_source(*args, fetch=True), archive)
+            archive.write_bytes(b"corrupt")
+            with self.assertRaises(ValueError):
+                qt_source(*args, fetch=True)
+            request.assert_not_called()
+
+    @patch("build_windows_static.subprocess.run")
+    def test_static_startup_requires_expected_version(self, run) -> None:
+        run.return_value.stdout = "LabelQt 1.0.0\n"
+        check_startup(Path("example.exe"), "1.0.0")
+        self.assertEqual(run.call_args.kwargs["env"]["QT_QPA_PLATFORM"], "windows")
+        with self.assertRaisesRegex(RuntimeError, "Unexpected version"):
+            check_startup(Path("example.exe"), "2.0.0")
+
     def create_source_tree(self, root: Path) -> Path:
         source = root / "source"
         (source / "scripts" / "official" / "test").mkdir(parents=True)

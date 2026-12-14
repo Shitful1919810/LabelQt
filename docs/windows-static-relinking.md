@@ -10,19 +10,37 @@ LabelQt 源码采用 MIT 许可证发布。Windows 静态发行包会同时提�
 1. 从该发行版本对应的 Git tag 获取 LabelQt 完整源码，并初始化 `third_party/diff-match-patch` 子模块。
 2. 从随包 `STATIC_LINKING_NOTICE.txt` 记录的地址获取该版本使用的 Qt 对应源码。
 3. 准备与发行说明一致的 Visual Studio 2022、CMake 和静态依赖。使用 vcpkg 时，应检出发行记录指定的
-   vcpkg baseline，并使用 `x64-windows-static` triplet。
+   vcpkg baseline，并使用 `build.json` 指定的目标和主机 triplet。
 4. Qt、QtKeychain 及其传递依赖必须使用与 MSVC `/MT` 兼容的静态构建。
 
 ## 配置与构建
 
 独立 EXE 和配套材料 ZIP 沿用 v0.1.0 的发布方式。在 Visual Studio 2022 x64 开发者 PowerShell
 中执行 `python scripts/build_windows_static.py --vcpkg C:\dev\vcpkg`。使用独立的经典模式
-vcpkg，参考提交 `ee2e8e89a96e481f4ce219eb229ed0521f5209ea`。该脚本会安装依赖、验证
+vcpkg，当前工作流使用 `2026.10.16`（`9eec002df1cd109f8f104cd966a763daf9751489`）。
+重建历史版本时以该版本的 `build.json` 为准。该脚本会安装依赖、验证
 QtBase/QtSvg 源码的 SHA-512、执行静态构建、检查 DLL 依赖并输出到 `dist/v版本号/`。
 若 vcpkg 使用了二进制缓存，需另行准备对应版本的官方源码包，并通过 `--downloads` 指定所在目录。
 上传前请核对 `build.json` 与实际依赖是否一致，并完成下文的验证步骤。
 
-以下命令展示使用 vcpkg 静态 triplet 的典型流程，路径需按本机环境调整：
+### 复现 Actions 的 Release 构建
+
+当 `build.json` 的 `triplet` 为 `x64-windows-static-release` 时，使用以下命令：
+
+```powershell
+python scripts/build_windows_static.py --vcpkg C:\dev\vcpkg --release-only
+```
+
+仓库的 `cmake/triplets/` 和配套 ZIP 的 `corresponding-source/` 中均包含两份配置：
+
+- `x64-windows-static-release`：供 LabelQt 链接的静态库，使用静态 MSVC 运行库。
+- `x64-windows-release`：构建机使用的 Qt Linguist 等工具，使用动态运行库，不随 EXE 分发。
+
+两者均设置 `VCPKG_BUILD_TYPE=release`。日志中分别出现主机和目标的 Qt 构建属于正常情况。
+不加 `--release-only` 时，脚本仍使用 vcpkg 内置的 `x64-windows-static` 与 `x64-windows`，
+适用于已有本地安装及旧版重建。旧版未记录 `host_triplet` 时使用 `x64-windows`。
+
+以下命令展示使用内置静态 triplet 的典型流程，路径需按本机环境调整：
 
 ```powershell
 cmake --preset windows-vs-static-release `
@@ -37,6 +55,35 @@ cmake --build --preset windows-vs-static-release
 
 若要验证重链接能力，可以修改 Qt 源码、以相同静态配置重新构建并安装 Qt，然后让
 `CMAKE_PREFIX_PATH` 或 `Qt6_DIR` 指向修改后的 Qt，再重新配置和构建 LabelQt。
+
+## GitHub Actions 构建
+
+`Windows Static Release` 使用 Windows Server 2022、Visual Studio 2022 和固定版本的 vcpkg。
+推送至 `feat/github-actions` 可试运行。工作流合入默认分支后，可在 Actions 页面手动选择分支或标签，
+或在已登录且有写权限的终端执行以下命令。工作流只读取仓库，不会创建或修改 Release。
+
+```bash
+repo=Shitful1919810/LabelQt
+gh workflow run windows-static.yml -R "$repo" --ref main
+gh run list -R "$repo" --workflow windows-static.yml --limit 5 --json databaseId,headSha,status
+```
+
+使用返回的运行编号，并确认该次运行的 `headSha` 与待构建提交一致。以下示例将附件下载至独立目录：
+
+```bash
+run=123456789
+gh run watch "$run" -R "$repo" --exit-status
+sha=$(gh run view "$run" -R "$repo" --json headSha --jq .headSha)
+gh run download "$run" -R "$repo" -n "windows-static-$sha" -D "dist/actions/$run"
+(cd "dist/actions/$run" && sha256sum -c SHA256SUMS.windows)
+```
+
+附件保留 14 天，包含独立 EXE、配套材料 ZIP 和校验文件。发布前应核对 ZIP 内 `build.json` 的
+`commit`、`vcpkg` 和 EXE 摘要。仅使用与正式标签对应的构建，不要将分支测试包直接作为正式附件。
+依赖安装完成后，工作流立即保存 vcpkg 二进制包和 Qt 源码，再执行应用编译及打包。
+缓存键取决于 vcpkg 提交、MSVC 版本、依赖清单及 triplet 文件。清单变化时可复用同工具链下
+仍符合 vcpkg ABI 校验的包。新提交会等待当前分支正在运行的构建结束。手动运行时指定 `-f clean=true`
+可跳过缓存。缺失的 Qt 源码从 Qt 归档站点获取并按固定版本的 port 校验 SHA-512。
 
 ## 验证
 
