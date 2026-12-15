@@ -172,6 +172,7 @@ private:
     void refreshLabelEditSelection(int imageIndex, QVector<int> labelIndexes);
     void clearLabelEditSelection(int imageIndex);
     void refreshGroupUi();
+    void refreshGroupStyles();
     void refreshBatch(const labelqt::core::Project& previous);
     void resizeLabelRowsToContents();
     void capLabelRowHeight(int row);

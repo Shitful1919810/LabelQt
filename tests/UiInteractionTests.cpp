@@ -19,6 +19,7 @@
 #include "ui/proofread/ProofreadingController.h"
 #include "ui/proofread/ReviewStatusDelegate.h"
 #include "ui/search/ProjectSearchPanel.h"
+#include "ui/preferences/PreferenceDialog.h"
 #include "ui/widgets/GroupFilterComboBox.h"
 #include "ui/widgets/LicenseDialog.h"
 #include "ui/widgets/SpecialSymbolController.h"
@@ -88,6 +89,17 @@ class UiInteractionTests : public QObject {
         const QString path = dir.filePath("project.txt");
         labelqt::core::LabelPlusDocument::saveToFile(project, path);
         return path;
+    }
+
+    static bool acceptFileName(QFileDialog* picker, const QString& path)
+    {
+        // A visible QFileDialog can ignore selectFile while its filename editor has focus.
+        auto* name = picker->findChild<QLineEdit*>("fileNameEdit");
+        if (!name)
+            return false;
+        name->setText(path);
+        static_cast<QDialog*>(picker)->accept();
+        return picker->result() == QDialog::Accepted;
     }
 
     static QPlainTextEdit* editFirstRow(MainWindow& window)
@@ -200,13 +212,7 @@ private slots:
                 }
             }
             else if (auto* picker = qobject_cast<QFileDialog*>(dialog)) {
-                // The visible QFileDialog can ignore selectFile while its filename editor has focus.
-                auto* name = picker->findChild<QLineEdit*>("fileNameEdit");
-                if (!name)
-                    return;
-                name->setText(replacement);
-                dialog->accept();
-                answered = dialog->result() == QDialog::Accepted;
+                answered = acceptFileName(picker, replacement);
             }
         });
         responder.start(10);
@@ -1009,9 +1015,7 @@ private slots:
                 }
             }
             else if (auto* file = qobject_cast<QFileDialog*>(dialog); file && scenario == "copy") {
-                file->selectFile(copy);
-                QMetaObject::invokeMethod(file, "accept", Qt::DirectConnection);
-                finished = true;
+                finished = acceptFileName(file, copy);
             }
             else {
                 unexpected = true;
@@ -1311,6 +1315,34 @@ private slots:
         editor.verticalScrollBar()->setValue(8);
         QVERIFY(!host.findChild<QListWidget*>("specialSymbolPopup"));
         QVERIFY(editor.hasFocus());
+    }
+
+    void applyingPreferencesKeepsFilterAndSelection()
+    {
+        QTemporaryDir dir;
+        const auto path = createProject(dir);
+        auto project = labelqt::core::LabelPlusDocument::loadFromFile(path);
+        auto& labels = project.images().first().labels;
+        labels.append(labelqt::core::Label("hidden", "B", {0.4, 0.4}));
+        labels.append(labelqt::core::Label("second", "A", {0.6, 0.6}));
+        labelqt::core::LabelPlusDocument::saveToFile(project, path);
+        MainWindow window;
+        QVERIFY(window.openProjectFile(path));
+        window.show();
+        auto* table = window.findChild<LabelTableView*>();
+        auto* filter = window.findChild<GroupFilterComboBox*>();
+        QVERIFY(table && filter);
+        filter->setSelectedGroups({"A"});
+        QCOMPARE(table->model()->rowCount(), 2);
+        table->selectAll();
+        auto* button = window.findChild<QToolButton*>("preferencesButton");
+        QVERIFY(button);
+        button->click();
+        auto* dialog = window.findChild<PreferenceDialog*>();
+        QVERIFY(dialog);
+        dialog->preferencesApplied({});
+        QCOMPARE(filter->selectedGroups(), QStringList{"A"});
+        QCOMPARE(table->selectionModel()->selectedRows().size(), 2);
     }
 
     void inlineEditorCoversCellAndRestoresRowOnSelectionChange()

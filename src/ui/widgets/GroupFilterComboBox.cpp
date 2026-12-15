@@ -20,13 +20,18 @@ GroupFilterComboBox::GroupFilterComboBox(QWidget* parent) : QToolButton(parent),
 void GroupFilterComboBox::setGroups(const QStringList& groups, QVector<labelqt::core::LabelGroupStyle> groupStyles)
 {
     m_groups = groups;
-    m_groupStyles = std::move(groupStyles);
     m_selectedGroups.clear();
     for (const QString& group : m_groups) {
         m_selectedGroups.insert(group);
     }
-    rebuildMenu();
+    setGroupStyles(std::move(groupStyles));
     updateButtonText();
+}
+
+void GroupFilterComboBox::setGroupStyles(QVector<labelqt::core::LabelGroupStyle> styles)
+{
+    m_groupStyles = std::move(styles);
+    rebuildMenu();
 }
 
 void GroupFilterComboBox::setSelectedGroups(const QStringList& groups)

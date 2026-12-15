@@ -2875,16 +2875,21 @@ void MainWindow::refreshGroupUi()
     m_groupFilterComboBox->setGroups(project().groups(), m_preferences.groupStyles());
     m_canvas->setGroups(project().groups());
     m_canvas->setVisibleGroups(m_groupFilterComboBox->selectedGroups());
-    m_labelModel->setGroups(project().groups(), m_preferences.groupStyles());
-    m_labelGroupDelegate->setGroups(project().groups(), m_preferences.groupStyles());
     m_labelGroupComboBox->addItems(project().groups());
     m_insertGroupComboBox->addItems(project().groups());
-    applyGroupStylesToCombo(m_insertGroupComboBox);
     if (!previousInsertGroup.isEmpty()) {
         m_insertGroupComboBox->setCurrentText(previousInsertGroup);
     }
-    updateInsertGroupTextColor();
+    refreshGroupStyles();
     m_isUpdatingUi = false;
+}
+
+void MainWindow::refreshGroupStyles()
+{
+    m_labelModel->setGroups(project().groups(), m_preferences.groupStyles());
+    m_labelGroupDelegate->setGroups(project().groups(), m_preferences.groupStyles());
+    applyGroupStylesToCombo(m_insertGroupComboBox);
+    updateInsertGroupTextColor();
 }
 
 void MainWindow::resizeLabelRowsToContents()
@@ -3164,8 +3169,9 @@ void MainWindow::applyPreferences(labelqt::core::AppPreferencesLoadResult result
         m_canvas->setPreferences(m_preferences);
     }
 
-    refreshGroupUi();
-    refreshCurrentLabelUi();
+    // Preferences change presentation, not the project groups or label indexes.
+    m_groupFilterComboBox->setGroupStyles(m_preferences.groupStyles());
+    refreshGroupStyles();
     applyLabelTableFont();
     applyTextEditorFont();
     updateEditShortcuts();
@@ -3437,9 +3443,7 @@ void MainWindow::applyGroupStylesToCombo(QComboBox* comboBox)
 {
     for (int i = 0; i < comboBox->count(); ++i) {
         const QColor color = colorForGroup(comboBox->itemText(i));
-        if (color.isValid()) {
-            comboBox->setItemData(i, color, Qt::ForegroundRole);
-        }
+        comboBox->setItemData(i, color.isValid() ? QVariant(color) : QVariant(), Qt::ForegroundRole);
     }
 }
 

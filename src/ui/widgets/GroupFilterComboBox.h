@@ -16,6 +16,7 @@ public:
     explicit GroupFilterComboBox(QWidget* parent = nullptr);
 
     void setGroups(const QStringList& groups, QVector<labelqt::core::LabelGroupStyle> groupStyles = {});
+    void setGroupStyles(QVector<labelqt::core::LabelGroupStyle> styles);
     QStringList selectedGroups() const;
     void setSelectedGroups(const QStringList& groups);
     bool isAllSelected() const;

@@ -172,6 +172,7 @@ QWidget* WorkspaceShell::buildWorkspace(QWidget* editor, const Commands& c)
     scripts->setPopupMode(QToolButton::InstantPopup);
     row->addWidget(scripts);
     auto* prefs = workspaceui::tool(workspace, "settings", c.preferences->iconText());
+    prefs->setObjectName("preferencesButton");
     prefs->setDefaultAction(c.preferences);
     row->addWidget(prefs);
     layout->addLayout(row);
