@@ -54,6 +54,8 @@
 #include <QStandardItemModel>
 #include <QTableView>
 #include <QTemporaryDir>
+#include <QTextCursor>
+#include <QTextDocument>
 #include <QTextStream>
 #include <QTimer>
 #include <QUuid>
@@ -303,7 +305,13 @@ private slots:
         QVERIFY(html.contains(QStringLiteral("#3:</td>")));
         QVERIFY(!html.contains(QStringLiteral("#3</span> :")));
         QVERIFY(html.contains(QStringLiteral("abc<br/>def")));
-        QVERIFY(html.contains(QStringLiteral("↵")));
+        QCOMPARE(html.count(QStringLiteral("↵")), 1);
+        QTextDocument document;
+        document.setHtml(html);
+        const auto marker = document.find(QStringLiteral("↵"));
+        QVERIFY(!marker.isNull());
+        QCOMPARE(marker.charFormat().background().style(), Qt::NoBrush);
+        QCOMPARE(marker.charFormat().foreground().style(), Qt::NoBrush);
         QVERIFY(html.contains(QStringLiteral("xyz")));
 
         const QString emoji = QString::fromUcs4(U"😀");

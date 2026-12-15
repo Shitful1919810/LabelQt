@@ -14,14 +14,6 @@
 namespace {
 constexpr int markerType = QGraphicsItem::UserType + 100;
 
-QString newlineMarkerHtml()
-{
-    return QStringLiteral(
-        "<span style=\"display:inline-block;margin-left:2px;padding:0 3px;border-radius:3px;"
-        "border:1px solid rgba(148,163,184,.85);color:#e5e7eb;background:rgba(30,41,59,.72);"
-        "font-size:85%;line-height:1.15;text-decoration:none;\">↵</span>");
-}
-
 QStringList softWrappedHtmlLines(const QString& line, int maxLineCharacters)
 {
     const int wrapThreshold = std::max(1, maxLineCharacters);
@@ -64,7 +56,7 @@ QString htmlEscapedWithSoftWrapAndNewlineMarkers(QString text, int maxLineCharac
 
         html += softWrappedHtmlLines(lines.at(i), maxLineCharacters).join(QStringLiteral("<br/>"));
         if (i + 1 < lines.size()) {
-            html += newlineMarkerHtml();
+            html += QStringLiteral("\u2009↵");
         }
     }
     return html;
