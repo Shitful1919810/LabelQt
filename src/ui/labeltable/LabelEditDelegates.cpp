@@ -30,12 +30,9 @@ bool markEditorCommitted(QPlainTextEdit* editor)
     return true;
 }
 
-int fixedTextEditorHeightHint(const QPlainTextEdit* editor, int maximumTextRows)
+int textRowHeight(const QFontMetrics& metrics, int rows)
 {
-    if (editor == nullptr) {
-        return 0;
-    }
-    return editor->fontMetrics().lineSpacing() * std::max(1, maximumTextRows) + textCellVerticalPadding;
+    return metrics.lineSpacing() * rows + textCellVerticalPadding;
 }
 } // namespace
 
@@ -91,26 +88,42 @@ QWidget* LabelTextDelegate::createEditor(QWidget* parent, const QStyleOptionView
     editor->setFrameShape(QFrame::NoFrame);
     editor->setTabChangesFocus(true);
     editor->installEventFilter(const_cast<LabelTextDelegate*>(this));
+    m_editingIndex = index;
+    m_editor = editor;
     emit editorCreated(editor);
-    connect(editor, &QPlainTextEdit::textChanged, this,
-            [delegate = const_cast<LabelTextDelegate*>(this), guardedEditor = QPointer<QPlainTextEdit>(editor),
-             persistentIndex = QPersistentModelIndex(index)]() {
-                if (guardedEditor != nullptr && persistentIndex.isValid()) {
-                    emit delegate->editorHeightHintChanged(persistentIndex, guardedEditor,
-                                                           fixedTextEditorHeightHint(guardedEditor,
-                                                                                     delegate->m_maximumTextRows));
-                    emit delegate->editorTextChanged(persistentIndex, guardedEditor->toPlainText());
-                }
-            });
-    connect(editor, &QObject::destroyed, this,
-            [delegate = const_cast<LabelTextDelegate*>(this), persistentIndex = QPersistentModelIndex(index)]() {
-                if (persistentIndex.isValid()) {
-                    emit delegate->editorHeightHintChanged(persistentIndex, nullptr, 0);
-                    emit delegate->editorTextPreviewFinished(persistentIndex);
-                }
-            });
-    scheduleEditorHeightHint(editor, QPersistentModelIndex(index));
+    connect(editor, &QPlainTextEdit::textChanged, this, [this, editor] {
+        if (m_editor == editor && m_editingIndex.isValid())
+            emit editorTextChanged(m_editingIndex, editor->toPlainText());
+    });
+    QTimer::singleShot(0, this, [this, active = m_editor] {
+        if (active && active == m_editor && m_editingIndex.isValid())
+            emit editorHeightHintChanged(m_editingIndex, textRowHeight(active->fontMetrics(), m_maximumTextRows));
+    });
     return editor;
+}
+
+void LabelTextDelegate::updateEditorGeometry(QWidget* editor, const QStyleOptionViewItem& option,
+                                             const QModelIndex&) const
+{
+    editor->setGeometry(option.rect);
+}
+
+void LabelTextDelegate::destroyEditor(QWidget* editor, const QModelIndex& index) const
+{
+    QStyledItemDelegate::destroyEditor(editor, index);
+    if (m_editor != editor)
+        return;
+    const auto previous = m_editingIndex;
+    m_editor.clear();
+    m_editingIndex = QPersistentModelIndex();
+    if (previous.isValid()) {
+        emit editorTextPreviewFinished(previous);
+        // FocusOut precedes the mouse press on the destination row. Keep its hit area stable.
+        QTimer::singleShot(0, this, [this, previous] {
+            if (previous.isValid() && previous != m_editingIndex)
+                emit editorHeightHintChanged(previous, 0);
+        });
+    }
 }
 
 void LabelTextDelegate::setEditorData(QWidget* editor, const QModelIndex& index) const
@@ -129,7 +142,6 @@ void LabelTextDelegate::setEditorData(QWidget* editor, const QModelIndex& index)
             guardedEditor->setTextCursor(cursor);
         }
     });
-    scheduleEditorHeightHint(textEdit, QPersistentModelIndex(index));
 }
 
 void LabelTextDelegate::setModelData(QWidget* editor, QAbstractItemModel* model, const QModelIndex& index) const
@@ -145,35 +157,9 @@ void LabelTextDelegate::setModelData(QWidget* editor, QAbstractItemModel* model,
 QSize LabelTextDelegate::sizeHint(const QStyleOptionViewItem& option, const QModelIndex& index) const
 {
     QSize size = QStyledItemDelegate::sizeHint(option, index);
-    const int maximumHeight = option.fontMetrics.lineSpacing() * std::max(1, m_maximumTextRows) + textCellVerticalPadding;
-    size.setHeight(std::min(size.height(), maximumHeight));
+    const int maximumHeight = textRowHeight(option.fontMetrics, m_maximumTextRows);
+    size.setHeight(index == m_editingIndex ? maximumHeight : std::min(size.height(), maximumHeight));
     return size;
-}
-
-void LabelTextDelegate::updateEditorGeometry(QWidget* editor, const QStyleOptionViewItem& option,
-                                             const QModelIndex& index) const
-{
-    editor->setGeometry(option.rect);
-    scheduleEditorHeightHint(qobject_cast<QPlainTextEdit*>(editor), QPersistentModelIndex(index));
-}
-
-void LabelTextDelegate::scheduleEditorHeightHint(QPlainTextEdit* editor, QPersistentModelIndex index) const
-{
-    if (editor == nullptr || !index.isValid()) {
-        return;
-    }
-
-    const auto* delegate = this;
-    QTimer::singleShot(0, this, [delegate, guardedEditor = QPointer<QPlainTextEdit>(editor), index]() {
-        if (guardedEditor == nullptr || !index.isValid()) {
-            return;
-        }
-
-        emit const_cast<LabelTextDelegate*>(delegate)->editorHeightHintChanged(index, guardedEditor,
-                                                                               fixedTextEditorHeightHint(
-                                                                                   guardedEditor,
-                                                                                   delegate->m_maximumTextRows));
-    });
 }
 
 bool LabelTextDelegate::eventFilter(QObject* object, QEvent* event)

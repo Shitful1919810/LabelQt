@@ -15,6 +15,7 @@ public:
     explicit LabelTableView(QWidget* parent = nullptr);
 
 protected:
+    void initViewItemOption(QStyleOptionViewItem* option) const override;
     void dragMoveEvent(QDragMoveEvent* event) override;
     void dragLeaveEvent(QDragLeaveEvent* event) override;
     void dropEvent(QDropEvent* event) override;

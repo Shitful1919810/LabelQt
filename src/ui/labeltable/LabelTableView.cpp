@@ -19,6 +19,14 @@
 
 LabelTableView::LabelTableView(QWidget* parent) : QTableView(parent) {}
 
+void LabelTableView::initViewItemOption(QStyleOptionViewItem* option) const
+{
+    QTableView::initViewItemOption(option);
+    // The selection still identifies the translation being edited outside the table.
+    for (auto role : {QPalette::Highlight, QPalette::HighlightedText})
+        option->palette.setBrush(QPalette::Inactive, role, option->palette.brush(QPalette::Active, role));
+}
+
 void LabelTableView::dragMoveEvent(QDragMoveEvent* event)
 {
     if (model() == nullptr || event == nullptr) {

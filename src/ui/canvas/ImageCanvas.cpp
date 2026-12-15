@@ -20,6 +20,7 @@
 #include <QPen>
 #include <QPixmap>
 #include <QScrollBar>
+#include "ui/widgets/ThemeManager.h"
 #include <QScreen>
 #include <QSignalBlocker>
 #include <QTimer>
@@ -167,6 +168,7 @@ void ImageCanvas::setPreferences(const labelqt::core::AppPreferences& preference
     if (preferences.markerTextBubbleFontPointSize() > 0.0) {
         m_textBubbleFont.setPointSizeF(preferences.markerTextBubbleFontPointSize());
     }
+    m_textBubbleFont = labelqt::ui::withSymbolFont(m_textBubbleFont);
     m_moveLabelModifiers = preferences.moveLabelModifiers();
     m_groupStyles = preferences.groupStyles();
     rebuildLabelItems();
@@ -391,8 +393,15 @@ void ImageCanvas::centerOnLabel(int index)
         return;
     }
 
+    focusImagePosition(displayedPosition(index));
+}
+
+void ImageCanvas::focusImagePosition(QPointF normalizedTarget)
+{
+    if (!m_pixmapItem)
+        return;
     resetViewAnchors();
-    m_labelFocus = LabelFocus{displayedPosition(index), size()};
+    m_labelFocus = LabelFocus{normalizedTarget, size()};
     centerOn(labelSceneCenter(m_labelFocus->normalizedTarget));
 }
 

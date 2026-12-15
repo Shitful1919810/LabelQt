@@ -1,6 +1,7 @@
 #include "ui/MainWindow.h"
 #include "ui/WorkspaceShell.h"
 #include "ui/widgets/SpecialSymbolController.h"
+#include "ui/widgets/ThemeManager.h"
 #include "ui/widgets/WorkspaceTools.h"
 
 #include "core/LabelPlusDocument.h"
@@ -879,22 +880,23 @@ void MainWindow::createCentralWidget()
     connect(m_labelModel, &LabelTableModel::labelEditRequested, this, &MainWindow::updateLabelFromTable);
     connect(m_labelModel, &LabelTableModel::labelsReorderRequested, this, &MainWindow::reorderLabels);
     connect(m_labelTextDelegate, &LabelTextDelegate::editorHeightHintChanged, this,
-            [this](const QPersistentModelIndex& index, QWidget* editor, int height) {
+            [this](const QPersistentModelIndex& index, int height) {
                 if (!index.isValid() || m_labelView == nullptr || index.model() != m_labelModel ||
                     index.column() != LabelTableModel::TextColumn) {
                     return;
                 }
 
                 const int row = index.row();
-                if (editor == nullptr || height <= 0) {
+                if (height <= 0) {
                     m_labelView->resizeRowToContents(row);
                     capLabelRowHeight(row);
                     return;
                 }
 
                 const int minimumHeight = m_labelView->verticalHeader()->minimumSectionSize();
-                m_labelView->setRowHeight(row, std::max(minimumHeight, height));
-                editor->setGeometry(m_labelView->visualRect(index));
+                const int target = std::max(minimumHeight, height);
+                if (m_labelView->rowHeight(row) != target)
+                    m_labelView->setRowHeight(row, target);
             });
     connect(m_labelTextDelegate, &LabelTextDelegate::editorTextChanged, this,
             &MainWindow::previewLabelTextFromTableEditor);
@@ -3084,6 +3086,7 @@ void MainWindow::applyLabelTableFont()
         font.setPointSizeF(m_preferences.labelTableFontPointSize());
     }
 
+    font = labelqt::ui::withSymbolFont(font);
     m_labelView->setFont(font);
     m_labelView->viewport()->setFont(font);
     resizeLabelRowsToContents();
@@ -3102,7 +3105,7 @@ void MainWindow::applyTextEditorFont()
     if (m_preferences.labelTextEditorFontPointSize() > 0.0) {
         font.setPointSizeF(m_preferences.labelTextEditorFontPointSize());
     }
-    m_textEdit->setFont(font);
+    m_textEdit->setFont(labelqt::ui::withSymbolFont(font));
 }
 
 void MainWindow::showPreferenceWarnings()

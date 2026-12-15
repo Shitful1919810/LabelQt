@@ -5,6 +5,7 @@
 #include <QColor>
 #include <QKeySequence>
 #include <QPersistentModelIndex>
+#include <QPointer>
 #include <QStringList>
 #include <QStyledItemDelegate>
 #include <QVector>
@@ -25,24 +26,26 @@ public:
 
     void setCommitShortcut(QKeySequence shortcut);
     void setMaximumTextRows(int rows);
+    void destroyEditor(QWidget* editor, const QModelIndex& index) const override;
+    void updateEditorGeometry(QWidget* editor, const QStyleOptionViewItem& option,
+                              const QModelIndex& index) const override;
     QWidget* createEditor(QWidget* parent, const QStyleOptionViewItem& option, const QModelIndex& index) const override;
     void setEditorData(QWidget* editor, const QModelIndex& index) const override;
     void setModelData(QWidget* editor, QAbstractItemModel* model, const QModelIndex& index) const override;
     QSize sizeHint(const QStyleOptionViewItem& option, const QModelIndex& index) const override;
-    void updateEditorGeometry(QWidget* editor, const QStyleOptionViewItem& option,
-                              const QModelIndex& index) const override;
 
 signals:
     void editorCreated(QPlainTextEdit* editor) const;
-    void editorHeightHintChanged(QPersistentModelIndex index, QWidget* editor, int height);
-    void editorTextChanged(QPersistentModelIndex index, QString text);
-    void editorTextPreviewFinished(QPersistentModelIndex index);
+    void editorHeightHintChanged(QPersistentModelIndex index, int height) const;
+    void editorTextChanged(QPersistentModelIndex index, QString text) const;
+    void editorTextPreviewFinished(QPersistentModelIndex index) const;
 
 protected:
     bool eventFilter(QObject* object, QEvent* event) override;
 
 private:
-    void scheduleEditorHeightHint(QPlainTextEdit* editor, QPersistentModelIndex index) const;
+    mutable QPersistentModelIndex m_editingIndex;
+    mutable QPointer<QWidget> m_editor;
 
     QKeySequence m_commitShortcut{QStringLiteral("Ctrl+Return")};
     int m_maximumTextRows{4};

@@ -1,5 +1,6 @@
 #include "SpecialSymbolEditorWidget.h"
 #include "ui/widgets/SpecialSymbolController.h"
+#include "ui/widgets/ThemeManager.h"
 #include "ui/widgets/WorkspaceTools.h"
 #include <QHeaderView>
 #include <QKeySequenceEdit>
@@ -41,14 +42,14 @@ public:
         }
         auto* editor = QStyledItemDelegate::createEditor(parent, option, index);
         if (editor && index.column() == Symbol)
-            editor->setFont(specialSymbolFont(option.font, option.fontMetrics.height() + 2));
+            editor->setFont(labelqt::ui::specialSymbolFont(option.font, option.fontMetrics.height() + 2));
         return editor;
     }
     void initStyleOption(QStyleOptionViewItem* option, const QModelIndex& index) const override
     {
         QStyledItemDelegate::initStyleOption(option, index);
         if (index.column() == Symbol) {
-            option->font = specialSymbolFont(option->font, option->fontMetrics.height() + 2);
+            option->font = labelqt::ui::specialSymbolFont(option->font, option->fontMetrics.height() + 2);
             option->fontMetrics = QFontMetrics(option->font);
         }
         if (index.column() == Name && option->text.isEmpty())

@@ -1,3 +1,4 @@
+#include "ui/labeltable/LabelEditDelegates.h"
 #include "ui/preferences/PreferenceDialog.h"
 #include "ui/project/PageSelectorComboBox.h"
 #include "ui/widgets/SpecialSymbolController.h"
@@ -73,6 +74,22 @@ private slots:
         QVERIFY(view.rowHeight(1) > view.rowHeight(0));
     }
 
+    void inlineEditorCoversSavedText()
+    {
+        QStandardItemModel model(1, 1);
+        model.setData(model.index(0, 0), "old\ntext");
+        QTableView view;
+        view.setModel(&model);
+        view.setItemDelegate(new LabelTextDelegate(&view));
+        view.show();
+        view.edit(model.index(0, 0));
+        auto* editor = view.findChild<QPlainTextEdit*>();
+        QVERIFY(editor && editor->isVisible());
+        QVERIFY(editor->viewport()->autoFillBackground());
+        editor->setPlainText("new");
+        QCOMPARE(model.index(0, 0).data().toString(), QStringLiteral("old\ntext"));
+    }
+
     void pageSelectorKeepsDelegate()
     {
         PageSelectorComboBox pages;
@@ -135,16 +152,21 @@ private slots:
         layout->addWidget(editor);
         SpecialSymbolController controller(&host);
         controller.attach(editor);
+        QVERIFY(editor->font().families().contains(QStringLiteral("Inter")));
         layout->addWidget(controller.button(), 0, Qt::AlignLeft);
         editor->setPlainText(QStringLiteral("今天也辛苦了"));
         editor->moveCursor(QTextCursor::End);
         host.resize(360, 440);
         host.show();
-        editor->setFocus();
+        QVERIFY(editor->focusPolicy() & Qt::ClickFocus);
+        controller.button()->setFocus();
+        QTest::mouseClick(editor->viewport(), Qt::LeftButton);
         QTRY_VERIFY(editor->hasFocus());
+        editor->moveCursor(QTextCursor::End);
         QTest::keyClick(editor, Qt::Key_A, Qt::AltModifier);
         auto* popup = host.findChild<QListWidget*>("specialSymbolPopup");
         QVERIFY(popup && popup->isVisible());
+        QVERIFY(editor->focusPolicy() & Qt::ClickFocus);
         QVERIFY(host.rect().contains(popup->geometry()));
         const auto point = popup->visualItemRect(popup->item(2)).center();
         QTest::mouseMove(popup->viewport(), point);

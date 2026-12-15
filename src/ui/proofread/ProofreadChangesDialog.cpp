@@ -825,8 +825,10 @@ void ProofreadChangesDialog::updatePreviewCanvases(const labelqt::services::Revi
                             currentImage == nullptr ? QVector<labelqt::core::Label>{} : currentImage->labels);
     m_beforeCanvas->setSelectedLabel(change.baselineLabelIndex);
     m_afterCanvas->setSelectedLabel(change.currentLabelIndex);
-    m_beforeCanvas->restoreView(zoomPercent, normalizedCenter);
-    m_afterCanvas->restoreView(zoomPercent, normalizedCenter);
+    for (auto* canvas : {m_beforeCanvas, m_afterCanvas}) {
+        canvas->setZoomPercent(zoomPercent);
+        canvas->focusImagePosition(normalizedCenter);
+    }
     m_isSyncingCanvasViews = false;
 }
 

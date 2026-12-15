@@ -1313,6 +1313,34 @@ private slots:
         QVERIFY(editor.hasFocus());
     }
 
+    void inlineEditorCoversCellAndRestoresRowOnSelectionChange()
+    {
+        QTemporaryDir dir;
+        const auto path = createProject(dir);
+        auto project = labelqt::core::LabelPlusDocument::loadFromFile(path);
+        project.images().first().labels.append(labelqt::core::Label("second", "A", {0.6, 0.6}));
+        labelqt::core::LabelPlusDocument::saveToFile(project, path);
+        MainWindow window;
+        QVERIFY(window.openProjectFile(path));
+        window.show();
+        window.activateWindow();
+        QVERIFY(QTest::qWaitForWindowExposed(&window));
+        auto* table = window.findChild<LabelTableView*>();
+        QVERIFY(table);
+        const auto first = table->model()->index(0, LabelTableModel::TextColumn);
+        const auto second = table->model()->index(1, LabelTableModel::TextColumn);
+        const int original = table->rowHeight(0);
+        auto* editor = editFirstRow(window);
+        QVERIFY(editor);
+        QTRY_VERIFY(editor->hasFocus());
+        QTRY_VERIFY(table->rowHeight(0) > original);
+        QTRY_COMPARE(editor->geometry(), table->visualRect(first));
+        QVERIFY(editor->viewport()->autoFillBackground());
+        QTest::mouseClick(table->viewport(), Qt::LeftButton, Qt::NoModifier, table->visualRect(second).center());
+        QTRY_COMPARE(table->currentIndex().row(), 1);
+        QTRY_COMPARE(table->rowHeight(0), original);
+    }
+
     void symbolPopupKeepsInlineEditAndSearchFocus()
     {
         QTemporaryDir dir;

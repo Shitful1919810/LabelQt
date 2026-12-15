@@ -2,12 +2,16 @@
 
 #include "core/AppPreferences.h"
 
+#include <QAbstractItemView>
 #include <QApplication>
 #include <QFile>
 #include <QFontInfo>
+#include <QFontDatabase>
+#include <oclero/qlementine/resources/ResourceInitialization.hpp>
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QMenu>
+#include <QPlainTextEdit>
 #include <QPushButton>
 #include <QStyleHints>
 #include <QToolButton>
@@ -45,13 +49,18 @@ public:
         const auto* tool = qobject_cast<QToolButton*>(widget);
         if (tool)
             setAutoIconColor(widget, oclero::qlementine::AutoIconColor::ForegroundColor);
-        if (tool || qobject_cast<QPushButton*>(widget)) {
-            const auto font = widget->font();
-            QlementineStyle::polish(widget);
-            widget->setFont(font);
-            return;
-        }
+        const auto font = widget->font();
         QlementineStyle::polish(widget);
+        if (tool || qobject_cast<QPushButton*>(widget))
+            widget->setFont(font);
+
+        // An item view paints the saved value underneath its editor. Qlementine
+        // makes text viewports transparent, which exposes both values at once.
+        if (auto* editor = qobject_cast<QPlainTextEdit*>(widget)) {
+            auto* parent = editor->parentWidget();
+            if (parent && qobject_cast<QAbstractItemView*>(parent->parentWidget()))
+                editor->viewport()->setAutoFillBackground(true);
+        }
     }
 
     const QColor& comboBoxTextColor(oclero::qlementine::MouseState mouse, oclero::qlementine::Status status,
@@ -99,7 +108,43 @@ public:
     const QColor& toolBarBorderColor() const override { return toolBarBackgroundColor(); }
 };
 
+bool hasSymbolFont()
+{
+    // The system style skips Qlementine's font registration.
+    static const bool available = [] {
+        if (QFontDatabase::hasFamily(QStringLiteral("Inter")))
+            return true;
+        oclero::qlementine::resources::initializeResources();
+        return QFontDatabase::addApplicationFont(
+                   QStringLiteral(":/qlementine/resources/fonts/inter/Inter-Regular.ttf")) >= 0;
+    }();
+    return available;
+}
 } // namespace
+
+QFont withSymbolFont(QFont font)
+{
+    if (hasSymbolFont()) {
+        auto families = font.families();
+        const auto inter = QStringLiteral("Inter");
+        if (!families.contains(inter))
+            families.append(inter);
+        font.setFamilies(families);
+    }
+    return font;
+}
+
+QFont specialSymbolFont(QFont font, int pixelSize)
+{
+    if (hasSymbolFont()) {
+        auto families = font.families();
+        families.removeAll(QStringLiteral("Inter"));
+        families.prepend(QStringLiteral("Inter"));
+        font.setFamilies(families);
+    }
+    font.setPixelSize(pixelSize);
+    return font;
+}
 
 void initializeAppearance(core::ApplicationStyle style)
 {

@@ -270,10 +270,9 @@ private slots:
 
         QWidget parent;
         int lastHeight = 0;
-        QWidget* lastEditor = nullptr;
         connect(&delegate, &LabelTextDelegate::editorHeightHintChanged, &parent,
-                [&](const QPersistentModelIndex&, QWidget* editor, int height) {
-                    lastEditor = editor;
+                [&](const QPersistentModelIndex& changed, int height) {
+                    QCOMPARE(changed, index);
                     lastHeight = height;
                 });
 
@@ -288,15 +287,17 @@ private slots:
             return editor->fontMetrics().lineSpacing() * rows + verticalPadding;
         };
 
-        QTRY_COMPARE(lastEditor, static_cast<QWidget*>(editor));
-        QCOMPARE(lastHeight, expectedHeightForRows(5));
+        QTRY_COMPARE(lastHeight, expectedHeightForRows(5));
 
         editor->setPlainText(QStringLiteral("1\n2\n3\n4\n5\n6\n7\n8"));
         QCOMPARE(lastHeight, expectedHeightForRows(5));
 
         delegate.setMaximumTextRows(2);
+        QSignalSpy heights(&delegate, &LabelTextDelegate::editorHeightHintChanged);
         delegate.updateEditorGeometry(editor, option, index);
-        QTRY_COMPARE(lastHeight, expectedHeightForRows(2));
+        QCoreApplication::processEvents();
+        QCOMPARE(heights.count(), 0);
+        QCOMPARE(delegate.sizeHint(option, index).height(), expectedHeightForRows(2));
     }
 
     void canvasLabelBubbleHtmlWrapsLongLinesAndMarksRealNewlines()

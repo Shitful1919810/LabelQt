@@ -41,11 +41,19 @@ Pages::Pages(Draft& draft, Mode mode, QWidget* parent) : QAbstractTableModel(par
         view->setItemDelegate(new PageTile(view));
     auto palette = parent->palette();
     palette.setColor(QPalette::ButtonText, palette.highlight().color());
-    m_link = workspaceui::icon("link-2", palette);
-    m_fixed = workspaceui::icon("map-pin", palette);
+    // Keep status glyphs small even when the table requests large thumbnails.
+    const auto statusIcon = [&palette](const QString& name) {
+        const auto source = workspaceui::icon(name, palette);
+        QIcon icon;
+        for (auto mode : {QIcon::Normal, QIcon::Selected})
+            icon.addPixmap(source.pixmap(18, mode), mode);
+        return icon;
+    };
+    m_link = statusIcon("link-2");
+    m_fixed = statusIcon("map-pin");
     palette.setColor(QPalette::ButtonText,
                      palette.window().color().lightness() < 128 ? QColor("#ffc857") : QColor("#a96200"));
-    m_warning = workspaceui::icon("triangle-alert", palette);
+    m_warning = statusIcon("triangle-alert");
 }
 
 void Pages::showRows(QList<int> indexes)
@@ -119,7 +127,7 @@ QVariant Pages::data(const QModelIndex& index, int role) const
                                                                                              : QColor("#995800");
     if (m_mode == Pairs && col == 1) {
         if (role == Qt::DecorationRole && paired)
-            return (pinned ? m_fixed : m_link).pixmap(18);
+            return pinned ? m_fixed : m_link;
         return {};
     }
     if (m_mode == Pairs && col == 3) {

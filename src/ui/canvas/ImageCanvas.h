@@ -63,6 +63,7 @@ public:
     void setLabelTextPreview(int index, const QString& text);
     void clearLabelTextPreview(int index);
     void centerOnLabel(int index);
+    void focusImagePosition(QPointF normalizedTarget);
     void centerOnSelectedLabel(const QUuid& id);
     QPoint globalPositionForLabel(int index) const;
     bool hasSelection() const noexcept;

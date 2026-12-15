@@ -1,10 +1,9 @@
 #include "SpecialSymbolController.h"
 
 #include "ui/ShortcutUtils.h"
+#include "ui/widgets/ThemeManager.h"
 #include "ui/widgets/WorkspaceTools.h"
 #include <QApplication>
-#include <QFontDatabase>
-#include <oclero/qlementine/resources/ResourceInitialization.hpp>
 #include <QGraphicsDropShadowEffect>
 #include <QInputMethodEvent>
 #include <QListWidget>
@@ -18,24 +17,6 @@
 #include <algorithm>
 
 using labelqt::core::SpecialSymbol;
-
-QFont specialSymbolFont(QFont base, int pixelSize)
-{
-    // Qlementine registers Inter itself, but the system style skips its constructor.
-    static const bool available = [] {
-        if (QFontDatabase::hasFamily(QStringLiteral("Inter")))
-            return true;
-        oclero::qlementine::resources::initializeResources();
-        return QFontDatabase::addApplicationFont(QStringLiteral(":/qlementine/resources/fonts/inter/Inter-Regular.ttf")) >= 0;
-    }();
-    if (available) {
-        auto families = base.families();
-        families.prepend(QStringLiteral("Inter"));
-        base.setFamilies(families);
-    }
-    base.setPixelSize(pixelSize);
-    return base;
-}
 
 QString specialSymbolName(const SpecialSymbol& entry)
 {
@@ -112,7 +93,7 @@ public:
         painter->setFont(option.font);
         painter->drawText(rect, Qt::AlignVCenter | Qt::AlignRight, fm.elidedText(shortcut, Qt::ElideRight, right));
         rect.adjust(0, 0, -right - 6, 0);
-        const auto large = specialSymbolFont(option.font, fm.height());
+        const auto large = labelqt::ui::specialSymbolFont(option.font, fm.height());
         const QFontMetrics metrics(large);
         const int width =
             std::min(name.isEmpty() ? rect.width() : rect.width() / 2, std::max(40, metrics.horizontalAdvance(text)));
@@ -144,7 +125,6 @@ public:
         setGraphicsEffect(shadow);
         setAccessibleName(SpecialSymbolController::tr("Special symbols"));
         setFocusPolicy(Qt::NoFocus);
-        setFocusProxy(editor);
         setMouseTracking(true);
         setAttribute(Qt::WA_NoMousePropagation);
         setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
@@ -152,6 +132,7 @@ public:
         setItemDelegate(new SymbolDelegate(this));
         setUniformItemSizes(true);
         ensurePolished();
+        setFocusProxy(editor);
         const int rowHeight = std::max(34, fontMetrics().height() + 12);
         int desiredWidth = 250;
         for (const auto& entry : entries) {
@@ -223,10 +204,11 @@ QToolButton* SpecialSymbolController::button() const
 
 void SpecialSymbolController::attach(QPlainTextEdit* editor)
 {
+    editor->setFont(labelqt::ui::withSymbolFont(editor->font()));
     editor->installEventFilter(this);
+    // A proxy would propagate the tool button's NoFocus policy to the editor during polish.
     if (!m_target || editor->hasFocus()) {
         m_target = editor;
-        m_button->setFocusProxy(editor);
     }
     const auto invalidate = [this, editor] {
         if (m_target == editor)
@@ -262,7 +244,6 @@ void SpecialSymbolController::dismiss()
     auto* popup = m_popup.data();
     m_popup.clear();
     popup->setObjectName({});
-    // Hiding a widget with a focus proxy can also clear focus from the live editor.
     popup->setFocusProxy(nullptr);
     popup->hide();
     popup->deleteLater();
@@ -369,7 +350,6 @@ bool SpecialSymbolController::eventFilter(QObject* watched, QEvent* event)
     if (type == QEvent::FocusIn && !m_popup) {
         if (auto* editor = qobject_cast<QPlainTextEdit*>(watched)) {
             m_target = editor;
-            m_button->setFocusProxy(editor);
             m_composing = false;
         }
     }
