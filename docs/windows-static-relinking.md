@@ -15,7 +15,7 @@ LabelQt 源码采用 MIT 许可证发布。Windows 静态发行包会同时提�
 
 ## 配置与构建
 
-独立 EXE 和配套材料 ZIP 沿用 v0.1.0 的发布方式。在 Visual Studio 2022 x64 开发者 PowerShell
+静态版发布两个 ZIP：便携包包含独立的 `labelqt.exe`、许可声明及重链接说明，配套材料包另含 Qt 对应源码。在 Visual Studio 2022 x64 开发者 PowerShell
 中执行 `python scripts/build_windows_static.py --vcpkg C:\dev\vcpkg`。使用独立的经典模式
 vcpkg，当前工作流使用 `2026.10.16`（`9eec002df1cd109f8f104cd966a763daf9751489`）。
 重建历史版本时以该版本的 `build.json` 为准。该脚本会安装依赖、验证
@@ -78,7 +78,7 @@ gh run download "$run" -R "$repo" -n "windows-static-$sha" -D "dist/actions/$run
 (cd "dist/actions/$run" && sha256sum -c SHA256SUMS.windows)
 ```
 
-附件保留 14 天，包含独立 EXE、配套材料 ZIP 和校验文件。发布前应核对 ZIP 内 `build.json` 的
+附件保留 14 天，包含便携 ZIP、配套材料 ZIP、用于校验的原始 EXE 和校验文件。发布前应核对 ZIP 内 `build.json` 的
 `commit`、`vcpkg` 和 EXE 摘要。仅使用与正式标签对应的构建，不要将分支测试包直接作为正式附件。
 依赖安装完成后，工作流立即保存 vcpkg 二进制包和 Qt 源码，再执行应用编译及打包。
 缓存键取决于 vcpkg 提交、MSVC 版本、依赖清单及 triplet 文件。清单变化时可复用同工具链下
@@ -86,6 +86,13 @@ gh run download "$run" -R "$repo" -n "windows-static-$sha" -D "dist/actions/$run
 可跳过缓存。缺失的 Qt 源码从 Qt 归档站点获取并按固定版本的 port 校验 SHA-512。
 
 ## 验证
+
+若旧版工作流只生成了 EXE 和配套材料包，可在仓库根目录执行以下命令补打便携包，无需重编译。
+脚本会核对 EXE 和 `build.json` 中的 SHA-256，在 EXE 旁生成同名 ZIP。请保留材料包原文件名。
+
+```bash
+python scripts/build_windows_static.py --repackage dist/v1.1.0/LabelQt-v1.1.0-windows-x64-static.exe dist/v1.1.0/LabelQt-v1.1.0-windows-static-compliance.zip
+```
 
 使用 Visual Studio 的依赖工具检查最终文件：
 

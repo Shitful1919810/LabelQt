@@ -3,13 +3,16 @@
 
 import hashlib
 import io
+import json
 import tempfile
 import unittest
+import zipfile
 from pathlib import Path
 from unittest.mock import patch
 
-from build_windows_static import check_startup, qt_source, release_executable
+from build_windows_static import check_startup, package_standalone, qt_source, release_executable
 from release_packaging import (
+    QT_NOTICES,
     copy_native_dependency_licenses,
     prepare_windows_release_tree,
     write_qt_source_offer,
@@ -20,6 +23,30 @@ from windows_dependencies import WindowsDependencies
 
 
 class ReleasePackagingTests(unittest.TestCase):
+    def test_portable_zip_carries_qt_notices_with_the_matching_exe(self) -> None:
+        with tempfile.TemporaryDirectory() as work:
+            exe = Path(work) / "LabelQt-static.exe"
+            exe.write_bytes(b"static")
+            materials = Path(work) / "compliance.zip"
+            with zipfile.ZipFile(materials, "w") as archive:
+                digest = hashlib.sha256(exe.read_bytes()).hexdigest()
+                archive.writestr("compliance/build.json", json.dumps({"sha256": digest}))
+                for name in ("LICENSE.txt", "THIRD_PARTY_NOTICES.md", "QT_SOURCE_OFFER.txt",
+                             "STATIC_LINKING_NOTICE.txt", "RELINKING.md", "licenses/native/qtbase/copyright",
+                             "corresponding-source/qtbase.tar.xz"):
+                    archive.writestr("compliance/" + name, b"example")
+
+            with zipfile.ZipFile(package_standalone(exe, materials)) as portable:
+                self.assertEqual(portable.read("labelqt.exe"), b"static")
+                self.assertIn("licenses/native/qtbase/copyright", portable.namelist())
+                self.assertNotIn("corresponding-source/qtbase.tar.xz", portable.namelist())
+                for name in QT_NOTICES:
+                    original = Path(__file__).resolve().parents[1] / "LICENSES/Qt" / name
+                    self.assertEqual(portable.read("licenses/Qt/" + name), original.read_bytes())
+            exe.write_bytes(b"other")
+            with self.assertRaisesRegex(ValueError, "does not match"):
+                package_standalone(exe, materials)
+
     def test_release_executable_uses_cmake_target_not_stale_output(self) -> None:
         with tempfile.TemporaryDirectory() as work:
             build = Path(work).resolve() / "VS build"

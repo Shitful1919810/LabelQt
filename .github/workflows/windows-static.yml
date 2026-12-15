@@ -99,6 +99,7 @@ jobs:
           name: windows-static-${{ github.sha }}
           path: |
             dist/v*/LabelQt-*-windows-x64-static.exe
+            dist/v*/LabelQt-*-windows-x64-static.zip
             dist/v*/LabelQt-*-windows-static-compliance.zip
             dist/v*/SHA256SUMS.windows
           if-no-files-found: error

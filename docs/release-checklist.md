@@ -154,7 +154,8 @@ python scripts/package_windows_release.py `
   `-DLABELQT_INSTALL_OFFICIAL_AUTOMATION_SCRIPTS=OFF`，并确认发行树中不存在整个 `scripts` 目录。
 - 解压后运行 `python scripts/devtool.py release-audit <解压根目录> --kind windows-static-dir`。
 
-若某个版本改为直接发布单个静态 exe，则必须同时上传单独的静态合规材料包。材料包至少包含实际链接依赖的
+使用 Actions 产物时，发布 `windows-x64-static.zip` 便携包及 `windows-static-compliance.zip` 材料包。
+不要单独发布裸 EXE，以免丢失随包许可。材料包至少包含实际链接依赖的
 许可证、Qt 对应模块源码、构建所用 vcpkg commit/port 补丁与 triplet、构建信息、项目许可证、第三方声明和
 重链接说明。单 exe 不是省略 LGPL 合规材料的理由。
 
@@ -201,8 +202,10 @@ Linux 静态构建和 DEB 包均为实验性产物，不进入正式发布附件
 ## 发布到 GitHub
 
 - 在对应提交上创建 tag。
-- 按该版本发布矩阵上传 Windows 动态 ZIP（如提供）、Windows 静态 ZIP 或“静态 exe + 合规材料包”，以及
+- 核对 Windows 的 `licenses/Qt/`、RPM 的 `/usr/share/doc/labelqt/licenses/Qt/`、APK 的
+  `assets/licenses/Qt/` 均包含 `NOTICE.txt`、`LGPL-3.0-only.txt`、`GPL-3.0-only.txt`。
+- 按该版本发布矩阵上传 Windows 动态 ZIP（如提供）、Windows 静态便携 ZIP 及配套材料包，以及
   Linux RPM；如已生成用户手册 PDF，也作为独立附件上传。DEB 与 Linux 静态实验产物不上传为受支持附件。
-- 粘贴 release note。
+- 发布说明明确注明使用 Qt 6（LGPLv3），列出许可位置，并直接链接本版 Windows 和 Android（如提供）的对应源码及重建材料。
 - 标记 alpha/beta/pre-release 状态。
 - 发布后下载 GitHub 页面上的附件，再做一次解压运行检查。

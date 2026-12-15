@@ -10,11 +10,12 @@ import subprocess
 import tempfile
 import urllib.request
 import zipfile
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 
 from package_windows_release import create_zip
 from windows_dependencies import WindowsDependencies
 from release_packaging import (
+    QT_NOTICES,
     copy_native_dependency_licenses,
     copy_release_notices,
     copy_static_relinking_document,
@@ -89,15 +90,54 @@ def check_startup(exe: Path, version: str) -> None:
         raise RuntimeError(f"Unexpected version output: {result.stdout!r}")
 
 
+def package_standalone(exe: Path, materials: Path) -> Path:
+    """Keep the executable and notices together, without duplicating the Qt source archives."""
+    portable = exe.with_suffix(".zip")
+    if exe.suffix.lower() != ".exe" or portable.resolve() == materials.resolve():
+        raise ValueError("Expected an EXE and a separate compliance ZIP")
+    prefix = materials.stem + "/"
+    with zipfile.ZipFile(materials) as source:
+        metadata = json.loads(source.read(prefix + "build.json"))
+        if hashlib.sha256(exe.read_bytes()).hexdigest() != metadata["sha256"]:
+            raise ValueError("Executable does not match the redistribution materials")
+        documents = ("LICENSE.txt", "THIRD_PARTY_NOTICES.md", "QT_SOURCE_OFFER.txt",
+                     "STATIC_LINKING_NOTICE.txt", "RELINKING.md", "build.json")
+        with tempfile.TemporaryDirectory(dir=portable.parent) as work:
+            candidate = Path(work) / portable.name
+            with zipfile.ZipFile(candidate, "w", zipfile.ZIP_DEFLATED) as out:
+                out.write(exe, "labelqt.exe")
+                for name in documents:
+                    out.writestr(name, source.read(prefix + name))
+                for entry in source.namelist():
+                    if not entry.startswith(prefix + "licenses/") or entry.endswith("/"):
+                        continue
+                    relative = entry.removeprefix(prefix)
+                    if ".." in PurePosixPath(relative).parts or "\\" in relative:
+                        raise ValueError(f"Invalid license path: {entry}")
+                    if not relative.startswith("licenses/Qt/"):
+                        out.writestr(relative, source.read(entry))
+                # Earlier Actions artifacts lack the dedicated Qt license directory.
+                for name in QT_NOTICES:
+                    out.write(Path(__file__).resolve().parents[1] / "LICENSES/Qt" / name, f"licenses/Qt/{name}")
+            candidate.replace(portable)
+    return portable
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--vcpkg", required=True, type=Path, help="Classic vcpkg checkout")
+    inputs = parser.add_mutually_exclusive_group(required=True)
+    inputs.add_argument("--vcpkg", type=Path, help="Classic vcpkg checkout")
+    inputs.add_argument("--repackage", type=Path, nargs=2, metavar=("EXE", "COMPLIANCE_ZIP"),
+                        help="Package a previously built executable with its notices without rebuilding")
     parser.add_argument("--downloads", type=Path, help="Qt archives (default: vcpkg/downloads)")
     parser.add_argument("--ci", action="store_true", help="Clean temporary builds, fetch missing sources and test startup")
     parser.add_argument("--release-only", action="store_true", help="Build only Release dependencies and host tools")
     parser.add_argument("--phase", choices=("all", "dependencies", "package"), default="all",
                         help="Split CI at the dependency cache boundary")
     args = parser.parse_args()
+    if args.repackage:
+        print(package_standalone(*args.repackage))
+        return
     root = Path(__file__).resolve().parents[1]
     vcpkg = args.vcpkg.resolve()
     deps = WindowsDependencies(vcpkg, args.release_only)
@@ -155,9 +195,10 @@ def main() -> None:
         with zipfile.ZipFile(archive) as bundle:
             if bundle.testzip() is not None:
                 raise RuntimeError("Corrupt Windows redistribution archive")
+        portable = package_standalone(standalone, archive)
         (output / "SHA256SUMS.windows").write_text(
             "".join(f"{hashlib.sha256(path.read_bytes()).hexdigest()}  {path.name}\n"
-                    for path in (standalone, archive)), encoding="utf-8", newline="\n")
+                    for path in (standalone, portable, archive)), encoding="utf-8", newline="\n")
         print(imports, output)
 
 

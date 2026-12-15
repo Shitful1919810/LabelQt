@@ -149,6 +149,12 @@ function(labelqt_add_icons target)
     endforeach()
 endfunction()
 
+set(LABELQT_QT_NOTICES
+    "${PROJECT_SOURCE_DIR}/LICENSES/Qt/NOTICE.txt"
+    "${PROJECT_SOURCE_DIR}/LICENSES/Qt/LGPL-3.0-only.txt"
+    "${PROJECT_SOURCE_DIR}/LICENSES/Qt/GPL-3.0-only.txt"
+)
+
 if(LABELQT_BUILD_MOBILE)
     add_subdirectory(mobile)
 endif()
@@ -388,6 +394,10 @@ install(FILES
     DESTINATION "${LABELQT_INSTALL_DOCDIR}"
 )
 
+install(FILES
+    ${LABELQT_QT_NOTICES}
+    DESTINATION "${LABELQT_INSTALL_LICENSEDIR}/Qt"
+)
 install(FILES
     "${PROJECT_SOURCE_DIR}/third_party/qlementine/LICENSE"
     DESTINATION "${LABELQT_INSTALL_LICENSEDIR}"

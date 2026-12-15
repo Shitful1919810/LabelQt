@@ -588,7 +588,7 @@ def automation_validate_command(args: argparse.Namespace) -> int:
 
 
 def release_audit_command(args: argparse.Namespace) -> int:
-    from release_packaging import missing_native_licenses
+    from release_packaging import QT_NOTICES, missing_native_licenses
 
     root = args.path.resolve()
     issues: list[str] = []
@@ -619,10 +619,14 @@ def release_audit_command(args: argparse.Namespace) -> int:
             issues.append("Missing usr/bin/labelqt")
         if (root / "usr" / "share" / "labelqt" / "scripts" / "official" / "test").exists():
             issues.append("Development scripts/official/test must not be included")
-        if not (root / "usr" / "share" / "doc" / "labelqt" / "licenses").is_dir():
-            issues.append("Missing usr/share/doc/labelqt/licenses")
     else:
         raise SystemExit(f"Unknown release audit kind: {args.kind}")
+
+    docs = root / "usr/share/doc/labelqt" if args.kind == "linux-install-root" else root
+    for name in QT_NOTICES:
+        notice = docs / "licenses/Qt" / name
+        if not notice.is_file() or not notice.stat().st_size:
+            issues.append(f"Missing or empty Qt notice: {notice}")
 
     if issues:
         for issue in issues:

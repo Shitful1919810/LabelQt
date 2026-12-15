@@ -116,8 +116,19 @@ if(Qt6LinguistTools_FOUND)
         TS_FILES ${LABELQT_TRANSLATION_FILES} RESOURCE_PREFIX /i18n)
 endif()
 if(ANDROID)
+    # Stage the Android template and shared license texts outside the source tree.
+    set(package_dir "${CMAKE_CURRENT_BINARY_DIR}/android-package")
+    file(GLOB_RECURSE android_files CONFIGURE_DEPENDS RELATIVE "${PROJECT_SOURCE_DIR}/android"
+        "${PROJECT_SOURCE_DIR}/android/*")
+    foreach(file IN LISTS android_files)
+        configure_file("${PROJECT_SOURCE_DIR}/android/${file}" "${package_dir}/${file}" COPYONLY)
+    endforeach()
+    foreach(notice IN LISTS LABELQT_QT_NOTICES)
+        get_filename_component(name "${notice}" NAME)
+        configure_file("${notice}" "${package_dir}/assets/licenses/Qt/${name}" COPYONLY)
+    endforeach()
     set_target_properties(LabelQtMobile PROPERTIES
-        QT_ANDROID_PACKAGE_SOURCE_DIR "${PROJECT_SOURCE_DIR}/android"
+        QT_ANDROID_PACKAGE_SOURCE_DIR "${package_dir}"
         QT_ANDROID_PACKAGE_NAME org.labelqt.mobile
         QT_ANDROID_VERSION_NAME "${LABELQT_MOBILE_VERSION}"
         QT_ANDROID_VERSION_CODE 10100

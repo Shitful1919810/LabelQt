@@ -6,6 +6,7 @@ from pathlib import Path
 
 REQUIRED_NATIVE_LICENSE_PACKAGES = (("qtbase",), ("qtkeychain-qt6", "qtkeychain"))
 LICENSE_NAMES = {"copyright", "copying", "copying.txt", "license", "license.md", "license.txt"}
+QT_NOTICES = ("NOTICE.txt", "LGPL-3.0-only.txt", "GPL-3.0-only.txt")
 
 
 EXCLUDED_NAMES = {
@@ -106,13 +107,14 @@ def copy_release_notices(repository_root: Path, destination: Path) -> None:
         shutil.copy2(source, destination / file_name)
 
     license_files = {
+        **{f"Qt/{name}": repository_root / "LICENSES/Qt" / name for name in QT_NOTICES},
         "Qlementine-LICENSE.txt": repository_root / "third_party/qlementine/LICENSE",
         "Inter-OFL.txt": repository_root / "resources/themes/Inter-OFL.txt",
         "Lucide-LICENSE.txt": repository_root / "resources/lucide/LICENSE",
         "diff-match-patch-LICENSE.txt": repository_root / "third_party/diff-match-patch/LICENSE",
     }
     licenses_dir = destination / "licenses"
-    licenses_dir.mkdir(exist_ok=True)
+    (licenses_dir / "Qt").mkdir(parents=True, exist_ok=True)
     for target_name, source in license_files.items():
         if not source.is_file():
             raise FileNotFoundError(f"Required third-party license file is missing: {source}")
@@ -159,7 +161,8 @@ def copy_native_dependency_licenses(source: Path, destination: Path) -> int:
 def write_qt_source_offer(destination: Path, *, qt_version: str, qt_source_url: str) -> None:
     notice = f"""Qt corresponding source offer
 
-This LabelQt package distributes Qt {qt_version} libraries.
+This LabelQt package distributes Qt {qt_version} libraries under LGPLv3.
+See licenses/Qt for the Qt notice and the full LGPLv3 and GPLv3 texts.
 
 The corresponding Qt source archive for this binary release is controlled by the LabelQt project and is available at:
 {qt_source_url}

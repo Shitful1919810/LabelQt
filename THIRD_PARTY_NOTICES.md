@@ -12,7 +12,9 @@ LabelQt's own source code is licensed under the MIT License. See `LICENSE.txt`.
 - Usage: the desktop frontend links Core, Gui, Widgets and Concurrent, with Svg for icon/theme support.
   The mobile preview instead uses Qml, Quick, QuickControls2, Quick Dialogs and Svg over the shared services.
   It uses the system input method, not Qt Virtual Keyboard. Qt LinguistTools is used at build time.
-- License: Qt is available under LGPL/GPL/commercial terms depending on module and distribution model.
+- License: LabelQt uses Qt under the GNU Lesser General Public License, version 3 (LGPLv3).
+  See `LICENSES/Qt/` in the source tree, `licenses/Qt/` in desktop packages or
+  `assets/licenses/Qt/` in the APK for the Qt notice and the full LGPLv3 and GPLv3 texts.
 
 Qt source code, Qt SDK files and Qt runtime binaries are not committed to this repository. Binary releases that bundle Qt runtime files must include the required Qt license texts, module/version information and any notices required by the selected Qt license.
 

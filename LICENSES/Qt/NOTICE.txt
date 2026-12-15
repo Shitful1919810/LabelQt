@@ -1,0 +1,19 @@
+LabelQt uses Qt 6. The Qt libraries used by LabelQt are licensed under
+the GNU Lesser General Public License, version 3 (LGPLv3).
+Copyright The Qt Company Ltd. and other Qt contributors.
+
+This directory contains both license texts:
+  LGPL-3.0-only.txt  GNU Lesser General Public License, version 3
+  GPL-3.0-only.txt   GNU General Public License, version 3
+
+LabelQt's own code is licensed under MIT. LabelQt does not restrict
+modification of the Qt libraries or reverse engineering to debug such
+modifications.
+
+For Windows and Android releases that bundle Qt, obtain the matching
+Qt sources and relinking or rebuilding instructions from the platform's
+compliance ZIP on the same release page as the application:
+https://github.com/Shitful1919810/LabelQt/releases
+
+The Linux RPM uses the system's shared Qt libraries. Their corresponding
+source packages are available from the distribution providing them.
