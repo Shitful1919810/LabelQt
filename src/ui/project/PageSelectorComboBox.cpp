@@ -71,6 +71,8 @@ void drawPageText(QPainter* painter, const QRect& rect, const QString& text, con
 }
 
 class PageSelectorItemDelegate final : public QStyledItemDelegate {
+    Q_OBJECT
+
 public:
     explicit PageSelectorItemDelegate(QObject* parent = nullptr) : QStyledItemDelegate(parent) {}
 
@@ -137,12 +139,15 @@ void PageSelectorComboBox::paintEvent(QPaintEvent* event)
     QStylePainter painter(this);
     QStyleOptionComboBox option;
     initStyleOption(&option);
-    option.currentText.clear();
+    option.currentText = currentIndex() < 0 ? QString{} : QStringLiteral("%1 / %2").arg(currentIndex() + 1).arg(count());
     painter.drawComplexControl(QStyle::CC_ComboBox, option);
 
-    if (currentIndex() >= 0) {
-        const auto field = style()->subControlRect(QStyle::CC_ComboBox, &option, QStyle::SC_ComboBoxEditField, this);
-        painter.drawItemText(field, Qt::AlignCenter, palette(), isEnabled(),
-                             QStringLiteral("%1 / %2").arg(currentIndex() + 1).arg(count()), QPalette::ButtonText);
-    }
+    // Some styles draw both the indicator and the text in CE_ComboBoxLabel.
+    const auto field = style()->subControlRect(QStyle::CC_ComboBox, &option, QStyle::SC_ComboBoxEditField, this);
+    if (field.isEmpty())
+        painter.drawControl(QStyle::CE_ComboBoxLabel, option);
+    else
+        painter.drawItemText(field, Qt::AlignCenter, palette(), isEnabled(), option.currentText, QPalette::ButtonText);
 }
+
+#include "PageSelectorComboBox.moc"

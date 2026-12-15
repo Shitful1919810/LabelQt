@@ -40,10 +40,14 @@ Android 端适用于 Android 9 及以上的 ARM64 手机和平板。支持导入
 
 截图采集于 Fedora 45 KDE。移动端截图来自 Qt Quick 前端的主机构建，并非 Android 真机截屏。示例漫画[《天狗の新聞屋さん》](https://www.pixiv.net/artworks/53746064)由 **ベルの巣** 制作，首发于 2015 年 5 月 10 日。
 
+## 桌面外观
+
+Windows 默认使用 Qlementine，Linux 默认沿用系统控件风格。可在“偏好设置 → 外观”中选择 Qlementine 浅色、深色或跟随系统明暗，也可以切回系统风格。更改界面风格后，重启 LabelQt 生效。
+
 ## 环境要求
 
 - 支持 C++23 的编译器，CMake 3.25 及以上版本（使用仓库预设），Ninja 或 Visual Studio 2022。
-- 桌面端需要 Qt 6.5 及以上版本的 Core、Gui、Widgets、Concurrent 模块，以及 Qt6Keychain 和 zlib。运行测试需要 Qt Test，Release 构建还需要 Qt Svg 和 LinguistTools。
+- 桌面端需要 Qt 6.8 及以上版本的 Core、Gui、Widgets、Concurrent、Svg 模块，以及 Qt6Keychain 和 zlib。运行测试需要 Qt Test，Release 构建还需要 LinguistTools。
 - libarchive 3.6 及以上版本。桌面端可选，用于图校时读取压缩包；移动端必需。
 - 开发和打包脚本需要 Python 3.10 及以上版本。常规桌面编辑功能不依赖 Python。
 
@@ -51,7 +55,7 @@ Android 端适用于 Android 9 及以上的 ARM64 手机和平板。支持导入
 
 ### 获取源码和子模块
 
-项目通过 Git 子模块引入 `diff-match-patch`。首次获取源码时，请递归克隆仓库：
+项目通过 Git 子模块引入 `diff-match-patch` 和桌面端使用的 `Qlementine`。首次获取源码时，请递归克隆仓库：
 
 ```bash
 git clone --recurse-submodules https://github.com/Shitful1919810/LabelQt.git

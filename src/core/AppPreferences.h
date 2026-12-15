@@ -16,6 +16,13 @@ namespace labelqt::core {
 
 inline constexpr int defaultMarkerTextBubbleMaxLineCharacters = 18;
 
+enum class ApplicationStyle { System, Qlementine, QlementineLight, QlementineDark };
+#ifdef Q_OS_WIN
+inline constexpr auto defaultApplicationStyle = ApplicationStyle::Qlementine;
+#else
+inline constexpr auto defaultApplicationStyle = ApplicationStyle::System;
+#endif
+
 enum class AppPreferenceWarningType {
     FileNotReadable,
     InvalidJson,
@@ -80,7 +87,6 @@ enum class AppPreferenceWarningType {
     SearchShortcutConflict,
     AppearanceNotObject,
     AppearanceStyleWrongType,
-    AppearanceThemeWrongType,
     AppearanceLanguageWrongType,
     AutomationNotObject,
     AutomationShowRunLogWrongType,
@@ -132,8 +138,7 @@ struct AppPreferencesValues {
     double markerTextBubbleOpacity{0.85};
     int markerTextBubbleMaxLineCharacters{defaultMarkerTextBubbleMaxLineCharacters};
     double canvasLabelTextEditorOpacity{0.75};
-    QString applicationStyle;
-    QString applicationTheme;
+    ApplicationStyle applicationStyle{defaultApplicationStyle};
     QString applicationLanguage;
     TextDiffCleanupMode textDiffCleanupMode{TextDiffCleanupMode::Auto};
     bool showAutomationRunLog{false};
@@ -193,8 +198,7 @@ public:
     double markerTextBubbleOpacity() const noexcept;
     int markerTextBubbleMaxLineCharacters() const noexcept;
     double canvasLabelTextEditorOpacity() const noexcept;
-    QString applicationStyle() const;
-    QString applicationTheme() const;
+    ApplicationStyle applicationStyle() const noexcept;
     QString applicationLanguage() const;
     TextDiffCleanupMode textDiffCleanupMode() const noexcept;
     bool showAutomationRunLog() const noexcept;

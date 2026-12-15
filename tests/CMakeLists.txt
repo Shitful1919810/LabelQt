@@ -54,19 +54,10 @@ if(NOT LABELQT_BUILD_DESKTOP)
     return()
 endif()
 
-find_package(Qt6 6.5 REQUIRED COMPONENTS Test)
+find_package(Qt6 6.8 REQUIRED COMPONENTS Test)
 
-qt_add_resources(LABELQT_TEST_RESOURCE_SOURCES
-    "${CMAKE_CURRENT_SOURCE_DIR}/../resources/themes/breeze/breeze.qrc"
-)
-
-# Compile resources into the test executables so static archive extraction cannot omit them.
 add_library(LabelQtTestSupport INTERFACE)
-target_sources(LabelQtTestSupport INTERFACE ${LABELQT_TEST_RESOURCE_SOURCES})
-target_link_libraries(LabelQtTestSupport INTERFACE LabelQtDesktop Qt6::Test)
-if(TARGET Qt6::Svg)
-    target_link_libraries(LabelQtTestSupport INTERFACE Qt6::Svg)
-endif()
+target_link_libraries(LabelQtTestSupport INTERFACE LabelQtDesktop Qt6::Test Qt6::Svg)
 
 qt_add_executable(LabelQtTests LabelTests.cpp)
 target_sources(LabelQtTests PRIVATE
@@ -109,7 +100,7 @@ labelqt_enable_warnings(ProductWorkflowTests)
 add_test(NAME ProductWorkflowTests COMMAND $<TARGET_FILE:ProductWorkflowTests>)
 set_tests_properties(ProductWorkflowTests PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 
-foreach(test_name IN ITEMS PreferenceStoreTests RecordStorageTests ResourceUiTests UiInteractionTests ImageReviewTests ReviewRoundTests PersistenceReviewTests AutomationCommandTests)
+foreach(test_name IN ITEMS DesktopAppearanceTests PreferenceStoreTests RecordStorageTests ResourceUiTests UiInteractionTests ImageReviewTests ReviewRoundTests PersistenceReviewTests AutomationCommandTests)
     qt_add_executable(${test_name} ${test_name}.cpp)
     target_link_libraries(${test_name} PRIVATE LabelQtTestSupport)
     target_compile_definitions(${test_name} PRIVATE LABELQT_SOURCE_DIR="${CMAKE_SOURCE_DIR}")
@@ -117,6 +108,9 @@ foreach(test_name IN ITEMS PreferenceStoreTests RecordStorageTests ResourceUiTes
     add_test(NAME ${test_name} COMMAND $<TARGET_FILE:${test_name}>)
     set_tests_properties(${test_name} PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen" TIMEOUT 120)
 endforeach()
+
+add_test(NAME DesktopDarkAppearanceTests COMMAND $<TARGET_FILE:DesktopAppearanceTests>)
+set_tests_properties(DesktopDarkAppearanceTests PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen;LABELQT_TEST_DARK=1" TIMEOUT 120)
 
 add_test(NAME LabelQtTests COMMAND $<TARGET_FILE:LabelQtTests>)
 set_tests_properties(LabelQtTests PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")

@@ -23,7 +23,6 @@ option(LABELQT_BUILD_DESKTOP "Build the Qt Widgets desktop frontend" ${LABELQT_D
 option(LABELQT_BUILD_MOBILE "Build the Qt Quick mobile frontend" ${LABELQT_MOBILE_DEFAULT})
 option(LABELQT_DESKTOP_ARCHIVES "Enable desktop image review archives when libarchive is available" ON)
 option(LABELQT_ENABLE_TESTS "Build tests" ON)
-option(LABELQT_REQUIRE_QT_SVG "Fail configure when Qt Svg is unavailable" OFF)
 option(LABELQT_REQUIRE_LINGUIST_TOOLS "Fail configure when Qt LinguistTools is unavailable" OFF)
 option(LABELQT_ENABLE_WINDOWS_STATIC_RELEASE
     "Build the official Windows release target against a fully static Qt dependency set."
@@ -68,6 +67,23 @@ if(LABELQT_ENABLE_WINDOWS_STATIC_RELEASE)
             MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>"
         )
     endif()
+endif()
+
+if(LABELQT_BUILD_DESKTOP)
+    if(NOT EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/third_party/qlementine/CMakeLists.txt")
+        message(FATAL_ERROR "Missing Qlementine. Run git submodule update --init --recursive.")
+    endif()
+    # Keep upstream build options local. Only link the static style, not its plugin or demos.
+    function(labelqt_add_qlementine)
+        set(BUILD_SHARED_LIBS OFF)
+        add_subdirectory(third_party/qlementine EXCLUDE_FROM_ALL)
+        set_target_properties(qlementine PROPERTIES POSITION_INDEPENDENT_CODE ON)
+        target_compile_options(qlementine PRIVATE
+            $<$<CXX_COMPILER_ID:MSVC>:/WX->
+            $<$<NOT:$<CXX_COMPILER_ID:MSVC>>:-Wno-error>
+        )
+    endfunction()
+    labelqt_add_qlementine()
 endif()
 
 add_subdirectory(src)

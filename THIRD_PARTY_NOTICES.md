@@ -70,22 +70,15 @@ and the corresponding BSD notices. They contain public upstream test data, not u
 - Windows binary packages must include the exact linked triplet's zlib license and version among native notices.
   Static builds must link the static library. Linux packages use their system library dependency.
 
-## BreezeStyleSheets
+## Qlementine (desktop only)
 
-- Source: <https://github.com/Alexhuszagh/BreezeStyleSheets>
-- Bundled path: `resources/themes/breeze`
-- License: MIT
-- Local license file: `resources/themes/breeze/LICENSE.md`
-
-The bundled stylesheets provide Breeze-like Qt Widgets themes. The resource directory is committed to this repository, so keep the local license file when updating these assets.
-
-## Material UI / Material Design Icons
-
-- Bundled path: `resources/themes/breeze`
-- License: Apache License 2.0
-- Local license file: `resources/themes/breeze/MaterialUi.LICENSE`
-
-Some SVG assets included with BreezeStyleSheets carry the Apache License 2.0 notice.
+LabelQt links [Qlementine 1.6.0](https://github.com/oclero/qlementine/tree/v1.6.0)
+from `third_party/qlementine` (MIT, Copyright 2022 Olivier Cléro).
+Its resources include Inter and Inter Display (Copyright 2016 The Inter Project Authors,
+SIL Open Font License 1.1) and Roboto Mono (Copyright 2015 The Roboto Mono Project Authors,
+https://github.com/googlefonts/robotomono, Apache License 2.0).
+Desktop packages include `licenses/Qlementine-LICENSE.txt`, `licenses/Inter-OFL.txt` and
+the Apache 2.0 text shared with diff-match-patch in `licenses/diff-match-patch-LICENSE.txt`.
 
 ## diff-match-patch
 
@@ -102,8 +95,8 @@ The dependency is tracked as a Git submodule. Keep the submodule license file av
 
 Release packages should include third-party license texts under a `licenses/` directory:
 
-- `licenses/BreezeStyleSheets-LICENSE.md`
-- `licenses/MaterialUi-LICENSE.txt`
+- `licenses/Qlementine-LICENSE.txt`
+- `licenses/Inter-OFL.txt`
 - `licenses/Lucide-LICENSE.txt`
 - `licenses/diff-match-patch-LICENSE.txt`
 

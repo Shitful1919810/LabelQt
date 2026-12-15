@@ -7,7 +7,7 @@ LabelQt 源码采用 MIT 许可证发布。Windows 静态发行包会同时提�
 
 ## 准备源码
 
-1. 从该发行版本对应的 Git tag 获取 LabelQt 完整源码，并初始化 `third_party/diff-match-patch` 子模块。
+1. 从该发行版本对应的 Git tag 获取 LabelQt 完整源码，执行 `git submodule update --init --recursive` 初始化 diff-match-patch 和 Qlementine。
 2. 从随包 `STATIC_LINKING_NOTICE.txt` 记录的地址获取该版本使用的 Qt 对应源码。
 3. 准备与发行说明一致的 Visual Studio 2022、CMake 和静态依赖。使用 vcpkg 时，应检出发行记录指定的
    vcpkg baseline，并使用 `build.json` 指定的目标和主机 triplet。

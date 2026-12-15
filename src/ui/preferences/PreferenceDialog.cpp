@@ -6,7 +6,6 @@
 #include "ui/automation/AutomationShortcutEditorWidget.h"
 #include "ui/preferences/GroupStyleEditorWidget.h"
 #include "ui/preferences/PreferenceDialogWidgets.h"
-#include "ui/widgets/ThemeManager.h"
 
 #include <QCheckBox>
 #include <QComboBox>
@@ -35,7 +34,6 @@
 #include <QSpinBox>
 #include <QStackedWidget>
 #include <QStyle>
-#include <QStyleFactory>
 #include <QTableWidget>
 #include <QToolButton>
 #include <QUrl>
@@ -47,30 +45,6 @@
 
 namespace {
 using namespace labelqt::ui::PreferenceDialogWidgets;
-
-QString comboBoxDataOrText(const QComboBox* comboBox)
-{
-    if (comboBox == nullptr) {
-        return {};
-    }
-
-    if (comboBox->currentIndex() >= 0 && comboBox->currentText() == comboBox->itemText(comboBox->currentIndex())) {
-        return comboBox->currentData().toString();
-    }
-
-    return comboBox->currentText().trimmed();
-}
-
-QString themeDisplayName(const QString& themeName)
-{
-    if (themeName == QStringLiteral("breezeDark")) {
-        return PreferenceDialog::tr("Breeze Dark");
-    }
-    if (themeName == QStringLiteral("breezeLight")) {
-        return PreferenceDialog::tr("Breeze Light");
-    }
-    return themeName;
-}
 
 std::optional<QFont> chooseFontWithQtDialog(QWidget* parent, const QFont& initialFont, const QString& title)
 {
@@ -353,20 +327,19 @@ QWidget* PreferenceDialog::createAppearancePage(QWidget* parent)
     auto* appearancePage = createScrolledFormPage(parent, appearanceLayout);
 
     m_applicationStyleComboBox = new QComboBox(appearancePage);
-    m_applicationStyleComboBox->setEditable(true);
-    m_applicationStyleComboBox->addItem(tr("Use system default"), QString());
-    const QStringList availableStyles = QStyleFactory::keys();
-    for (const QString& styleName : availableStyles) {
-        m_applicationStyleComboBox->addItem(styleName, styleName);
-    }
-    m_applicationThemeComboBox = new QComboBox(appearancePage);
-    m_applicationThemeComboBox->addItem(tr("Use no application theme"), QString());
-    for (const QString& themeName : labelqt::ui::availableApplicationThemes()) {
-        m_applicationThemeComboBox->addItem(themeDisplayName(themeName), themeName);
-    }
-
-    appearanceLayout->addRow(tr("Qt widget style"), m_applicationStyleComboBox);
-    appearanceLayout->addRow(tr("Breeze stylesheet theme"), m_applicationThemeComboBox);
+    m_applicationStyleComboBox->setObjectName("applicationStyle");
+    using labelqt::core::ApplicationStyle;
+    auto addStyle = [this](const QString& name, ApplicationStyle style) {
+        m_applicationStyleComboBox->addItem(name, QVariant::fromValue(style));
+    };
+    addStyle(tr("Use system default"), ApplicationStyle::System);
+    addStyle(tr("Qlementine (system colors)"), ApplicationStyle::Qlementine);
+    addStyle(tr("Qlementine Light"), ApplicationStyle::QlementineLight);
+    addStyle(tr("Qlementine Dark"), ApplicationStyle::QlementineDark);
+    appearanceLayout->addRow(tr("Interface style"), m_applicationStyleComboBox);
+    auto* restartHint = new QLabel(tr("Style changes take effect after restarting LabelQt."), appearancePage);
+    restartHint->setWordWrap(true);
+    appearanceLayout->addRow(restartHint);
     return appearancePage;
 }
 
@@ -570,7 +543,6 @@ void PreferenceDialog::connectPreferenceChangeSignals()
     connect(m_markerDiameterSpinBox, &QDoubleSpinBox::valueChanged, this, &PreferenceDialog::updateJsonPreview);
     connect(m_markerFontSpinBox, &QDoubleSpinBox::valueChanged, this, &PreferenceDialog::updateJsonPreview);
     connect(m_applicationStyleComboBox, &QComboBox::currentTextChanged, this, &PreferenceDialog::updateJsonPreview);
-    connect(m_applicationThemeComboBox, &QComboBox::currentIndexChanged, this, &PreferenceDialog::updateJsonPreview);
     connect(m_applicationLanguageComboBox, &QComboBox::currentIndexChanged, this, &PreferenceDialog::updateJsonPreview);
     connect(m_textDiffCleanupComboBox, &QComboBox::currentIndexChanged, this, &PreferenceDialog::updateJsonPreview);
     connect(m_automationPythonCommandEdit, &QLineEdit::textChanged, this, &PreferenceDialog::updateJsonPreview);
@@ -647,16 +619,8 @@ void PreferenceDialog::loadPreferences(const labelqt::core::AppPreferences& pref
     m_loadingPreferences = true;
     m_markerDiameterSpinBox->setValue(preferences.labelMarkerDiameterPixels());
     m_markerFontSpinBox->setValue(preferences.labelMarkerFontPointSize());
-    const QString applicationStyle = preferences.applicationStyle();
-    if (applicationStyle.isEmpty()) {
-        m_applicationStyleComboBox->setCurrentIndex(0);
-    }
-    else {
-        m_applicationStyleComboBox->setCurrentText(applicationStyle);
-    }
-    const QString applicationTheme = preferences.applicationTheme();
-    const int themeIndex = m_applicationThemeComboBox->findData(applicationTheme);
-    m_applicationThemeComboBox->setCurrentIndex(themeIndex >= 0 ? themeIndex : 0);
+    m_applicationStyleComboBox->setCurrentIndex(
+        m_applicationStyleComboBox->findData(QVariant::fromValue(preferences.applicationStyle())));
     const QString applicationLanguage = preferences.applicationLanguage();
     const int languageIndex = m_applicationLanguageComboBox->findData(applicationLanguage);
     m_applicationLanguageComboBox->setCurrentIndex(languageIndex >= 0 ? languageIndex : 0);
@@ -770,10 +734,9 @@ labelqt::core::AppPreferences PreferenceDialog::preferencesFromUi() const
     values.markerTextBubbleMaxLineCharacters = m_markerTextBubbleMaxLineCharactersSpinBox->value();
     values.markerTextBubbleOpacity = m_markerTextBubbleOpacitySlider->value() / 100.0;
     values.canvasLabelTextEditorOpacity = m_canvasLabelTextEditorOpacitySlider->value() / 100.0;
-    values.applicationStyle = comboBoxDataOrText(m_applicationStyleComboBox);
-    values.applicationTheme = comboBoxDataOrText(m_applicationThemeComboBox);
-    values.applicationLanguage = comboBoxDataOrText(m_applicationLanguageComboBox);
-    const QString cleanup = comboBoxDataOrText(m_textDiffCleanupComboBox);
+    values.applicationStyle = m_applicationStyleComboBox->currentData().value<labelqt::core::ApplicationStyle>();
+    values.applicationLanguage = m_applicationLanguageComboBox->currentData().toString();
+    const QString cleanup = m_textDiffCleanupComboBox->currentData().toString();
     values.textDiffCleanupMode = cleanup == QStringLiteral("semantic") ? labelqt::core::TextDiffCleanupMode::Semantic
                                  : cleanup == QStringLiteral("raw")    ? labelqt::core::TextDiffCleanupMode::Raw
                                                                        : labelqt::core::TextDiffCleanupMode::Auto;

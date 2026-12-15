@@ -1,6 +1,5 @@
 #include "core/AppPreferences.h"
 
-#include "core/ApplicationTheme.h"
 #include "core/RuntimePaths.h"
 
 #include <QByteArray>
@@ -283,6 +282,44 @@ QString modifiersToString(Qt::KeyboardModifiers modifiers)
     return parts.join(QLatin1Char('+'));
 }
 
+ApplicationStyle readApplicationStyle(const QJsonObject& appearance, QVector<AppPreferenceWarning>& warnings)
+{
+    const auto value = appearance.value(QStringLiteral("style"));
+    if (!value.isUndefined() && !value.isString())
+        warnings.append(makeWarning(AppPreferenceWarningType::AppearanceStyleWrongType, QStringLiteral("appearance.style")));
+
+    const auto style = value.toString().trimmed();
+    if (style == QStringLiteral("Qlementine"))
+        return ApplicationStyle::Qlementine;
+    if (style == QStringLiteral("Qlementine Light"))
+        return ApplicationStyle::QlementineLight;
+    if (style == QStringLiteral("Qlementine Dark"))
+        return ApplicationStyle::QlementineDark;
+
+    // Legacy configurations stored a stylesheet separately from the Qt style plugin.
+    const auto theme = appearance.value(QStringLiteral("theme")).toString().trimmed();
+    if (theme == QStringLiteral("breezeLight"))
+        return ApplicationStyle::QlementineLight;
+    if (theme == QStringLiteral("breezeDark"))
+        return ApplicationStyle::QlementineDark;
+    return style == QStringLiteral("system") ? ApplicationStyle::System : defaultApplicationStyle;
+}
+
+QString applicationStyleName(ApplicationStyle style)
+{
+    switch (style) {
+    case ApplicationStyle::System:
+        return QStringLiteral("system");
+    case ApplicationStyle::Qlementine:
+        return QStringLiteral("Qlementine");
+    case ApplicationStyle::QlementineLight:
+        return QStringLiteral("Qlementine Light");
+    case ApplicationStyle::QlementineDark:
+        return QStringLiteral("Qlementine Dark");
+    }
+    return {};
+}
+
 QString markerShapeToString(MarkerShape markerShape)
 {
     return markerShape == MarkerShape::Square ? QStringLiteral("square") : QStringLiteral("circle");
@@ -563,35 +600,7 @@ AppPreferencesLoadResult AppPreferences::loadFromDocument(const QJsonDocument& d
             warnings.append(makeWarning(AppPreferenceWarningType::AppearanceNotObject));
         }
         else {
-            const QJsonValue styleValue = appearanceValue.toObject().value(QStringLiteral("style"));
-            if (!styleValue.isUndefined()) {
-                if (styleValue.isString()) {
-                    preferences.m_values.applicationStyle = styleValue.toString().trimmed();
-                }
-                else {
-                    warnings.append(makeWarning(AppPreferenceWarningType::AppearanceStyleWrongType,
-                                                QStringLiteral("appearance.style")));
-                }
-            }
-
-            const QJsonValue themeValue = appearanceValue.toObject().value(QStringLiteral("theme"));
-            if (!themeValue.isUndefined()) {
-                if (themeValue.isString()) {
-                    const QString applicationTheme = themeValue.toString().trimmed();
-                    if (isBuiltInApplicationTheme(applicationTheme)) {
-                        preferences.m_values.applicationTheme = applicationTheme;
-                    }
-                    else {
-                        warnings.append(makeWarning(AppPreferenceWarningType::AppearanceThemeWrongType,
-                                                    QStringLiteral("appearance.theme")));
-                    }
-                }
-                else {
-                    warnings.append(makeWarning(AppPreferenceWarningType::AppearanceThemeWrongType,
-                                                QStringLiteral("appearance.theme")));
-                }
-            }
-
+            preferences.m_values.applicationStyle = readApplicationStyle(appearanceValue.toObject(), warnings);
             const QJsonValue languageValue = appearanceValue.toObject().value(QStringLiteral("language"));
             if (!languageValue.isUndefined()) {
                 if (languageValue.isString()) {
@@ -946,8 +955,7 @@ AppPreferencesLoadResult AppPreferences::loadFromJson(const QByteArray& json)
 QJsonDocument AppPreferences::toJsonDocument() const
 {
     QJsonObject appearance;
-    appearance.insert(QStringLiteral("style"), m_values.applicationStyle);
-    appearance.insert(QStringLiteral("theme"), m_values.applicationTheme);
+    appearance.insert(QStringLiteral("style"), applicationStyleName(m_values.applicationStyle));
     appearance.insert(QStringLiteral("language"), m_values.applicationLanguage);
 
     QJsonObject automation;
@@ -1078,14 +1086,9 @@ double AppPreferences::canvasLabelTextEditorOpacity() const noexcept
     return m_values.canvasLabelTextEditorOpacity;
 }
 
-QString AppPreferences::applicationStyle() const
+ApplicationStyle AppPreferences::applicationStyle() const noexcept
 {
     return m_values.applicationStyle;
-}
-
-QString AppPreferences::applicationTheme() const
-{
-    return m_values.applicationTheme;
 }
 
 QString AppPreferences::applicationLanguage() const

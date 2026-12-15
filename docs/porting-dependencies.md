@@ -29,11 +29,13 @@ Windows 发布需核对实际静态或动态依赖及相应许可材料；不要
 
 - CMake 3.24 或更新版本。
 - 支持 C++23 的编译器。
-- Qt 6.5 或更新版本：
+- Qt 6.8 或更新版本：
   - `Core`
   - `Gui`
   - `Widgets`
   - `Concurrent`
+  - `Svg`
+- Qlementine：使用 `third_party/qlementine` 子模块固定的版本，静态链接到桌面端，无需单独安装样式插件。移动端不依赖此库。
 - QtKeychain。
 - zlib 开发包（`ZLIB::ZLIB`）：工程元数据使用其流式解压 API 限制实际输出大小，而不是直接使用
   无输出上限的 `qUncompress()`。兼容 zlib ABI 的 zlib-ng 也可使用。
@@ -58,11 +60,7 @@ ctest --preset linux-debug
 
 ## C++ 可选依赖
 
-- Qt Svg：可用时会链接，用于更完整地显示内置 Breeze 主题中的 SVG 图标。项目应能在没有 Qt Svg 时构建。
-- Qt LinguistTools：构建翻译资源时使用。`.ts` 文件在 `translations/`，`.qm` 会通过 Qt 资源编进程序。
-
-日常 debug 构建仍允许缺少可选增强依赖；正式 Windows 与 Linux release presets 会强制要求 Qt Svg、
-Qt LinguistTools，避免同一版本因构建机器差异而缺少主题图标或翻译。
+- Qt LinguistTools：构建翻译资源时使用。正式 Windows 与 Linux Release 预设要求安装。`.ts` 文件在 `translations/`，`.qm` 会通过 Qt 资源编进程序。
 - Qt Test：测试目标使用，普通运行不需要。
 
 Qt Concurrent 目前用于把外部工程对比中的页面匹配和 diff 计算放到后台线程，避免大图工程比较时主界面无响应。图片加载缓存仍使用项目自己的 `ImagePageCache`。
@@ -224,7 +222,7 @@ cmake --build --preset linux-debug --target release_translations
 LabelQt 源码使用仓库根目录 `LICENSE.txt` 的 MIT 许可证。第三方内容分三类：
 
 - 链接或运行时依赖：Qt、QtKeychain 等，发布二进制时需要带对应第三方声明。
-- 仓库内置资源：BreezeStyleSheets 位于 `resources/themes/breeze`，本地保留 MIT 和 Apache 2.0 声明。
+- 桌面端发布时应包含 Qlementine 及内嵌字体的许可文本，见 `THIRD_PARTY_NOTICES.md`。
 - 用户运行时安装/调用的脚本依赖和服务：PaddleOCR、manga-ocr、Pillow、Transformers、DeepSeek API 等，不随 C++ 主程序一起编译进二进制；用户或发行包如果选择捆绑这些依赖，应另行遵守其许可证和服务条款。
 
 本项目兼容经典 LabelPlus `.txt` 格式，并在产品方向、基础工作流和 OCR 后处理思路上参考过原 LabelMinus WPF 项目，但当前分支是 C++/Qt 独立实现，不包含原 WPF 项目源码。

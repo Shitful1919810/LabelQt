@@ -71,7 +71,6 @@ src/ui/widgets            可复用小控件、主题、对话框窗口标志等
 - `LabelPlusDocument`：经典 LabelPlus `.txt` 工程格式的解析和保存。格式兼容逻辑应集中在这里，不要在 UI 中拼接工程文本。
 - `AtomicFileWriter`：可靠的原子字节写入入口，不负责具体文件格式。工程、HTML 和偏好保存必须校验最终提交成功。
 - `AppPreferences`：`preference.json` 的类型化读取、默认值、序列化和诊断警告。`AppPreferencesValues` 是唯一内置默认值来源，随附 JSON 由测试校验一致。偏好缺失、JSON 损坏或类型错误时应回退到内置默认值并返回警告。
-- `ApplicationTheme`：内置 Breeze 样式表主题注册。
 - `TranslationManager`：发现和加载 `labelqt_*.qm` 翻译资源。
 - `UndoStack`：对 Qt `QUndoStack` / `QUndoCommand` 的薄包装，项目内可逆编辑都应通过它进入撤销/重做系统。
 
@@ -180,7 +179,7 @@ src/ui/widgets            可复用小控件、主题、对话框窗口标志等
 源尺寸未知或超限只拒绝预览，不删除候选或禁止选择来源。主界面仍使用默认全分辨率加载，两种策略共用解码和文件版本验证，UI 不自行读取 / 解码图片。
 - `GroupFilterComboBox`：右上角分组多选筛选。
 - `PreferenceDialog`：偏好设置窗口，负责左侧分类导航、右侧页面栈和偏好 JSON 读写协调。复杂子页的表格逻辑应放到 `GroupStyleEditorWidget`、`AutomationShortcutEditorWidget` 或 `PreferenceDialogWidgets`。
-- `ThemeManager`：加载和应用内置 Breeze 样式表。
+- `ThemeManager`：在创建窗口前选择桌面控件风格，选择系统默认时保留平台样式。Qlementine 适配层保留 Qt 的多行列表布局和模型颜色。
 - `ViewportFittedTableColumns`：让表格列宽跟随 viewport，并避免水平滚动条和末列拖动抖动。
 - `DialogWindowUtils`：跨平台统一处理可最大化对话框的窗口标志。
 
@@ -332,8 +331,7 @@ LabelQt 会把自身需要随工程流转的内部元数据写入 LabelPlus comm
 
 当前主要偏好：
 
-- `appearance.style`：Qt 控件风格。空值表示系统默认，候选值来自 `QStyleFactory::keys()`。
-- `appearance.theme`：内置 Breeze QSS 主题。空值表示不使用应用样式表，目前暴露 `breezeDark` 和 `breezeLight`。
+- `appearance.style`：`system` 为系统风格，`Qlementine` 在启动时读取系统明暗，也可指定 `Qlementine Light` 或 `Qlementine Dark`。空值和旧插件名使用平台默认值（Windows 为 Qlementine，其他平台为系统风格）。旧 `appearance.theme` 的深浅色在读取时迁移，保存时只写新字段。更改界面风格需重启。
 - `appearance.language`：界面语言。空值表示跟随系统；语言变更需要重启生效。
 - `automation.showRunLog`：是否显示自动化 stdout/stderr 日志窗口。
 - `automation.python.command` / `arguments` / `autoInstallRequirements` / `pipIndexUrl`：自动化 Python 解释器和依赖安装设置。
@@ -420,17 +418,15 @@ LabelQt 会把自身需要随工程流转的内部元数据写入 LabelPlus comm
 
 主程序当前硬依赖：
 
-- Qt 6 `Core`、`Gui`、`Widgets`、`Concurrent`
+- Qt 6.8+ `Core`、`Gui`、`Widgets`、`Concurrent`、`Svg`
+- Qlementine（桌面端静态链接，许可和内嵌字体见 `THIRD_PARTY_NOTICES.md`）
 - QtKeychain
 
 增强或可选依赖：
 
-- Qt Svg：可用时链接，让内置 Breeze SVG 图标显示更完整。
 - Qt LinguistTools：构建翻译资源时使用。
 - Python 3：运行自动化脚本时需要，主程序本体不嵌入 Python。
 
 项目应保持在 LGPL 兼容的 Qt 模块范围内，除非明确决定改变发布策略。不要引入 Qt GPL-only 模块，除非已经记录许可影响并获得项目决策。
 
-发布源码仓库时不要提交 Qt SDK、Qt 源码或 Qt 运行时二进制文件。发布二进制包时，需要提供 Qt、QtKeychain、BreezeStyleSheets 以及随包脚本/资源的第三方声明。正式二进制发布矩阵为 Windows 动态版、通过专项许可与重链接审查的 Windows 静态版，以及 Linux RPM。Linux 静态构建和 DEB 包仅为实验性方向，不作为受支持的正式发行产物。
-
-仓库内置 BreezeStyleSheets 资源位于 `resources/themes/breeze`，保留了上游 MIT 与 Apache 2.0 声明。更新这些资源时必须同步 `THIRD_PARTY_NOTICES.md` 和本地许可证文件。
+发布源码仓库时不要提交 Qt SDK、Qt 源码或 Qt 运行时二进制文件。发布二进制包时，需要提供 Qt、QtKeychain、Qlementine 以及随包脚本/资源的第三方声明。正式二进制发布矩阵为 Windows 动态版、通过专项许可与重链接审查的 Windows 静态版，以及 Linux RPM。Linux 静态构建和 DEB 包仅为实验性方向，不作为受支持的正式发行产物。

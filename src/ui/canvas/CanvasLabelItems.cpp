@@ -1,5 +1,6 @@
 #include "ui/canvas/CanvasLabelItems.h"
 
+#include <QAbstractTextDocumentLayout>
 #include <QApplication>
 #include <QPainter>
 #include <QPalette>
@@ -189,7 +190,9 @@ void CanvasLabelTextBubbleItem::paint(QPainter* painter, const QStyleOptionGraph
 
     painter->save();
     painter->translate(boundingRect().topLeft() + QPointF(8.0, 6.0));
-    m_document.drawContents(painter);
+    QAbstractTextDocumentLayout::PaintContext context;
+    context.palette.setColor(QPalette::Text, palette.color(QPalette::ToolTipText));
+    m_document.documentLayout()->draw(painter, context);
     painter->restore();
 }
 

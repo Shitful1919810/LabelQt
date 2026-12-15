@@ -1,11 +1,11 @@
 #pragma once
 
-#include <QString>
-#include <QStringList>
+namespace labelqt::core {
+enum class ApplicationStyle;
+}
 
 namespace labelqt::ui {
 
-QStringList availableApplicationThemes();
-bool applyApplicationTheme(const QString& themeName);
+void initializeAppearance(core::ApplicationStyle style);
 
 } // namespace labelqt::ui

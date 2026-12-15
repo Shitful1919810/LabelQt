@@ -1530,11 +1530,6 @@ Last error: %1</translation>
         <translation type="vanished">Image references updated.</translation>
     </message>
     <message>
-        <location filename="../src/ui/MainWindow.cpp" line="3177"/>
-        <source>%1 must name a built-in theme; using no application theme.</source>
-        <translation>%1 must name a built-in theme; using no application theme.</translation>
-    </message>
-    <message>
         <location filename="../src/ui/MainWindow.cpp" line="3179"/>
         <source>%1 must be a string; using the system language.</source>
         <translation>%1 must be a string; using the system language.</translation>
@@ -2308,34 +2303,29 @@ Labels: %4</translation>
         <translation>Default marker font size</translation>
     </message>
     <message>
+        <source>Qlementine (system colors)</source>
+        <translation>Qlementine (system colors)</translation>
+    </message>
+    <message>
+        <source>Qlementine Light</source>
+        <translation>Qlementine Light</translation>
+    </message>
+    <message>
+        <source>Qlementine Dark</source>
+        <translation>Qlementine Dark</translation>
+    </message>
+    <message>
+        <source>Style changes take effect after restarting LabelQt.</source>
+        <translation>Style changes take effect after restarting LabelQt.</translation>
+    </message>
+    <message>
         <location filename="../src/ui/preferences/PreferenceDialog.cpp" line="277"/>
         <source>Use system default</source>
         <translation>Use system default</translation>
     </message>
     <message>
-        <location filename="../src/ui/preferences/PreferenceDialog.cpp" line="288"/>
-        <source>Qt widget style</source>
-        <translation>Qt widget style</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/preferences/PreferenceDialog.cpp" line="283"/>
-        <source>Use no application theme</source>
-        <translation>Use no application theme</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/preferences/PreferenceDialog.cpp" line="65"/>
-        <source>Breeze Dark</source>
-        <translation>Breeze Dark</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/preferences/PreferenceDialog.cpp" line="68"/>
-        <source>Breeze Light</source>
-        <translation>Breeze Light</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/preferences/PreferenceDialog.cpp" line="289"/>
-        <source>Breeze stylesheet theme</source>
-        <translation>Breeze stylesheet theme</translation>
+        <source>Interface style</source>
+        <translation>Interface style</translation>
     </message>
     <message>
         <location filename="../src/ui/preferences/PreferenceDialog.cpp" line="254"/>

@@ -2,7 +2,6 @@
 #include "ui/imagereview/ReviewCanvas.h"
 #include "ui/imagereview/ReviewIssuePanel.h"
 #include "ui/widgets/GroupFilterComboBox.h"
-#include "ui/widgets/ThemeManager.h"
 #include <QProcess>
 #include <QStandardPaths>
 #ifdef LABELQT_DESKTOP_ARCHIVES
@@ -583,9 +582,9 @@ private slots:
     void sidebarAndTheme()
     {
         QTemporaryDir directory;
-        const auto oldStyle = qApp->styleSheet();
-        const auto restore = qScopeGuard([&] { qApp->setStyleSheet(oldStyle); });
-        QVERIFY(labelqt::ui::applyApplicationTheme("breezeDark"));
+        const auto previous = qApp->palette();
+        const auto restore = qScopeGuard([&] { qApp->setPalette(previous); });
+        qApp->setPalette(QPalette(QColor("#282c34")));
         ImageReviewWindow window({});
         window.resize(980, 660);
         window.show();

@@ -52,30 +52,6 @@ CanvasBottomBar::CanvasBottomBar(QWidget* parent) : QWidget(parent), m_modeBar(n
     auto* navigation = new QHBoxLayout(this);
     navigation->setContentsMargins(0, 0, 0, 0);
     navigation->setSpacing(4);
-    auto pageButton = [this](QStyle::StandardPixmap arrow, const QString& text) {
-        auto* button = new QPushButton(style()->standardIcon(arrow), {}, this);
-        button->setFixedSize(40, 32);
-        button->setToolTip(text);
-        button->setAccessibleName(text);
-        return button;
-    };
-    m_previousButton = pageButton(QStyle::SP_ArrowLeft, tr("Previous"));
-    m_nextButton = pageButton(QStyle::SP_ArrowRight, tr("Next"));
-    m_imageComboBox = new PageSelectorComboBox(this);
-    m_imageComboBox->setAccessibleName(tr("Page"));
-    m_imageComboBox->setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Fixed);
-    navigation->addWidget(m_previousButton);
-    navigation->addWidget(m_imageComboBox);
-    navigation->addWidget(m_nextButton);
-    auto* file = new workspaceui::Caption(this);
-    file->setObjectName("pageFileName");
-    navigation->addWidget(file, 1);
-    connect(m_imageComboBox, &QComboBox::currentIndexChanged, file, [file, pages = m_imageComboBox] {
-        const auto name = pages->currentData().toString();
-        file->setText(name);
-        file->setToolTip(name);
-        pages->setAccessibleDescription(name);
-    });
     m_zoomOut = workspaceui::tool(this, "minus", tr("Zoom out"));
     m_zoomIn = workspaceui::tool(this, "plus", tr("Zoom in"));
     navigation->addWidget(m_zoomOut);
@@ -110,6 +86,32 @@ CanvasBottomBar::CanvasBottomBar(QWidget* parent) : QWidget(parent), m_modeBar(n
     m_zoomMenu->setMenu(zoom);
     m_zoomMenu->setPopupMode(QToolButton::InstantPopup);
     navigation->addWidget(m_zoomMenu);
+
+    auto pageButton = [this](QStyle::StandardPixmap arrow, const QString& text) {
+        auto* button = new QPushButton(style()->standardIcon(arrow), {}, this);
+        button->setFixedSize(40, 32);
+        button->setToolTip(text);
+        button->setAccessibleName(text);
+        return button;
+    };
+    m_previousButton = pageButton(QStyle::SP_ArrowLeft, tr("Previous"));
+    m_nextButton = pageButton(QStyle::SP_ArrowRight, tr("Next"));
+    m_imageComboBox = new PageSelectorComboBox(this);
+    m_imageComboBox->setAccessibleName(tr("Page"));
+    m_imageComboBox->setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Fixed);
+    auto* file = new workspaceui::Caption(this);
+    file->setObjectName("pageFileName");
+    file->setAlignment(Qt::AlignRight | Qt::AlignVCenter);
+    navigation->addWidget(file, 1);
+    navigation->addWidget(m_previousButton);
+    navigation->addWidget(m_imageComboBox);
+    navigation->addWidget(m_nextButton);
+    connect(m_imageComboBox, &QComboBox::currentIndexChanged, file, [file, pages = m_imageComboBox] {
+        const auto name = pages->currentData().toString();
+        file->setText(name);
+        file->setToolTip(name);
+        pages->setAccessibleDescription(name);
+    });
 }
 
 void CanvasBottomBar::resizeEvent(QResizeEvent* event)

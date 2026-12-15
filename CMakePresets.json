@@ -99,8 +99,7 @@
       "binaryDir": "${sourceDir}/build/linux/release",
       "cacheVariables": {
         "CMAKE_INSTALL_PREFIX": "/usr",
-        "LABELQT_REQUIRE_LINGUIST_TOOLS": "ON",
-        "LABELQT_REQUIRE_QT_SVG": "ON"
+        "LABELQT_REQUIRE_LINGUIST_TOOLS": "ON"
       },
       "condition": {
         "type": "equals",
@@ -125,8 +124,7 @@
       "inherits": "release-base",
       "binaryDir": "${sourceDir}/build/windows/release",
       "cacheVariables": {
-        "LABELQT_REQUIRE_LINGUIST_TOOLS": "ON",
-        "LABELQT_REQUIRE_QT_SVG": "ON"
+        "LABELQT_REQUIRE_LINGUIST_TOOLS": "ON"
       },
       "condition": {
         "type": "equals",
@@ -142,8 +140,7 @@
       "cacheVariables": {
         "LABELQT_ENABLE_WINDOWS_STATIC_RELEASE": "ON",
         "LABELQT_ENABLE_TESTS": "OFF",
-        "LABELQT_REQUIRE_LINGUIST_TOOLS": "ON",
-        "LABELQT_REQUIRE_QT_SVG": "ON"
+        "LABELQT_REQUIRE_LINGUIST_TOOLS": "ON"
       },
       "condition": {
         "type": "equals",
@@ -176,8 +173,7 @@
       "cacheVariables": {
         "CMAKE_EXPORT_COMPILE_COMMANDS": "OFF",
         "LABELQT_ENABLE_TESTS": "ON",
-        "LABELQT_REQUIRE_LINGUIST_TOOLS": "ON",
-        "LABELQT_REQUIRE_QT_SVG": "ON"
+        "LABELQT_REQUIRE_LINGUIST_TOOLS": "ON"
       },
       "condition": {
         "type": "equals",
@@ -195,8 +191,7 @@
         "CMAKE_EXPORT_COMPILE_COMMANDS": "OFF",
         "LABELQT_ENABLE_WINDOWS_STATIC_RELEASE": "ON",
         "LABELQT_ENABLE_TESTS": "OFF",
-        "LABELQT_REQUIRE_LINGUIST_TOOLS": "ON",
-        "LABELQT_REQUIRE_QT_SVG": "ON"
+        "LABELQT_REQUIRE_LINGUIST_TOOLS": "ON"
       },
       "condition": {
         "type": "equals",

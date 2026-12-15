@@ -34,7 +34,6 @@
 #include "ui/proofread/ProofreadingController.h"
 #include "ui/search/ProjectSearchPanel.h"
 #include "ui/widgets/DialogWindowUtils.h"
-#include "ui/widgets/ThemeManager.h"
 
 #include <QAbstractItemDelegate>
 #include <QAbstractItemView>
@@ -70,7 +69,6 @@
 #include <QStatusBar>
 #include <QStringList>
 #include <QStringView>
-#include <QStyleFactory>
 #include <QTableView>
 #include <QTextCursor>
 #include <QTextEdit>
@@ -3136,20 +3134,6 @@ void MainWindow::applyPreferences(labelqt::core::AppPreferencesLoadResult result
         m_canvasTextEditController->setEditorOpacity(m_preferences.canvasLabelTextEditorOpacity());
     }
 
-    const QString styleName = m_preferences.applicationStyle().isEmpty()
-                                  ? qApp->property("labelqt.defaultStyle").toString()
-                                  : m_preferences.applicationStyle();
-    if (!styleName.isEmpty() && QStyleFactory::keys().contains(styleName, Qt::CaseInsensitive)) {
-        QApplication::setStyle(styleName);
-    }
-    if (!labelqt::ui::applyApplicationTheme(m_preferences.applicationTheme())) {
-        m_preferenceWarnings.append(labelqt::core::AppPreferenceWarning{
-            labelqt::core::AppPreferenceWarningType::AppearanceThemeWrongType,
-            QStringLiteral("appearance.theme"),
-            m_preferences.applicationTheme(),
-        });
-    }
-
     if (m_canvas != nullptr) {
         m_canvas->setPreferences(m_preferences);
     }
@@ -3183,8 +3167,6 @@ QString MainWindow::preferenceWarningText(const labelqt::core::AppPreferenceWarn
         return tr("appearance must be a JSON object; using default appearance preferences.");
     case AppPreferenceWarningType::AppearanceStyleWrongType:
         return tr("%1 must be a string; using the default value.").arg(warning.key);
-    case AppPreferenceWarningType::AppearanceThemeWrongType:
-        return tr("%1 must name a built-in theme; using no application theme.").arg(warning.key);
     case AppPreferenceWarningType::AppearanceLanguageWrongType:
         return tr("%1 must be a string; using the system language.").arg(warning.key);
     case AppPreferenceWarningType::ProofreadingNotObject:

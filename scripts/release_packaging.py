@@ -106,8 +106,8 @@ def copy_release_notices(repository_root: Path, destination: Path) -> None:
         shutil.copy2(source, destination / file_name)
 
     license_files = {
-        "BreezeStyleSheets-LICENSE.md": repository_root / "resources/themes/breeze/LICENSE.md",
-        "MaterialUi-LICENSE.txt": repository_root / "resources/themes/breeze/MaterialUi.LICENSE",
+        "Qlementine-LICENSE.txt": repository_root / "third_party/qlementine/LICENSE",
+        "Inter-OFL.txt": repository_root / "resources/themes/Inter-OFL.txt",
         "Lucide-LICENSE.txt": repository_root / "resources/lucide/LICENSE",
         "diff-match-patch-LICENSE.txt": repository_root / "third_party/diff-match-patch/LICENSE",
     }

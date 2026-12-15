@@ -1,3 +1,7 @@
 [submodule "third_party/diff-match-patch"]
 	path = third_party/diff-match-patch
 	url = https://github.com/google/diff-match-patch.git
+[submodule "third_party/qlementine"]
+	path = third_party/qlementine
+	url = https://github.com/oclero/qlementine.git
+	shallow = true

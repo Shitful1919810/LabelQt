@@ -2212,8 +2212,9 @@ private slots:
         QCOMPARE(serializedResult.preferences.canvasLabelTextEditorOpacity(), 0.6);
         QCOMPARE(serializedResult.preferences.alternateNextLabelShortcut().toString(QKeySequence::PortableText),
                  QStringLiteral("Ctrl+Down"));
-        QCOMPARE(result.preferences.applicationStyle(), QStringLiteral("Fusion"));
-        QCOMPARE(result.preferences.applicationTheme(), QStringLiteral("breezeDark"));
+        QCOMPARE(result.preferences.applicationStyle(), labelqt::core::ApplicationStyle::QlementineDark);
+        QCOMPARE(serializedResult.preferences.applicationStyle(), result.preferences.applicationStyle());
+        QVERIFY(!result.preferences.toJsonDocument().object().value("appearance").toObject().contains("theme"));
         QVERIFY(result.preferences.textDiffCleanupMode() == labelqt::core::TextDiffCleanupMode::Semantic);
         QCOMPARE(result.preferences.moveLabelModifiers(), Qt::ControlModifier | Qt::ShiftModifier);
         QCOMPARE(result.preferences.previousLabelModifiers(), Qt::ControlModifier);
@@ -2293,8 +2294,7 @@ private slots:
         QCOMPARE(result.preferences.markerTextBubbleFontPointSize(), 0.0);
         QCOMPARE(result.preferences.markerTextBubbleMaxLineCharacters(),
                  labelqt::core::defaultMarkerTextBubbleMaxLineCharacters);
-        QCOMPARE(result.preferences.applicationStyle(), QString());
-        QCOMPARE(result.preferences.applicationTheme(), QString());
+        QCOMPARE(result.preferences.applicationStyle(), labelqt::core::defaultApplicationStyle);
         QCOMPARE(result.preferences.moveLabelModifiers(), Qt::ControlModifier);
         QCOMPARE(result.preferences.previousLabelModifiers(), Qt::ControlModifier);
         QCOMPARE(result.preferences.undoShortcut().toString(QKeySequence::PortableText), QStringLiteral("Ctrl+Z"));

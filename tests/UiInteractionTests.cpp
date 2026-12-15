@@ -285,6 +285,9 @@ private slots:
         QCoreApplication::processEvents();
         QVERIFY(bar->imageComboBox()->width() <= bar->imageComboBox()->sizeHint().width());
         QVERIFY(bar->zoomSlider()->width() <= 150);
+        QVERIFY(bar->zoomSlider()->geometry().right() < name->x());
+        QVERIFY(name->geometry().right() < bar->previousButton()->x());
+        QVERIFY(bar->imageComboBox()->geometry().right() < bar->nextButton()->x());
         auto* search = window.findChild<ProjectSearchPanel*>();
         QVERIFY(search);
         auto* find = search->findAction();

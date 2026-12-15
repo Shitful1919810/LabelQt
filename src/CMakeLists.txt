@@ -1,5 +1,4 @@
 set(LABELQT_CORE_SOURCES
-    core/ApplicationTheme.cpp
     core/AppPreferences.cpp
     core/AtomicFileWriter.cpp
     core/CommandLineUtils.cpp
@@ -244,7 +243,7 @@ add_library(LabelQtDesktop STATIC
 )
 target_link_libraries(LabelQtDesktop
     PUBLIC LabelQtShared Qt6::Widgets
-    PRIVATE Qt6::Concurrent Qt6Keychain::Qt6Keychain
+    PRIVATE Qt6::Concurrent Qt6Keychain::Qt6Keychain qlementine::qlementine
 )
 if(LABELQT_DESKTOP_ARCHIVES AND TARGET LabelQtArchive)
     target_link_libraries(LabelQtDesktop PRIVATE LabelQtArchive)
@@ -266,23 +265,16 @@ foreach(resource_target IN LISTS LABELQT_AUTOMATION_RESOURCE_TARGETS)
     set_target_properties(${resource_target} PROPERTIES POSITION_INDEPENDENT_CODE ON)
 endforeach()
 
-qt_add_resources(LABELQT_RESOURCE_SOURCES
-    "${CMAKE_CURRENT_SOURCE_DIR}/../resources/themes/breeze/breeze.qrc"
-)
-
 qt_add_executable(LabelQt
     WIN32
     MACOSX_BUNDLE
     main.cpp
-    ${LABELQT_RESOURCE_SOURCES}
 )
 
 target_link_libraries(LabelQt PRIVATE LabelQtDesktop)
 target_compile_definitions(LabelQt PRIVATE LABELQT_VERSION="${PROJECT_VERSION}")
 
-if(TARGET Qt6::Svg)
-    target_link_libraries(LabelQt PRIVATE Qt6::Svg)
-endif()
+target_link_libraries(LabelQt PRIVATE Qt6::Svg)
 
 if(COMMAND qt_add_translations)
     qt_add_translations(LabelQt
@@ -397,17 +389,14 @@ install(FILES
 )
 
 install(FILES
-    "${CMAKE_CURRENT_SOURCE_DIR}/../resources/themes/breeze/LICENSE.md"
+    "${PROJECT_SOURCE_DIR}/third_party/qlementine/LICENSE"
     DESTINATION "${LABELQT_INSTALL_LICENSEDIR}"
-    RENAME BreezeStyleSheets-LICENSE.md
+    RENAME Qlementine-LICENSE.txt
 )
-
 install(FILES
-    "${CMAKE_CURRENT_SOURCE_DIR}/../resources/themes/breeze/MaterialUi.LICENSE"
+    "${PROJECT_SOURCE_DIR}/resources/themes/Inter-OFL.txt"
     DESTINATION "${LABELQT_INSTALL_LICENSEDIR}"
-    RENAME MaterialUi-LICENSE.txt
 )
-
 install(FILES
     "${PROJECT_SOURCE_DIR}/resources/lucide/LICENSE"
     DESTINATION "${LABELQT_INSTALL_LICENSEDIR}"

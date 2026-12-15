@@ -9,8 +9,6 @@
 #include <QCommandLineParser>
 #include <QCoreApplication>
 #include <QFileInfo>
-#include <QStyle>
-#include <QStyleFactory>
 #include <QTranslator>
 
 namespace {
@@ -26,12 +24,6 @@ void installTranslator(QApplication& app, const QString& language)
     translator->deleteLater();
 }
 
-void applyApplicationStyle(const QString& styleName)
-{
-    if (!styleName.isEmpty() && QStyleFactory::keys().contains(styleName, Qt::CaseInsensitive)) {
-        QApplication::setStyle(styleName);
-    }
-}
 } // namespace
 
 int main(int argc, char* argv[])
@@ -40,12 +32,10 @@ int main(int argc, char* argv[])
     QApplication::setApplicationName("LabelQt");
     QApplication::setOrganizationName("LabelQt");
     QApplication::setApplicationVersion(QStringLiteral(LABELQT_VERSION));
-    app.setProperty("labelqt.defaultStyle", app.style()->objectName());
     const labelqt::core::AppPreferencesLoadResult preferences =
         labelqt::core::AppPreferences::loadWithDiagnostics();
     labelqt::services::TextDiffService::setCleanupMode(preferences.preferences.textDiffCleanupMode());
-    applyApplicationStyle(preferences.preferences.applicationStyle());
-    labelqt::ui::applyApplicationTheme(preferences.preferences.applicationTheme());
+    labelqt::ui::initializeAppearance(preferences.preferences.applicationStyle());
     installTranslator(app, preferences.preferences.applicationLanguage());
 
     QCommandLineParser parser;

@@ -8,7 +8,7 @@
 
 1. 创建 `QApplication`。
 2. 读取 `AppPreferences`。
-3. 应用 Qt 控件风格和内置 Breeze QSS 主题。
+3. 根据偏好设置保留系统风格或启用 Qlementine。
 4. 设置应用名、组织名和版本。
 5. 通过 `TranslationManager` 安装界面翻译。
 6. 用 `QCommandLineParser` 解析可选工程路径。
