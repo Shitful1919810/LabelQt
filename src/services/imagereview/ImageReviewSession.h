@@ -8,6 +8,7 @@
 #include "ReviewReport.h"
 #include "core/UndoStack.h"
 #include <QUrl>
+#include <QVariantMap>
 #include <algorithm>
 #include <functional>
 #include <optional>
@@ -185,7 +186,8 @@ public:
     Q_INVOKABLE int maximumCount(int candidate) const;
     Q_INVOKABLE QUrl previewSource(bool original, int candidate) const;
     const ReviewPage* previewPage(bool original, int candidate) const;
-    Q_INVOKABLE QString preview(int candidate, int count) const;
+    QString preview(int candidate, int count) const;
+    Q_INVOKABLE QVariantMap pairingPreview(int candidate, int count) const;
     Q_INVOKABLE void undo();
     Q_INVOKABLE void redo();
     Q_INVOKABLE void cancel();
@@ -220,6 +222,7 @@ private:
     void publish(int index, bool reload);
     bool commit(core::ReviewState next, int index);
     QString describe(const core::ReviewRow& row) const;
+    core::ReviewMapping pairingChanges(int candidate, int count) const;
     struct Restore {
         ReviewBookmark bookmark;
         ReviewSource a, b;

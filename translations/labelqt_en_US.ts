@@ -5330,6 +5330,56 @@ Missing images: %2</translation>
     </message>
 </context>
 <context>
+    <name>ReviewPairing</name>
+    <message>
+        <source>Missing original</source>
+        <translation>Missing original</translation>
+    </message>
+    <message>
+        <source>Missing result</source>
+        <translation>Missing result</translation>
+    </message>
+    <message>
+        <source>Unreadable</source>
+        <translation>Unreadable</translation>
+    </message>
+    <message>
+        <source>Pair in order</source>
+        <translation>Pair in order</translation>
+    </message>
+    <message>
+        <source>Stop at the next manual pair.</source>
+        <translation>Stop at the next manual pair.</translation>
+    </message>
+    <message>
+        <source>Confirm pairing</source>
+        <translation>Confirm pairing</translation>
+    </message>
+</context>
+<context>
+    <name>ReviewPairPreview</name>
+    <message>
+        <source>Pairing preview</source>
+        <translation>Pairing preview</translation>
+    </message>
+    <message>
+        <source>Manual pairs: %1</source>
+        <translation>Manual pairs: %1</translation>
+    </message>
+    <message>
+        <source>Newly unpaired pages: %1</source>
+        <translation>Newly unpaired pages: %1</translation>
+    </message>
+    <message>
+        <source>Unreadable: %1</source>
+        <translation>Unreadable: %1</translation>
+    </message>
+    <message>
+        <source>No changes</source>
+        <translation>No changes</translation>
+    </message>
+</context>
+<context>
     <name>ReviewSources</name>
     <message>
         <source>Share record</source>

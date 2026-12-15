@@ -5317,6 +5317,56 @@ Missing images: %2</source>
     </message>
 </context>
 <context>
+    <name>ReviewPairing</name>
+    <message>
+        <source>Missing original</source>
+        <translation>缺少原图</translation>
+    </message>
+    <message>
+        <source>Missing result</source>
+        <translation>缺少成图</translation>
+    </message>
+    <message>
+        <source>Unreadable</source>
+        <translation>无法读取</translation>
+    </message>
+    <message>
+        <source>Pair in order</source>
+        <translation>顺序配页</translation>
+    </message>
+    <message>
+        <source>Stop at the next manual pair.</source>
+        <translation>遇到下一组手动配页时停止。</translation>
+    </message>
+    <message>
+        <source>Confirm pairing</source>
+        <translation>确认配页</translation>
+    </message>
+</context>
+<context>
+    <name>ReviewPairPreview</name>
+    <message>
+        <source>Pairing preview</source>
+        <translation>配页预览</translation>
+    </message>
+    <message>
+        <source>Manual pairs: %1</source>
+        <translation>手动配页 %1 组</translation>
+    </message>
+    <message>
+        <source>Newly unpaired pages: %1</source>
+        <translation>本次调整将使 %1 页失去配对</translation>
+    </message>
+    <message>
+        <source>Unreadable: %1</source>
+        <translation>无法读取：%1</translation>
+    </message>
+    <message>
+        <source>No changes</source>
+        <translation>配页关系没有变化</translation>
+    </message>
+</context>
+<context>
     <name>ReviewSources</name>
     <message>
         <source>Share record</source>

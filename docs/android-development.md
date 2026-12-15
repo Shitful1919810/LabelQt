@@ -69,6 +69,8 @@ Android 是技术预览。先用 `python scripts/devtool.py module-map android` 
 选择 B 时不加载标签。普通“翻译工程”导入仍要求至多一个 TXT，不能套用图校的容错规则。
 标注手势用 `ProjectCanvas.regionMode`，只向共享 `ReviewFeedback` 提交转正图像归一化点或框，不写工程标签。捏合、翻页、失焦或旋转不得提交半框。编辑与预览共用 `ReviewIssues.qml` 底部面板。分享由 `MobileWorkspaceController` 串行发布已预览的 PNG，沿用 ZIP/PDF 的空间预算、只读授权和过期机制，只允许固定图校文件名 `feedback.png`（`image/png`）和 `review.labelqt-qc.json`（`application/json`），不开放工作区图片路径。系统分享并不表示送达。
 
+`ReviewPairing.qml` 只加载当前候选的两张缩略图；`ReviewPairPreview.qml` 用虚拟列表显示 `ImageReviewSession::pairingPreview()` 返回的变更行。桌面文字预览和移动端双列预览共享 `pairingChanges()`，统计本次实际新增或更改的配对与新失配的单页，不在 QML 推算配页范围或拆分文件名。只有确认时才调用 `assign()`。
+
 `ReviewSources.qml` 区分普通换源与载入返稿；`ReviewIntakeSheet.qml` 只呈现共享方案，不自行配页。接续记录走独立系统选择请求，限 24 MiB；接收副本交给 `ReviewRecord::inspect`，不得当工程导入、解析其中的路径或为任意 JSON 注册系统打开入口。仅在原会话仍等待时交付。分享记录只发布序列化副本，原始草稿、恢复副本和书签不授权。
 
 问题分类显示顺序由双端共用的 `ReviewFeedback` 提供，持久化编号由 `ReviewRecord` 显式映射，不可用列表下标替代。编号 4、5 仍为“其他”“缺成图”，6 为“字体不合适”。

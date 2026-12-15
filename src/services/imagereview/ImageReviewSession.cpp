@@ -519,18 +519,42 @@ int ImageReviewSession::maximumCount(int candidate) const
     return std::max(1, static_cast<int>(std::min(m_a.pages.size() - first, m_b.pages.size() - second)));
 }
 
-QString ImageReviewSession::preview(int candidate, int count) const
+ReviewMapping ImageReviewSession::pairingChanges(int candidate, int count) const
 {
     const auto next = core::pairReviewPages(m_state.rows, m_index, candidate, count);
-    QStringList lines;
+    ReviewMapping changes;
     QSet<int> previouslyUnpaired;
     for (const auto& row : m_state.rows)
         if (row.a < 0)
             previouslyUnpaired.insert(row.b);
     for (const auto& row : next)
         if (row.a >= 0 ? row != m_state.rows.at(row.a) : !previouslyUnpaired.contains(row.b))
-            lines.append(describe(row));
+            changes.append(row);
+    return changes;
+}
+
+QString ImageReviewSession::preview(int candidate, int count) const
+{
+    QStringList lines;
+    for (const auto& row : pairingChanges(candidate, count))
+        lines.append(describe(row));
     return lines.join('\n');
+}
+
+QVariantMap ImageReviewSession::pairingPreview(int candidate, int count) const
+{
+    QVariantList rows;
+    int paired = 0;
+    for (const auto& row : pairingChanges(candidate, count)) {
+        const auto* a = row.a >= 0 ? &m_a.pages.at(row.a) : nullptr;
+        const auto* b = row.b >= 0 ? &m_b.pages.at(row.b) : nullptr;
+        paired += a && b;
+        rows.append(QVariantMap{{"original", a ? a->name : QString{}},
+                                {"result", b ? b->name : QString{}},
+                                {"originalUnreadable", a && a->size.isEmpty()},
+                                {"resultUnreadable", b && b->size.isEmpty()}});
+    }
+    return {{"rows", rows}, {"paired", paired}, {"unpaired", static_cast<int>(rows.size()) - paired}};
 }
 
 bool ImageReviewSession::commit(core::ReviewState next, int index)

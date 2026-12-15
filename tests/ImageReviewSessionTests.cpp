@@ -312,6 +312,39 @@ private slots:
                 for (int range : {1, 2, 4})
                     QVERIFY(core::validReviewMapping(core::pairReviewPages(rows, i, j, range), 4, 4));
     }
+    void pairingPreviewTracksOnlyChangedPages()
+    {
+        QTemporaryDir dir;
+        services::ImageReviewSession s(dir.path());
+        s.setSource(true, source({"1.jpg", "2.jpg", "3.jpg", "4.jpg"}));
+        auto result = source({"1.png", "2.png", "3.png", "4.png"});
+        result.pages[1].size = {};
+        result.pages[1].digest.clear();
+        s.setSource(false, std::move(result));
+        const auto preview = s.pairingPreview(1, 1);
+        QCOMPARE(preview.value("paired").toInt(), 1);
+        QCOMPARE(preview.value("unpaired").toInt(), 2);
+        const auto rows = preview.value("rows").toList();
+        QCOMPARE(rows.size(), 3);
+        QCOMPARE(rows.at(0).toMap().value("original").toString(), "1.jpg");
+        QCOMPARE(rows.at(0).toMap().value("result").toString(), "2.png");
+        QVERIFY(rows.at(0).toMap().value("resultUnreadable").toBool());
+        QVERIFY(rows.at(1).toMap().value("result").toString().isEmpty());
+        QVERIFY(rows.at(2).toMap().value("original").toString().isEmpty());
+        QCOMPARE(s.pairingPreview(-1, 1).value("unpaired").toInt(), 2);
+        QCOMPARE(s.resultName(), "1.png");
+        QVERIFY(!s.canUndo());
+
+        s.navigate(2);
+        QVERIFY(s.assign(2, 1));
+        QVERIFY(s.pairingPreview(2, 1).value("rows").toList().isEmpty());
+        s.navigate(0);
+        const auto sequence = s.pairingPreview(0, 4);
+        QCOMPARE(sequence.value("paired").toInt(), 2);
+        QCOMPARE(sequence.value("unpaired").toInt(), 0);
+        QCOMPARE(s.preview(0, 4).split('\n').size(), 2);
+    }
+
     void draftAndConflict()
     {
         QTemporaryDir dir;

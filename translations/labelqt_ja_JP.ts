@@ -5317,6 +5317,56 @@ Missing images: %2</source>
     </message>
 </context>
 <context>
+    <name>ReviewPairing</name>
+    <message>
+        <source>Missing original</source>
+        <translation>原画なし</translation>
+    </message>
+    <message>
+        <source>Missing result</source>
+        <translation>完成画像なし</translation>
+    </message>
+    <message>
+        <source>Unreadable</source>
+        <translation>読み込み不可</translation>
+    </message>
+    <message>
+        <source>Pair in order</source>
+        <translation>順番に対応付け</translation>
+    </message>
+    <message>
+        <source>Stop at the next manual pair.</source>
+        <translation>次の手動ペアの直前で停止します。</translation>
+    </message>
+    <message>
+        <source>Confirm pairing</source>
+        <translation>対応を確定</translation>
+    </message>
+</context>
+<context>
+    <name>ReviewPairPreview</name>
+    <message>
+        <source>Pairing preview</source>
+        <translation>対応のプレビュー</translation>
+    </message>
+    <message>
+        <source>Manual pairs: %1</source>
+        <translation>手動：%1 組</translation>
+    </message>
+    <message>
+        <source>Newly unpaired pages: %1</source>
+        <translation>対応が解除されるページ：%1</translation>
+    </message>
+    <message>
+        <source>Unreadable: %1</source>
+        <translation>読み込み不可：%1</translation>
+    </message>
+    <message>
+        <source>No changes</source>
+        <translation>変更はありません</translation>
+    </message>
+</context>
+<context>
     <name>ReviewSources</name>
     <message>
         <source>Share record</source>
