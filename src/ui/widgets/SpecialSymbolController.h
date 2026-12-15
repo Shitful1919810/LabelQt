@@ -4,6 +4,7 @@
 #include <QObject>
 #include <QPointer>
 
+class QFont;
 class QKeyEvent;
 class QPlainTextEdit;
 class QToolButton;
@@ -37,3 +38,4 @@ private:
 };
 
 QString specialSymbolName(const labelqt::core::SpecialSymbol& entry);
+QFont specialSymbolFont(QFont base, int pixelSize);

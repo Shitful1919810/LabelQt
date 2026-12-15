@@ -3,6 +3,8 @@
 #include "ui/ShortcutUtils.h"
 #include "ui/widgets/WorkspaceTools.h"
 #include <QApplication>
+#include <QFontDatabase>
+#include <oclero/qlementine/resources/ResourceInitialization.hpp>
 #include <QGraphicsDropShadowEffect>
 #include <QInputMethodEvent>
 #include <QListWidget>
@@ -16,6 +18,24 @@
 #include <algorithm>
 
 using labelqt::core::SpecialSymbol;
+
+QFont specialSymbolFont(QFont base, int pixelSize)
+{
+    // Qlementine registers Inter itself, but the system style skips its constructor.
+    static const bool available = [] {
+        if (QFontDatabase::hasFamily(QStringLiteral("Inter")))
+            return true;
+        oclero::qlementine::resources::initializeResources();
+        return QFontDatabase::addApplicationFont(QStringLiteral(":/qlementine/resources/fonts/inter/Inter-Regular.ttf")) >= 0;
+    }();
+    if (available) {
+        auto families = base.families();
+        families.prepend(QStringLiteral("Inter"));
+        base.setFamilies(families);
+    }
+    base.setPixelSize(pixelSize);
+    return base;
+}
 
 QString specialSymbolName(const SpecialSymbol& entry)
 {
@@ -92,8 +112,7 @@ public:
         painter->setFont(option.font);
         painter->drawText(rect, Qt::AlignVCenter | Qt::AlignRight, fm.elidedText(shortcut, Qt::ElideRight, right));
         rect.adjust(0, 0, -right - 6, 0);
-        QFont large = option.font;
-        large.setPixelSize(fm.height());
+        const auto large = specialSymbolFont(option.font, fm.height());
         const QFontMetrics metrics(large);
         const int width =
             std::min(name.isEmpty() ? rect.width() : rect.width() / 2, std::max(40, metrics.horizontalAdvance(text)));
