@@ -29,7 +29,7 @@ Windows 发布需核对实际静态或动态依赖及相应许可材料；不要
 
 - CMake 3.24 或更新版本。
 - 支持 C++23 的编译器。
-- Qt 6.8 或更新版本：
+- Qt 6.9 或更新版本（当前 Qlementine 使用 Qt Gui 6.9 新增的 `QPainterStateGuard`）：
   - `Core`
   - `Gui`
   - `Widgets`

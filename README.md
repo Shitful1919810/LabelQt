@@ -47,7 +47,7 @@ Windows 默认使用 Qlementine，Linux 默认沿用系统控件风格。可在�
 ## 环境要求
 
 - 支持 C++23 的编译器，CMake 3.25 及以上版本（使用仓库预设），Ninja 或 Visual Studio 2022。
-- 桌面端需要 Qt 6.8 及以上版本的 Core、Gui、Widgets、Concurrent、Svg 模块，以及 Qt6Keychain 和 zlib。运行测试需要 Qt Test，Release 构建还需要 LinguistTools。
+- 桌面端需要 Qt 6.9 及以上版本的 Core、Gui、Widgets、Concurrent、Svg 模块，以及 Qt6Keychain 和 zlib。运行测试需要 Qt Test，Release 构建还需要 LinguistTools。
 - libarchive 3.6 及以上版本。桌面端可选，用于图校时读取压缩包；移动端必需。
 - 开发和打包脚本需要 Python 3.10 及以上版本。常规桌面编辑功能不依赖 Python。
 

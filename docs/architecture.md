@@ -418,7 +418,7 @@ LabelQt 会把自身需要随工程流转的内部元数据写入 LabelPlus comm
 
 主程序当前硬依赖：
 
-- Qt 6.8+ `Core`、`Gui`、`Widgets`、`Concurrent`、`Svg`
+- Qt 6.9+ `Core`、`Gui`、`Widgets`、`Concurrent`、`Svg`
 - Qlementine（桌面端静态链接，许可和内嵌字体见 `THIRD_PARTY_NOTICES.md`）
 - QtKeychain
 

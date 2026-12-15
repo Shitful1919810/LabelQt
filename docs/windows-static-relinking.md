@@ -23,6 +23,10 @@ QtBase/QtSvg 源码的 SHA-512、执行静态构建、检查 DLL 依赖并输出
 若 vcpkg 使用了二进制缓存，需另行准备对应版本的官方源码包，并通过 `--downloads` 指定所在目录。
 上传前请核对 `build.json` 与实际依赖是否一致，并完成下文的验证步骤。
 
+若 MSVC 报 `C1083: QPainterStateGuard`，检查配置日志中的 `Qt6Gui_DIR` 和 Qt 版本。
+当前 Qlementine 需要 Qt 6.9 及以上版本。应检查目标静态 triplet 的 `qtbase`，而非主机的动态 Qt。
+切换 vcpkg 版本时建议使用独立目录，避免影响既有工程。构建脚本会用 `cmake --fresh` 重新配置。
+
 ### 复现 Actions 的 Release 构建
 
 当 `build.json` 的 `triplet` 为 `x64-windows-static-release` 时，使用以下命令：

@@ -1,4 +1,4 @@
-find_package(Qt6 6.9 REQUIRED COMPONENTS Quick QuickControls2 Svg)
+find_package(Qt6 ${LABELQT_MIN_QT_VERSION} REQUIRED COMPONENTS Quick QuickControls2 Svg)
 qt_policy(SET QTP0001 NEW)
 qt_policy(SET QTP0002 NEW)
 
