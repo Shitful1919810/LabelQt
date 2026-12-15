@@ -53,6 +53,7 @@
 #include <QTest>
 #include <QThreadPool>
 #include <QTimer>
+#include <QWheelEvent>
 #include <QToolButton>
 #include <QWidget>
 
@@ -736,6 +737,45 @@ private slots:
         QCOMPARE(model->index(0, LabelTableModel::TextColumn).data().toString(), "draft after group change");
     }
 
+    void labelNavigationBoundsEachAxis_data()
+    {
+        QTest::addColumn<QSize>("size");
+        QTest::addColumn<QPointF>("target");
+        QTest::addColumn<QPointF>("anchor");
+        QTest::newRow("upper-right") << QSize(1200, 900) << QPointF(0.96, 0.02) << QPointF(1, 0);
+        QTest::newRow("lower-left") << QSize(1200, 900) << QPointF(0.01, 0.99) << QPointF(0, 1);
+        QTest::newRow("portrait") << QSize(300, 900) << QPointF(0.9, 0.99) << QPointF(0.5, 1);
+        QTest::newRow("landscape") << QSize(1200, 200) << QPointF(0.01, 0.02) << QPointF(0, 0.5);
+        QTest::newRow("fits") << QSize(240, 150) << QPointF(0.96, 0.02) << QPointF(0.5, 0.5);
+        QTest::newRow("interior") << QSize(1200, 900) << QPointF(0.6, 0.4) << QPointF(0.6, 0.4);
+    }
+
+    void labelNavigationBoundsEachAxis()
+    {
+        QFETCH(QSize, size);
+        QFETCH(QPointF, target);
+        QFETCH(QPointF, anchor);
+        ImageCanvas canvas;
+        canvas.resize(540, 420);
+        canvas.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&canvas));
+        QImage image(size, QImage::Format_RGB32);
+        image.fill(Qt::white);
+        canvas.setImage("page.png", image, {labelqt::core::Label("test", "A", target)});
+        canvas.restoreView(125, {0.1, 0.8});
+        canvas.resize(500, 400);
+        canvas.centerOnLabel(0);
+        QCoreApplication::processEvents();
+        QCOMPARE(canvas.zoomPercent(), 125);
+        const auto mapped = canvas.viewportTransform().map(QPointF(anchor.x() * size.width(), anchor.y() * size.height()));
+        const auto viewport = canvas.viewport()->size();
+        const auto expected = [](double fraction, int extent) {
+            return extent * (fraction > 0 && fraction < 1 ? 0.5 : fraction);
+        };
+        QVERIFY(qAbs(mapped.x() - expected(anchor.x(), viewport.width())) <= 1.5);
+        QVERIFY(qAbs(mapped.y() - expected(anchor.y(), viewport.height())) <= 1.5);
+    }
+
     void selectedBubbleStaysInViewAtPageEdges()
     {
         ImageCanvas canvas;
@@ -746,7 +786,7 @@ private slots:
         QImage image(800, 900, QImage::Format_RGB32);
         image.fill(Qt::white);
         canvas.setImage("page.png", image, {labelqt::core::Label("two lines\nof text", "A", {0.96, 0.02})});
-        canvas.restoreView(100, {0.69, 0.23});
+        canvas.restoreView(100, {0.96, 0.02});
         canvas.setSelectedLabel(0);
         const auto bounds = [&]() -> QRectF {
             for (auto* item : canvas.scene()->items())
@@ -756,9 +796,10 @@ private slots:
         };
         QTRY_VERIFY(!bounds().isEmpty());
         QTRY_VERIFY(QRectF(canvas.viewport()->rect()).contains(bounds()));
-        QVERIFY(bounds().right() < canvas.mapFromScene(768, 18).x());
-        canvas.centerOnLabel(0);
         QTRY_VERIFY(bounds().left() > canvas.mapFromScene(768, 18).x());
+        canvas.centerOnLabel(0);
+        QTRY_VERIFY(bounds().right() < canvas.mapFromScene(768, 18).x());
+        QVERIFY(QRectF(canvas.viewport()->rect()).contains(bounds()));
         canvas.setSelectedLabels({});
         QVERIFY(bounds().isEmpty());
     }
@@ -996,6 +1037,80 @@ private slots:
             QCOMPARE(model->index(0, LabelTableModel::TextColumn).data().toString(), "local-edit");
             QCOMPARE(labelqt::core::LabelPlusDocument::loadFromFile(first).images().first().labels.first().text(),
                      "page-0");
+        }
+    }
+
+    void delayedLabelNavigation_data()
+    {
+        QTest::addColumn<QString>("change");
+        for (const auto* change : {"none", "cached", "selection", "page", "replacement", "zoom", "wheel", "restore"})
+            QTest::newRow(change) << QString::fromLatin1(change);
+    }
+
+    void delayedLabelNavigation()
+    {
+        QFETCH(QString, change);
+        QTemporaryDir dir;
+        auto project = labelqt::core::LabelPlusDocument::loadFromFile(createProject(dir));
+        project.images().resize(1);
+        auto& page = project.images().first();
+        QImage image(1200, 900, QImage::Format_RGB32);
+        image.fill(Qt::white);
+        QVERIFY(image.save(page.path));
+        page.labels = {labelqt::core::Label("first", "A", {0.01, 0.99}),
+                       labelqt::core::Label("second", "A", {0.96, 0.02})};
+        ImageCanvas canvas;
+        canvas.resize(400, 300);
+        canvas.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&canvas));
+        canvas.setGroups({"A"});
+        canvas.setVisibleGroups({"A"});
+        canvas.setZoomPercent(100);
+        labelqt::services::ImagePageCache cache;
+        ImagePageViewController controller;
+        controller.setCanvas(&canvas);
+        controller.setCache(&cache);
+        controller.setProjectProvider([&]() -> const labelqt::core::Project& { return project; });
+        controller.setCurrentImageIndexProvider([] { return 0; });
+        QSignalSpy loaded(&cache, &labelqt::services::ImagePageCache::imageLoaded);
+        if (change == "cached" || change == "wheel") {
+            cache.requestImage(page.path, {});
+            QTRY_COMPARE(loaded.count(), 1);
+        }
+        controller.displayCurrentImage();
+        canvas.setSelectedLabel(0);
+        controller.locateLabel(0);
+        canvas.setSelectedLabel(1);
+        controller.locateLabel(1);
+        if (change == "selection")
+            canvas.setSelectedLabel(0);
+        else if (change == "page")
+            page.id = QUuid::createUuid();
+        else if (change == "replacement")
+            page.labels[1] = labelqt::core::Label("different", "A", {0.96, 0.02});
+        else if (change == "zoom")
+            canvas.setZoomPercent(150);
+        else if (change == "wheel") {
+            const auto point = canvas.viewport()->rect().center();
+            QWheelEvent wheel(point, canvas.viewport()->mapToGlobal(point), {}, {0, 120}, Qt::NoButton,
+                              Qt::NoModifier, Qt::NoScrollPhase, false);
+            QCoreApplication::sendEvent(canvas.viewport(), &wheel);
+        }
+        else if (change == "restore")
+            controller.restoreViewAfterCurrentImageDisplayed(125, {0.95, 0.05});
+        QTRY_COMPARE(loaded.count(), 1);
+        QCoreApplication::processEvents();
+        const auto center = canvas.normalizedViewCenter();
+        if (change == "none" || change == "cached") {
+            QTRY_COMPARE(canvas.mapFromScene(1200, 0), QPoint(canvas.viewport()->width(), 0));
+        }
+        else if (change == "restore") {
+            QCOMPARE(canvas.zoomPercent(), 125);
+            QVERIFY((center - QPointF(0.95, 0.05)).manhattanLength() < 0.01);
+        }
+        else {
+            QCOMPARE(canvas.zoomPercent(), change == "zoom" ? 150 : change == "wheel" ? 110 : 100);
+            QVERIFY(center.x() < 0.75);
         }
     }
 

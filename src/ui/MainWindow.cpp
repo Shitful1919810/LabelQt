@@ -709,7 +709,7 @@ void MainWindow::createCentralWidget()
     auto* locate = workspaceui::tool(labelGroupBar, "locate-fixed", tr("Locate marker"));
     connect(locate, &QToolButton::clicked, this, [this] {
         if (m_currentLabelIndex >= 0)
-            m_canvas->centerOnLabel(m_currentLabelIndex);
+            m_imagePageViewController->locateLabel(m_currentLabelIndex);
     });
     labelGroupLayout->addWidget(locate);
     m_labelGroupComboBox->setAccessibleName(tr("Label group"));
@@ -857,7 +857,7 @@ void MainWindow::createCentralWidget()
                     const int sourceIndex = m_labelModel->sourceIndexForRow(current.row());
                     updateCurrentLabelDetails(sourceIndex);
                     if (shouldCenterCanvasForTableSelection()) {
-                        m_canvas->centerOnLabel(sourceIndex);
+                        m_imagePageViewController->locateLabel(sourceIndex);
                     }
                 }
             });
@@ -2581,8 +2581,8 @@ void MainWindow::selectLabelAndCenter(int imageIndex, int labelIndex)
     }
 
     selectLabel(labelIndex);
-    if (m_canvas != nullptr) {
-        m_canvas->centerOnLabel(labelIndex);
+    if (m_imagePageViewController != nullptr) {
+        m_imagePageViewController->locateLabel(labelIndex);
     }
 }
 

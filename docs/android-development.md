@@ -117,7 +117,7 @@ Android 是技术预览。先用 `python scripts/devtool.py module-map android` 
   选中强调外圈，不覆盖组色。新增目标取当前实际可见分组，不能使用撤销后已不存在的分组。
 - marker 可见尺寸与触摸热区分开；工具图标使用随包资源，不依赖字体中是否有特殊字符。
   diff 的换行提示同样不依赖手机符号字体，由共享渲染器提供内嵌图标；勿在 QML 单独替换或重算 diff。
-  编辑区定位按钮用 `ProjectCanvas.focusSelected()` 居中标记；列表与查找联动用 `revealSelected()` 限制留白。两者不提交 marker 移动命令或重置 zoom。
+  编辑区定位、逐条导航、列表及查找联动统一使用 `ProjectCanvas.revealSelected()`。在当前缩放下逐轴限制留白，能完整显示的方向保持图片居中，不提交标记移动命令。
   跨页图片未就绪时，由画布保留绑定图源和标签 ID 的定位请求，图像与 marker 就绪后执行；
   切页、改选、重置或用户手势使旧请求失效，不由调用方假设 `Qt.callLater` 后图片必定已加载。
   交互不能依赖 hover、右键或键盘修饰键。

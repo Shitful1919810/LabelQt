@@ -1,5 +1,6 @@
 #include "ui/canvas/ImageCanvas.h"
 
+#include "core/ImageViewport.h"
 #include "ui/canvas/CanvasLabelItems.h"
 #include "services/label/LabelVisibility.h"
 
@@ -78,6 +79,8 @@ ImageCanvas::ImageCanvas(QWidget* parent) : QGraphicsView(parent)
     updateCursorForInteractionMode();
     connect(horizontalScrollBar(), &QScrollBar::valueChanged, this, &ImageCanvas::notifyViewportStateChanged);
     connect(verticalScrollBar(), &QScrollBar::valueChanged, this, &ImageCanvas::notifyViewportStateChanged);
+    for (auto* bar : {horizontalScrollBar(), verticalScrollBar()})
+        connect(bar, &QScrollBar::actionTriggered, this, &ImageCanvas::manualViewChangeRequested);
 
     // Keep the bubble as a top-level, mouse-transparent tooltip so it can cross the
     // canvas edge without stealing events from the label table or scroll bars.
@@ -180,7 +183,6 @@ void ImageCanvas::setImage(const QString& path, const QVector<labelqt::core::Lab
 void ImageCanvas::setImage(const QString& path, const QImage& image, const QVector<labelqt::core::Label>& labels)
 {
     hideHoveredLabelToolTip();
-    m_wheelZoomSceneAnchor.reset();
     m_imagePath = path;
     m_labels = labels;
     for (auto it = m_selectedLabels.begin(); it != m_selectedLabels.end();) {
@@ -228,7 +230,6 @@ void ImageCanvas::setImage(const QString& path, const QImage& image, const QVect
 void ImageCanvas::setImageLoading(const QString& path, const QVector<labelqt::core::Label>& labels)
 {
     hideHoveredLabelToolTip();
-    m_wheelZoomSceneAnchor.reset();
     m_imagePath = path;
     m_labels = labels;
     m_selectedLabels.clear();
@@ -240,10 +241,16 @@ void ImageCanvas::setImageLoading(const QString& path, const QVector<labelqt::co
     showSceneMessage(tr("Loading image..."));
 }
 
-void ImageCanvas::clearSceneItems()
+void ImageCanvas::resetViewAnchors()
 {
+    m_wheelZoomSceneAnchor.reset();
     m_resizeSceneCenterAnchor.reset();
     m_pendingResizeSceneCenter.reset();
+}
+
+void ImageCanvas::clearSceneItems()
+{
+    resetViewAnchors();
     m_pixmapItem = nullptr;
     m_selectionItem = nullptr;
     m_statusTextItem = nullptr;
@@ -377,9 +384,24 @@ void ImageCanvas::centerOnLabel(int index)
         return;
     }
 
+    resetViewAnchors();
     const QRectF rect = m_pixmapItem->boundingRect();
-    const QPointF position = displayedPosition(index);
+    const QPointF position = labelqt::core::boundedImageCenter(
+        displayedPosition(index), transform().mapRect(rect).size(), viewport()->size());
     centerOn(rect.left() + position.x() * rect.width(), rect.top() + position.y() * rect.height());
+}
+
+void ImageCanvas::centerOnSelectedLabel(const QUuid& id)
+{
+    for (const int index : m_selectedLabels) {
+        if (index < 0 || index >= m_labels.size())
+            continue;
+        const auto& label = m_labels.at(index);
+        if (label.id() == id && isLabelVisible(label)) {
+            centerOnLabel(index);
+            return;
+        }
+    }
 }
 
 QPoint ImageCanvas::globalPositionForLabel(int index) const
@@ -426,6 +448,7 @@ std::optional<QPointF> ImageCanvas::normalizedCursorImagePosition() const
 
 void ImageCanvas::fitImage(bool widthOnly)
 {
+    emit manualViewChangeRequested();
     if (!m_pixmapItem)
         return;
     const auto size = m_pixmapItem->boundingRect().size();
@@ -440,6 +463,7 @@ void ImageCanvas::fitImage(bool widthOnly)
 
 void ImageCanvas::setZoomPercent(int percent)
 {
+    emit manualViewChangeRequested();
     percent = std::clamp(percent, 10, 400);
     if (m_hasUserZoom && m_zoomPercent == percent) {
         return;
@@ -473,7 +497,7 @@ void ImageCanvas::restoreView(int zoomPercent, QPointF normalizedCenter)
     }
 
     m_hasUserZoom = true;
-    m_wheelZoomSceneAnchor.reset();
+    resetViewAnchors();
     m_zoomPercent = std::clamp(zoomPercent, 10, 400);
     applyZoom();
 
@@ -514,6 +538,8 @@ bool ImageCanvas::event(QEvent* event)
 
 void ImageCanvas::mousePressEvent(QMouseEvent* event)
 {
+    if (event->button() == Qt::MiddleButton || event->button() == Qt::LeftButton)
+        emit manualViewChangeRequested();
     // A second mouse button must not take over a drag or delete its target.
     if (m_pointerState != PointerInteractionState::Idle && (event->buttons() & ~event->button())) {
         event->accept();
@@ -761,6 +787,7 @@ void ImageCanvas::mouseReleaseEvent(QMouseEvent* event)
 
 void ImageCanvas::wheelEvent(QWheelEvent* event)
 {
+    emit manualViewChangeRequested();
     const int step = event->angleDelta().y() > 0 ? 10 : -10;
     const QPointF globalAnchor = event->globalPosition();
     if (!m_wheelZoomSceneAnchor.has_value() ||

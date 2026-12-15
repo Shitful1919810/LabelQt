@@ -63,6 +63,7 @@ public:
     void setLabelTextPreview(int index, const QString& text);
     void clearLabelTextPreview(int index);
     void centerOnLabel(int index);
+    void centerOnSelectedLabel(const QUuid& id);
     QPoint globalPositionForLabel(int index) const;
     bool hasSelection() const noexcept;
     QRectF normalizedSelectionRect() const noexcept;
@@ -75,6 +76,7 @@ public:
     void restoreView(int zoomPercent, QPointF normalizedCenter);
 
 signals:
+    void manualViewChangeRequested();
     void labelCreateRequested(QPointF normalizedPosition);
     void labelMoveRequested(int index, QPointF normalizedPosition);
     void labelsMoveRequested(QVector<int> indexes, QVector<QPointF> normalizedPositions);
@@ -104,6 +106,7 @@ protected:
     void leaveEvent(QEvent* event) override;
 
 private:
+    void resetViewAnchors();
     void clearSceneItems();
     void showSceneMessage(const QString& message);
     void rebuildLabelItems();

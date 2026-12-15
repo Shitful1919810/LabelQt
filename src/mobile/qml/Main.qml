@@ -514,6 +514,7 @@ ApplicationWindow {
                         if (mobileSearch.navigate(row)) {
                             window.panel = 1
                             Qt.inputMethod.hide()
+                            if (window.wide) canvas.revealSelected()
                             Qt.callLater(() => {
                                 if (window.panel === 1 && mobileDocument.selectedLabel === match.labelKey)
                                     editorPanel.select(match.start, match.start + match.length)
@@ -536,7 +537,7 @@ ApplicationWindow {
                         window.panel = 0
                         canvas.forceActiveFocus()
                         Qt.inputMethod.hide()
-                        canvas.focusSelected()
+                        canvas.revealSelected()
                     }
                     onAdjacentRequested: offset => window.selectAdjacent(offset)
                     onGroupRequested: group => {

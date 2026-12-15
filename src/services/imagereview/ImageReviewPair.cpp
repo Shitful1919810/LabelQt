@@ -1,4 +1,5 @@
 #include "ImageReviewPair.h"
+#include "core/ImageViewport.h"
 #include "services/label/LabelVisibility.h"
 
 #include <QScopedValueRollback>
@@ -215,12 +216,7 @@ void ImageReviewPair::locate(int row, QSizeF pane)
     // Only automatic jumps avoid empty margins. Manual pan and zoom keep their exact anchor.
     if (!m_a.isEmpty() && !pane.isEmpty()) {
         const auto displayed = m_a * (pane.width() * m_original.zoom() / m_a.width());
-        const auto constrain = [](double position, double visibleFraction) {
-            const double half = 0.5 * std::min(1.0, visibleFraction);
-            return std::clamp(position, half, 1.0 - half);
-        };
-        center = {constrain(center.x(), pane.width() / displayed.width()),
-                  constrain(center.y(), pane.height() / displayed.height())};
+        center = core::boundedImageCenter(center, displayed, pane);
     }
     m_original.moveTo(center, m_original.zoom());
     emit selectionChanged();

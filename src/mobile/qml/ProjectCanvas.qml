@@ -49,20 +49,11 @@ Item {
         return Math.max(low, Math.min(high, value));
     }
 
-    function focusSelected() {
-        return requestFocusOnMarker(false);
-    }
-
     function revealSelected() {
-        return requestFocusOnMarker(true);
-    }
-
-    function requestFocusOnMarker(keepInBounds) {
         cancelFocusRequest();
         if (!view || selectedLabel.length === 0 || imageSource.toString().length === 0)
             return false;
         cancelInteraction();
-        view.keepInBounds = keepInBounds;
         view.focusSource = imageSource;
         view.focusKey = selectedLabel;
         Qt.callLater(root.applyPendingFocus);
@@ -87,7 +78,7 @@ Item {
         if (!view.ready || !marker)
             return;
         cancelFocusRequest();
-        moveView(Qt.point(marker.positionX, marker.positionY), view.keepInBounds);
+        moveView(Qt.point(marker.positionX, marker.positionY));
     }
 
     // ReviewViewport emits changed synchronously. An update from the other pane or
@@ -104,14 +95,13 @@ Item {
         }
     }
 
-    function moveView(center, constrain = true) {
+    function moveView(center) {
         if (sharedView) {
             setSharedPose(center, view.zoom);
             return;
         }
         view.localCenter = center;
-        if (constrain)
-            constrainView();
+        constrainView();
     }
 
     function constrainView() {
@@ -373,7 +363,6 @@ Item {
         readonly property bool interactive: root.enabled && root.visible && ready && !candidates.visible
         readonly property bool ready: page.status === Image.Ready && previewSize.width > 0 && previewSize.height > 0 && root.width > 0 && root.height > 0
         onReadyChanged: if (ready) Qt.callLater(root.applyPendingFocus)
-        property bool keepInBounds: false
         property url focusSource
         property string focusKey: ""
         readonly property real fit: !ready ? 0 : root.sharedView ? root.width / previewSize.width

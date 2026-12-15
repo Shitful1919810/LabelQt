@@ -738,27 +738,30 @@ private slots:
 
     void listNavigationKeepsFittedPageInView()
     {
+        m_host->canvas->setProperty("selectedLabel", labelKey(m_host->labels[1]));
         const auto bounds = m_host->image->mapRectToScene(m_host->image->boundingRect());
         QVERIFY(QMetaObject::invokeMethod(m_host->canvas.get(), "revealSelected"));
         QTest::qWait(frameDelay);
         QCOMPARE(m_host->image->mapRectToScene(m_host->image->boundingRect()), bounds);
     }
 
-    void focusSelectedCentersMarkerWithoutZoomingOrEditing()
+    void revealSelectedStopsAtEdgesWithoutZoomingOrEditing()
     {
-        const QPointF point(320, 240);
-        QWheelEvent zoom(point, m_host->window.mapToGlobal(point.toPoint()), {}, {0, 1200}, Qt::NoButton,
-                         Qt::NoModifier, Qt::NoScrollPhase, false);
-        QCoreApplication::sendEvent(&m_host->window, &zoom);
-        QTest::qWait(frameDelay);
+        auto* canvas = m_host->canvas.get();
+        m_host->labels[1].setPosition({0.96, 0.02});
+        m_host->refresh();
+        QVERIFY(QMetaObject::invokeMethod(canvas, "zoomAt", Q_ARG(QVariant, QPointF(320, 240)), Q_ARG(QVariant, 3.0),
+                                          Q_ARG(QVariant, QVariant{})));
         const auto size = m_host->image->size();
-        QSignalSpy moved(m_host->canvas.get(), SIGNAL(labelMoved(QString, double, double)));
-        QVERIFY(QMetaObject::invokeMethod(m_host->canvas.get(), "focusSelected"));
-        QTest::qWait(frameDelay);
+        QSignalSpy moved(canvas, SIGNAL(labelMoved(QString, double, double)));
+        canvas->setProperty("selectedLabel", labelKey(m_host->labels[1]));
+        QVERIFY(QMetaObject::invokeMethod(canvas, "revealSelected"));
+        QTRY_COMPARE(m_host->imagePoint(1, 0), QPoint(640, 0));
         QCOMPARE(m_host->image->size(), size);
-        const auto center = m_host->markerCenter(0);
-        QVERIFY(qAbs(center.x() - 320) <= 1);
-        QVERIFY(qAbs(center.y() - 240) <= 1);
+        canvas->setProperty("selectedLabel", labelKey(m_host->labels[0]));
+        QVERIFY(QMetaObject::invokeMethod(canvas, "revealSelected"));
+        QTRY_VERIFY((m_host->markerCenter(0) - QPoint(320, 240)).manhattanLength() <= 2);
+        QCOMPARE(m_host->image->size(), size);
         QCOMPARE(moved.count(), 0);
     }
 
@@ -776,12 +779,18 @@ private slots:
         m_host->engine.addImageProvider("delayed", provider);
         const auto unblock = qScopeGuard([provider] { provider->release.release(3); });
         auto* canvas = m_host->canvas.get();
+        // Use an independently zoomed viewport so a successful jump differs from a fitted page.
+        labelqt::services::ImageReviewPair pair;
+        pair.setImageSizes({2400, 3600}, {1200, 1800}, {640, 480});
+        pair.original()->moveTo({0.5, 0.5}, 3.0);
+        QVERIFY(canvas->setProperty("sharedView", QVariant::fromValue<QObject*>(pair.original())));
+        const auto detach = qScopeGuard([&] { canvas->setProperty("sharedView", QVariant::fromValue<QObject*>(nullptr)); });
         canvas->setProperty("selectedLabel", labelKey(m_host->labels[1]));
         canvas->setProperty("imageSource", QUrl("image://delayed/page"));
         QTRY_VERIFY(provider->started.load());
         QVERIFY(!m_host->image->isVisible());
         QSignalSpy moved(canvas, SIGNAL(labelMoved(QString, double, double)));
-        QVERIFY(QMetaObject::invokeMethod(canvas, "focusSelected"));
+        QVERIFY(QMetaObject::invokeMethod(canvas, "revealSelected"));
         QTest::qWait(frameDelay);
         QVERIFY(!m_host->image->isVisible());
         if (change == "selection") {
@@ -801,7 +810,7 @@ private slots:
             m_host->labels[0].setPosition({0.2, 0.25});
             m_host->refresh();
             canvas->setProperty("selectedLabel", labelKey(m_host->labels[0]));
-            QVERIFY(QMetaObject::invokeMethod(canvas, "focusSelected"));
+            QVERIFY(QMetaObject::invokeMethod(canvas, "revealSelected"));
         }
         provider->release.release(3);
         QTRY_VERIFY(m_host->image->isVisible());
