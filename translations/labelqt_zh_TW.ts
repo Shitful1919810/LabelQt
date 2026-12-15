@@ -798,7 +798,42 @@ Last error: %2</source>
     </message>
 </context>
 <context>
+    <name>labelqt::ui::LicenseDialog</name>
+    <message>
+        <source>Close</source>
+        <translation>關閉</translation>
+    </message>
+    <message>
+        <source>Source and rebuild instructions</source>
+        <translation>原始碼與重新建置說明</translation>
+    </message>
+    <message>
+        <source>Third-party notices</source>
+        <translation>第三方聲明</translation>
+    </message>
+    <message>
+        <source>Open Source Licenses</source>
+        <translation>開放原始碼授權</translation>
+    </message>
+    <message>
+        <source>LabelQt %1 uses Qt %2 under the GNU LGPL v3.</source>
+        <translation>LabelQt %1 使用依 GNU LGPL v3 授權的 Qt %2。</translation>
+    </message>
+    <message>
+        <source>Could not load this license.</source>
+        <translation>無法載入此授權檔案。</translation>
+    </message>
+</context>
+<context>
     <name>MainWindow</name>
+    <message>
+        <source>&amp;Help</source>
+        <translation>說明(&amp;H)</translation>
+    </message>
+    <message>
+        <source>Open Source Licenses...</source>
+        <translation>開放原始碼授權...</translation>
+    </message>
     <message>
         <source>Conflicting image review shortcut disabled: %1</source>
         <translation>已停用衝突的圖校快速鍵：%1</translation>
@@ -3339,6 +3374,10 @@ Labels: %4</source>
 </context>
 <context>
     <name>main</name>
+    <message>
+        <source>Print open source licenses.</source>
+        <translation>輸出開放原始碼授權條款。</translation>
+    </message>
     <message>
         <location filename="../src/main.cpp" line="52"/>
         <source>LabelPlus text project editor.</source>

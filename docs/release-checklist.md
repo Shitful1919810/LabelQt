@@ -154,8 +154,9 @@ python scripts/package_windows_release.py `
   `-DLABELQT_INSTALL_OFFICIAL_AUTOMATION_SCRIPTS=OFF`，并确认发行树中不存在整个 `scripts` 目录。
 - 解压后运行 `python scripts/devtool.py release-audit <解压根目录> --kind windows-static-dir`。
 
-使用 Actions 产物时，发布 `windows-x64-static.zip` 便携包及 `windows-static-compliance.zip` 材料包。
-不要单独发布裸 EXE，以免丢失随包许可。材料包至少包含实际链接依赖的
+使用 Actions 产物时，可同时发布 `windows-x64-static.exe` 和包含同一程序的 `windows-x64-static.zip`。
+单文件 EXE 必须通过 `--licenses` 核对内嵌许可，并在“帮助 → 开源许可”中离线验证。旧版未内嵌许可的 EXE 不应单独发布。
+同一发行页必须提供 `windows-static-compliance.zip` 并在下载说明中链接。材料包至少包含实际链接依赖的
 许可证、Qt 对应模块源码、构建所用 vcpkg commit/port 补丁与 triplet、构建信息、项目许可证、第三方声明和
 重链接说明。单 exe 不是省略 LGPL 合规材料的理由。
 
@@ -204,7 +205,7 @@ Linux 静态构建和 DEB 包均为实验性产物，不进入正式发布附件
 - 在对应提交上创建 tag。
 - 核对 Windows 的 `licenses/Qt/`、RPM 的 `/usr/share/doc/labelqt/licenses/Qt/`、APK 的
   `assets/licenses/Qt/` 均包含 `NOTICE.txt`、`LGPL-3.0-only.txt`、`GPL-3.0-only.txt`。
-- 按该版本发布矩阵上传 Windows 动态 ZIP（如提供）、Windows 静态便携 ZIP 及配套材料包，以及
+- 按该版本发布矩阵上传 Windows 动态 ZIP（如提供）、Windows 静态 EXE、便携 ZIP 及配套材料包，以及
   Linux RPM；如已生成用户手册 PDF，也作为独立附件上传。DEB 与 Linux 静态实验产物不上传为受支持附件。
 - 发布说明明确注明使用 Qt 6（LGPLv3），列出许可位置，并直接链接本版 Windows 和 Android（如提供）的对应源码及重建材料。
 - 标记 alpha/beta/pre-release 状态。

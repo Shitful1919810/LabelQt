@@ -34,6 +34,7 @@
 #include "ui/proofread/ProofreadingController.h"
 #include "ui/search/ProjectSearchPanel.h"
 #include "ui/widgets/DialogWindowUtils.h"
+#include "ui/widgets/LicenseDialog.h"
 
 #include <QAbstractItemDelegate>
 #include <QAbstractItemView>
@@ -554,6 +555,13 @@ void MainWindow::createMenus()
         m_automationController->setMenu(m_automationMenu);
         m_automationController->refreshScripts();
     }
+
+    auto* help = menuBar()->addMenu(tr("&Help"));
+    help->addAction(tr("Open Source Licenses..."), this, [this] {
+        auto* dialog = new labelqt::ui::LicenseDialog(this);
+        dialog->setAttribute(Qt::WA_DeleteOnClose);
+        dialog->open();
+    })->setObjectName("openLicensesAction");
 }
 
 void MainWindow::createCentralWidget()

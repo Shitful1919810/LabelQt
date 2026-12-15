@@ -135,12 +135,26 @@ class ReleasePackagingTests(unittest.TestCase):
             request.assert_not_called()
 
     @patch("build_windows_static.subprocess.run")
-    def test_static_startup_requires_expected_version(self, run) -> None:
-        run.return_value.stdout = "LabelQt 1.0.0\n"
-        check_startup(Path("example.exe"), "1.0.0")
-        self.assertEqual(run.call_args.kwargs["env"]["QT_QPA_PLATFORM"], "windows")
-        with self.assertRaisesRegex(RuntimeError, "Unexpected version"):
-            check_startup(Path("example.exe"), "2.0.0")
+    def test_static_startup_requires_expected_version_and_embedded_notices(self, run) -> None:
+        from subprocess import CompletedProcess
+        with tempfile.TemporaryDirectory() as work:
+            root = Path(work)
+            (root / "licenses/Qt").mkdir(parents=True)
+            (root / "LICENSE.txt").write_bytes(b"MIT")
+            (root / "THIRD_PARTY_NOTICES.md").write_bytes(b"Notices")
+            (root / "licenses/Qt/NOTICE.txt").write_bytes(b"Qt\r\nLGPL")
+            version = CompletedProcess([], 0, "LabelQt 1.0.0\n")
+            notices = CompletedProcess([], 0, b"MIT\nNotices\nQt\nLGPL")
+            run.side_effect = [version, notices, version, version, notices]
+            check_startup(Path("example.exe"), "1.0.0", root)
+            self.assertEqual(run.call_args.kwargs["env"]["QT_QPA_PLATFORM"], "windows")
+            self.assertEqual(run.call_args.args[0][-1], "--licenses")
+            with self.assertRaisesRegex(RuntimeError, "Unexpected version"):
+                check_startup(Path("example.exe"), "2.0.0", root)
+            (root / "licenses/native").mkdir()
+            (root / "licenses/native/copyright").write_bytes(b"missing")
+            with self.assertRaisesRegex(RuntimeError, "Missing embedded notice"):
+                check_startup(Path("example.exe"), "1.0.0", root)
 
     def create_source_tree(self, root: Path) -> Path:
         source = root / "source"

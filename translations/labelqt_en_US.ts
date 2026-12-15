@@ -800,7 +800,42 @@ Last error: %2</translation>
     </message>
 </context>
 <context>
+    <name>labelqt::ui::LicenseDialog</name>
+    <message>
+        <source>Close</source>
+        <translation>Close</translation>
+    </message>
+    <message>
+        <source>Source and rebuild instructions</source>
+        <translation>Source and rebuild instructions</translation>
+    </message>
+    <message>
+        <source>Third-party notices</source>
+        <translation>Third-party notices</translation>
+    </message>
+    <message>
+        <source>Open Source Licenses</source>
+        <translation>Open Source Licenses</translation>
+    </message>
+    <message>
+        <source>LabelQt %1 uses Qt %2 under the GNU LGPL v3.</source>
+        <translation>LabelQt %1 uses Qt %2 under the GNU LGPL v3.</translation>
+    </message>
+    <message>
+        <source>Could not load this license.</source>
+        <translation>Could not load this license.</translation>
+    </message>
+</context>
+<context>
     <name>MainWindow</name>
+    <message>
+        <source>&amp;Help</source>
+        <translation>&amp;Help</translation>
+    </message>
+    <message>
+        <source>Open Source Licenses...</source>
+        <translation>Open Source Licenses...</translation>
+    </message>
     <message>
         <source>Conflicting image review shortcut disabled: %1</source>
         <translation>Conflicting image review shortcut disabled: %1</translation>
@@ -3352,6 +3387,10 @@ Labels: %4</translation>
 </context>
 <context>
     <name>main</name>
+    <message>
+        <source>Print open source licenses.</source>
+        <translation>Print open source licenses.</translation>
+    </message>
     <message>
         <location filename="../src/main.cpp" line="52"/>
         <source>LabelPlus text project editor.</source>

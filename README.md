@@ -123,7 +123,7 @@ cmake --preset windows-vs-static-release `
 cmake --build --preset windows-vs-static-release
 ```
 
-如需按 GitHub Actions 的方式生成 Windows 静态便携包和配套源码包，参见 [Windows 静态重链接说明](docs/windows-static-relinking.md)。
+如需按 GitHub Actions 的方式生成内嵌许可的 Windows 单文件 EXE、便携 ZIP 和配套源码包，参见 [Windows 静态重链接说明](docs/windows-static-relinking.md)。
 
 ### Android
 
@@ -178,4 +178,4 @@ LabelQt 的早期交互设计参考了 [LabelMinusinWPF](https://github.com/Yili
 
 LabelQt 自有代码采用 [MIT 许可证](LICENSE.txt)。本程序使用 Qt 6，相关 Qt 库遵循 [LGPLv3](LICENSES/Qt/LGPL-3.0-only.txt)，随包提供 [Qt 声明](LICENSES/Qt/NOTICE.txt)及 LGPLv3、[GPLv3](LICENSES/Qt/GPL-3.0-only.txt) 全文。Windows 和 Android 所用的 Qt 对应源码及重建说明见同版本发行页的 `compliance` 压缩包。
 
-其他依赖见[第三方声明](THIRD_PARTY_NOTICES.md)。截图中的示例漫画和译文不属于软件源码许可范围，详见[素材说明](manual/SCREENSHOTS.md)。
+桌面端可在“帮助 → 开源许可”中离线查看许可正文，也可通过 `--licenses` 输出。其他依赖见[第三方声明](THIRD_PARTY_NOTICES.md)。截图中的示例漫画和译文不属于软件源码许可范围，详见[素材说明](manual/SCREENSHOTS.md)。

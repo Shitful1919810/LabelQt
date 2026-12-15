@@ -235,6 +235,7 @@ set(LABELQT_UI_SOURCES
     ui/widgets/DialogWindowUtils.cpp
     ui/widgets/DialogWindowUtils.h
     ui/widgets/GroupFilterComboBox.cpp
+    ui/widgets/LicenseDialog.cpp
     ui/widgets/ThemeManager.cpp
     ui/widgets/WorkspaceTools.cpp
     ui/WorkspaceShell.cpp
@@ -259,6 +260,20 @@ set_target_properties(LabelQtDesktop PROPERTIES POSITION_INDEPENDENT_CODE ON)
 labelqt_enable_warnings(LabelQtDesktop)
 labelqt_add_icons(LabelQtDesktop)
 
+qt_add_resources(LabelQtDesktop "desktop_notices"
+    PREFIX "/notices" BASE "${PROJECT_SOURCE_DIR}"
+    OUTPUT_TARGETS notice_targets
+    FILES ${LABELQT_QT_NOTICES}
+        "${PROJECT_SOURCE_DIR}/LICENSE.txt"
+        "${PROJECT_SOURCE_DIR}/THIRD_PARTY_NOTICES.md"
+        "${PROJECT_SOURCE_DIR}/third_party/qlementine/LICENSE"
+        "${PROJECT_SOURCE_DIR}/third_party/diff-match-patch/LICENSE"
+        "${PROJECT_SOURCE_DIR}/resources/themes/Inter-OFL.txt"
+)
+foreach(target IN LISTS notice_targets)
+    set_target_properties(${target} PROPERTIES POSITION_INDEPENDENT_CODE ON)
+endforeach()
+
 qt_add_resources(LabelQtDesktop "automation_sdk"
     PREFIX "/automation"
     OUTPUT_TARGETS LABELQT_AUTOMATION_RESOURCE_TARGETS
@@ -279,6 +294,19 @@ qt_add_executable(LabelQt
 
 target_link_libraries(LabelQt PRIVATE LabelQtDesktop)
 target_compile_definitions(LabelQt PRIVATE LABELQT_VERSION="${PROJECT_VERSION}")
+
+# The static release packager stages only notices, never the Qt source archives.
+set(LABELQT_NATIVE_NOTICES_DIR "" CACHE PATH "Native dependency notices for the standalone executable")
+if(LABELQT_NATIVE_NOTICES_DIR)
+    file(GLOB_RECURSE native_notices CONFIGURE_DEPENDS "${LABELQT_NATIVE_NOTICES_DIR}/*")
+    if(NOT native_notices)
+        message(FATAL_ERROR "No native notices found in ${LABELQT_NATIVE_NOTICES_DIR}")
+    endif()
+    qt_add_resources(LabelQt "native_notices"
+        PREFIX "/notices/native" BASE "${LABELQT_NATIVE_NOTICES_DIR}"
+        FILES ${native_notices}
+    )
+endif()
 
 target_link_libraries(LabelQt PRIVATE Qt6::Svg)
 

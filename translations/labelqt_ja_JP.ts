@@ -798,7 +798,42 @@ Last error: %2</source>
     </message>
 </context>
 <context>
+    <name>labelqt::ui::LicenseDialog</name>
+    <message>
+        <source>Close</source>
+        <translation>閉じる</translation>
+    </message>
+    <message>
+        <source>Source and rebuild instructions</source>
+        <translation>ソースコードと再ビルド手順</translation>
+    </message>
+    <message>
+        <source>Third-party notices</source>
+        <translation>サードパーティに関する表記</translation>
+    </message>
+    <message>
+        <source>Open Source Licenses</source>
+        <translation>オープンソースライセンス</translation>
+    </message>
+    <message>
+        <source>LabelQt %1 uses Qt %2 under the GNU LGPL v3.</source>
+        <translation>LabelQt %1 は GNU LGPL v3 のもとで Qt %2 を使用しています。</translation>
+    </message>
+    <message>
+        <source>Could not load this license.</source>
+        <translation>ライセンスを読み込めませんでした。</translation>
+    </message>
+</context>
+<context>
     <name>MainWindow</name>
+    <message>
+        <source>&amp;Help</source>
+        <translation>ヘルプ(&amp;H)</translation>
+    </message>
+    <message>
+        <source>Open Source Licenses...</source>
+        <translation>オープンソースライセンス...</translation>
+    </message>
     <message>
         <source>Conflicting image review shortcut disabled: %1</source>
         <translation>重複する画像校正のショートカットを無効にしました：%1</translation>
@@ -3339,6 +3374,10 @@ Labels: %4</source>
 </context>
 <context>
     <name>main</name>
+    <message>
+        <source>Print open source licenses.</source>
+        <translation>オープンソースライセンスを出力します。</translation>
+    </message>
     <message>
         <location filename="../src/main.cpp" line="52"/>
         <source>LabelPlus text project editor.</source>

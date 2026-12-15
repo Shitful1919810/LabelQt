@@ -20,6 +20,7 @@
 #include "ui/proofread/ReviewStatusDelegate.h"
 #include "ui/search/ProjectSearchPanel.h"
 #include "ui/widgets/GroupFilterComboBox.h"
+#include "ui/widgets/LicenseDialog.h"
 #include <QAbstractItemModelTester>
 #include <QAction>
 #include <QCheckBox>
@@ -31,6 +32,7 @@
 #include <QKeyEvent>
 #include <QLabel>
 #include <QLineEdit>
+#include <QListWidget>
 #include <QMenu>
 #include <QMessageBox>
 #include <QPainter>
@@ -118,6 +120,33 @@ private slots:
     void init()
     {
         QSettings().clear();
+    }
+
+    void openSourceLicensesAreAvailableOffline()
+    {
+        MainWindow window;
+        auto* action = window.findChild<QAction*>("openLicensesAction");
+        QVERIFY(action);
+        action->trigger();
+        auto* dialog = window.findChild<labelqt::ui::LicenseDialog*>();
+        QVERIFY(dialog && dialog->isVisible());
+        auto* list = dialog->findChild<QListWidget*>();
+        auto* text = dialog->findChild<QPlainTextEdit*>();
+        QVERIFY(list && text && text->isReadOnly());
+        QVERIFY(text->toPlainText().contains("The Qt Company"));
+        for (int row = 0; row < list->count(); ++row) {
+            list->setCurrentRow(row);
+            QFile file(list->currentItem()->data(Qt::UserRole).toString());
+            QVERIFY(file.open(QIODevice::ReadOnly));
+            const auto body = QString::fromUtf8(file.readAll()).replace("\r\n", "\n");
+            QVERIFY(!body.isEmpty());
+            QCOMPARE(text->toPlainText(), body);
+        }
+        const auto all = labelqt::ui::LicenseDialog::licenseText();
+        QVERIFY(all.contains("GNU LESSER GENERAL PUBLIC LICENSE"));
+        QVERIFY(all.contains("GNU GENERAL PUBLIC LICENSE"));
+        QTest::keyClick(dialog, Qt::Key_Escape);
+        QTRY_VERIFY(!window.findChild<labelqt::ui::LicenseDialog*>());
     }
 
     void missingRecentProject_data()

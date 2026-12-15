@@ -1,4 +1,5 @@
 #include "ui/MainWindow.h"
+#include "ui/widgets/LicenseDialog.h"
 #include "ui/widgets/ThemeManager.h"
 
 #include "core/AppPreferences.h"
@@ -8,8 +9,10 @@
 #include <QApplication>
 #include <QCommandLineParser>
 #include <QCoreApplication>
+#include <QFile>
 #include <QFileInfo>
 #include <QTranslator>
+#include <cstdio>
 
 namespace {
 void installTranslator(QApplication& app, const QString& language)
@@ -42,9 +45,17 @@ int main(int argc, char* argv[])
     parser.setApplicationDescription(QCoreApplication::translate("main", "LabelPlus text project editor."));
     parser.addHelpOption();
     parser.addVersionOption();
+    parser.addOption({QStringLiteral("licenses"), QCoreApplication::translate("main", "Print open source licenses.")});
     parser.addPositionalArgument(QStringLiteral("project"),
                                  QCoreApplication::translate("main", "LabelPlus text project to open."));
     parser.process(app);
+    if (parser.isSet(QStringLiteral("licenses"))) {
+        const auto notices = labelqt::ui::LicenseDialog::licenseText();
+        QFile output;
+        if (notices.isEmpty() || !output.open(stdout, QIODevice::WriteOnly))
+            return 1;
+        return output.write(notices) == notices.size() && output.flush() ? 0 : 1;
+    }
 
     MainWindow window;
     window.show();

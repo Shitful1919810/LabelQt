@@ -2,7 +2,7 @@ LabelQt uses Qt 6. The Qt libraries used by LabelQt are licensed under
 the GNU Lesser General Public License, version 3 (LGPLv3).
 Copyright The Qt Company Ltd. and other Qt contributors.
 
-This directory contains both license texts:
+Both license texts are included with LabelQt:
   LGPL-3.0-only.txt  GNU Lesser General Public License, version 3
   GPL-3.0-only.txt   GNU General Public License, version 3
 

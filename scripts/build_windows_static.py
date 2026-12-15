@@ -79,7 +79,7 @@ def release_executable(build: Path) -> Path:
     return exe
 
 
-def check_startup(exe: Path, version: str) -> None:
+def check_startup(exe: Path, version: str, materials: Path) -> None:
     # Test the isolated executable, not the build tree with its deployed DLLs.
     env = dict(os.environ, QT_COMMAND_LINE_PARSER_NO_GUI_MESSAGE_BOXES="1", QT_QPA_PLATFORM="windows")
     env.pop("QT_PLUGIN_PATH", None)
@@ -88,6 +88,15 @@ def check_startup(exe: Path, version: str) -> None:
                             stdout=subprocess.PIPE, text=True, timeout=45)
     if result.stdout.strip() != f"LabelQt {version}":
         raise RuntimeError(f"Unexpected version output: {result.stdout!r}")
+    output = subprocess.run([exe, "--licenses"], env=env, cwd=exe.parent, check=True,
+                            stdout=subprocess.PIPE, timeout=45).stdout.replace(b"\r", b"")
+    for path in [materials / "LICENSE.txt", materials / "THIRD_PARTY_NOTICES.md",
+                 *(materials / "licenses").rglob("*")]:
+        if path.is_dir():
+            continue
+        body = path.read_bytes().replace(b"\r", b"")
+        if not body or body not in output:
+            raise RuntimeError(f"Missing embedded notice: {path.relative_to(materials)}")
 
 
 def package_standalone(exe: Path, materials: Path) -> Path:
@@ -154,7 +163,14 @@ def main() -> None:
         subprocess.run(install, cwd=vcpkg, check=True)
     if args.phase == "dependencies":
         return
+    # Keep a stable resource directory for incremental Visual Studio builds.
+    inputs_dir = build / "release-inputs"
+    native_dir = inputs_dir / "licenses/native"
+    if native_dir.exists():
+        shutil.rmtree(native_dir)
+    copy_native_dependency_licenses(deps.share, inputs_dir)
     subprocess.run(["cmake", "--fresh", "--preset", preset, *deps.cmake_args(),
+                    f"-DLABELQT_NATIVE_NOTICES_DIR={native_dir.as_posix()}",
                     "-DCMAKE_REQUIRE_FIND_PACKAGE_LibArchive=ON"],
                    cwd=root, check=True)
     cache = (build / "CMakeCache.txt").read_text(encoding="utf-8")
@@ -168,7 +184,7 @@ def main() -> None:
         qt = collect_sources(deps, args.downloads or vcpkg / "downloads", folder / "corresponding-source",
                              fetch=args.ci)
         copy_release_notices(root, folder)
-        copy_native_dependency_licenses(deps.share, folder)
+        shutil.copytree(native_dir, folder / "licenses/native")
         copy_static_relinking_document(root, folder)
         write_qt_source_offer(folder, qt_version=qt, qt_source_url=url)
         write_static_linking_notice(folder, qt_version=qt, qt_source_url=url,
@@ -190,7 +206,7 @@ def main() -> None:
         archive = output / f"{name}.zip"
         shutil.copy2(exe, standalone)
         if args.ci:
-            check_startup(standalone, version)
+            check_startup(standalone, version, folder)
         create_zip(folder, archive, Path(name))
         with zipfile.ZipFile(archive) as bundle:
             if bundle.testzip() is not None:
