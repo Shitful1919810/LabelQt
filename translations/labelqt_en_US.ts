@@ -829,6 +829,14 @@ Last error: %2</translation>
 <context>
     <name>MainWindow</name>
     <message>
+        <source>Invalid special symbol data: %1.</source>
+        <translation>Invalid special symbol data: %1.</translation>
+    </message>
+    <message>
+        <source>Invalid or conflicting symbol shortcut disabled: %1.</source>
+        <translation>Invalid or conflicting symbol shortcut disabled: %1.</translation>
+    </message>
+    <message>
         <source>&amp;Help</source>
         <translation>&amp;Help</translation>
     </message>
@@ -969,8 +977,8 @@ Continue?</translation>
     </message>
     <message>
         <location filename="../src/ui/MainWindow.cpp" line="554"/>
-        <source>&amp;Automation</source>
-        <translation>&amp;Automation</translation>
+        <source>Au&amp;tomation</source>
+        <translation>Au&amp;tomation</translation>
     </message>
     <message>
         <location filename="../src/ui/MainWindow.cpp" line="1043"/>
@@ -5919,6 +5927,124 @@ Missing images: %2</translation>
     <message>
         <source>Next</source>
         <translation>Next</translation>
+    </message>
+</context>
+<context>
+    <name>SpecialSymbolController</name>
+    <message>
+        <source>Special symbols</source>
+        <translation>Special symbols</translation>
+    </message>
+    <message>
+        <source>Add symbols in Preferences.</source>
+        <translation>Add symbols in Preferences.</translation>
+    </message>
+    <message>
+        <source>White heart</source>
+        <translation>White heart</translation>
+    </message>
+    <message>
+        <source>Black heart</source>
+        <translation>Black heart</translation>
+    </message>
+    <message>
+        <source>Reference mark</source>
+        <translation>Reference mark</translation>
+    </message>
+    <message>
+        <source>Left corner bracket</source>
+        <translation>Left corner bracket</translation>
+    </message>
+    <message>
+        <source>Right corner bracket</source>
+        <translation>Right corner bracket</translation>
+    </message>
+    <message>
+        <source>Left white corner bracket</source>
+        <translation>Left white corner bracket</translation>
+    </message>
+    <message>
+        <source>Right white corner bracket</source>
+        <translation>Right white corner bracket</translation>
+    </message>
+    <message>
+        <source>Ellipsis</source>
+        <translation>Ellipsis</translation>
+    </message>
+    <message>
+        <source>Music note</source>
+        <translation>Music note</translation>
+    </message>
+    <message>
+        <source>White star</source>
+        <translation>White star</translation>
+    </message>
+    <message>
+        <source>Dash</source>
+        <translation>Dash</translation>
+    </message>
+</context>
+<context>
+    <name>SpecialSymbolEditorWidget</name>
+    <message>
+        <source>Open symbol list</source>
+        <translation>Open symbol list</translation>
+    </message>
+    <message>
+        <source>Symbol library</source>
+        <translation>Symbol library</translation>
+    </message>
+    <message>
+        <source>Add</source>
+        <translation>Add</translation>
+    </message>
+    <message>
+        <source>Remove</source>
+        <translation>Remove</translation>
+    </message>
+    <message>
+        <source>Move up</source>
+        <translation>Move up</translation>
+    </message>
+    <message>
+        <source>Move down</source>
+        <translation>Move down</translation>
+    </message>
+    <message>
+        <source>Symbol</source>
+        <translation>Symbol</translation>
+    </message>
+    <message>
+        <source>Name (optional)</source>
+        <translation>Name (optional)</translation>
+    </message>
+    <message>
+        <source>Insert shortcut</source>
+        <translation>Insert shortcut</translation>
+    </message>
+    <message>
+        <source>Not set</source>
+        <translation>Not set</translation>
+    </message>
+    <message>
+        <source>Restore default symbols</source>
+        <translation>Restore default symbols</translation>
+    </message>
+    <message>
+        <source>Replace all symbols and their shortcuts with the defaults?</source>
+        <translation>Replace all symbols and their shortcuts with the defaults?</translation>
+    </message>
+    <message>
+        <source>Row %1: enter a non-empty single-line symbol (up to 64 characters) and a name up to 80 characters.</source>
+        <translation>Row %1: enter a non-empty single-line symbol (up to 64 characters) and a name up to 80 characters.</translation>
+    </message>
+    <message>
+        <source>Row %1</source>
+        <translation>Row %1</translation>
+    </message>
+    <message>
+        <source>%1: %2 is reserved or already in use. Choose another combination or a function key.</source>
+        <translation>%1: %2 is reserved or already in use. Choose another combination or a function key.</translation>
     </message>
 </context>
 </TS>

@@ -62,6 +62,7 @@
         "previousLabelModifier": "ctrl",
         "previousPageShortcut": "Ctrl+Left",
         "redoShortcut": "Ctrl+Shift+Z",
+        "symbolPickerShortcut": "Alt+A",
         "undoShortcut": "Ctrl+Z"
     },
     "labelMarker": {
@@ -83,6 +84,17 @@
         "maxLineCharacters": 18,
         "opacity": 0.85
     },
+    "specialSymbols": [
+        {"text": "♡", "name": "", "shortcut": "Alt+H"},
+        {"text": "♥", "name": "", "shortcut": ""},
+        {"text": "※", "name": "", "shortcut": "Alt+/"},
+        {"text": "「", "name": "", "shortcut": "Alt+["},
+        {"text": "」", "name": "", "shortcut": "Alt+]"},
+        {"text": "『", "name": "", "shortcut": "Alt+<"},
+        {"text": "』", "name": "", "shortcut": "Alt+>"},
+        {"text": "♪", "name": "", "shortcut": "Alt+M"},
+        {"text": "☆", "name": "", "shortcut": "Alt+N"}
+    ],
     "proofreading": {
         "textDiffCleanup": "auto"
     }

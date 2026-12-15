@@ -837,6 +837,11 @@ private slots:
         auto* category = window.findChild<QComboBox*>("reviewCategory");
         QVERIFY(category && category->isEnabled());
         const int initial = category->currentIndex();
+        QTest::keyClick(note, Qt::Key_A, Qt::AltModifier);
+        QTest::keyClick(note, Qt::Key_Return);
+        QCOMPARE(note->toPlainText(), QStringLiteral("♡"));
+        note->undo();
+        QVERIFY(note->hasFocus());
         QTest::keyClicks(note, "m");
         for (int i = 1; i <= category->count(); ++i) {
             QTest::keyClick(note, Qt::Key_Tab);
@@ -852,7 +857,7 @@ private slots:
         QTest::keyClick(note, Qt::Key_Tab);
         QTest::keyClick(note, Qt::Key_Return, Qt::ControlModifier);
         QTRY_VERIFY(!note->isVisible());
-        auto* issues = window.findChild<QListWidget*>();
+        auto* issues = window.findChild<QListWidget*>("reviewIssueList");
         QVERIFY(issues && issues->count() == 1);
         QTest::mouseClick(issues->viewport(), Qt::LeftButton, Qt::NoModifier,
                           issues->visualItemRect(issues->item(0)).center());

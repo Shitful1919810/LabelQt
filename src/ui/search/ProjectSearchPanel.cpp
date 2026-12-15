@@ -1,6 +1,7 @@
 #include "ui/search/ProjectSearchPanel.h"
 #include "ui/search/ProjectTextSearchModel.h"
 #include "ui/widgets/CheckableFilterButton.h"
+#include "ui/widgets/SpecialSymbolController.h"
 #include "ui/widgets/WorkspaceTools.h"
 #include <QAction>
 #include <QCheckBox>
@@ -16,10 +17,10 @@
 #include <QPlainTextEdit>
 #include <QPushButton>
 #include <QSpinBox>
+#include <QSplitter>
 #include <QStyle>
 #include <QStyledItemDelegate>
 #include <QTableView>
-#include <QSplitter>
 #include <QTextLayout>
 #include <QTimer>
 #include <QToolButton>
@@ -131,6 +132,8 @@ ProjectSearchPanel::ProjectSearchPanel(Callbacks callbacks, QWidget* shortcutOwn
     font.setWeight(QFont::Medium);
     title->setFont(font);
     heading->addWidget(title, 1);
+    m_symbols = new SpecialSymbolController(this);
+    heading->addWidget(m_symbols->button());
     auto* close = workspaceui::tool(this, "panel-right-close", tr("Close search"));
     close->setObjectName("closeSearch");
     heading->addWidget(close);
@@ -170,6 +173,8 @@ ProjectSearchPanel::ProjectSearchPanel(Callbacks callbacks, QWidget* shortcutOwn
     layout->addLayout(range);
     auto* replaceBar = new QHBoxLayout;
     m_replacement = new QPlainTextEdit(this);
+    m_symbols->attach(m_query);
+    m_symbols->attach(m_replacement);
     m_replacement->setPlaceholderText(tr("Replacement text"));
     m_replacement->setFixedHeight(m_query->height());
     m_replacement->setTabChangesFocus(true);
@@ -255,6 +260,7 @@ QList<QAction*> ProjectSearchPanel::actions() const
 }
 void ProjectSearchPanel::setPreferences(const labelqt::core::AppPreferences& preferences)
 {
+    m_symbols->setPreferences(preferences);
     const auto conflicts = preferences.conflictingSearchShortcuts();
     m_findAction->setShortcut(
         conflicts.contains(QStringLiteral("findProjectShortcut")) ? QKeySequence{} : preferences.findProjectShortcut());

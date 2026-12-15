@@ -45,6 +45,7 @@
 #include <QJsonArray>
 #include <QJsonObject>
 #include <QKeySequence>
+#include <QListWidget>
 #include <QMimeData>
 #include <QPainter>
 #include <QPlainTextEdit>
@@ -58,6 +59,7 @@
 #include <QTextDocument>
 #include <QTextStream>
 #include <QTimer>
+#include <QToolButton>
 #include <QUuid>
 #include <QVBoxLayout>
 #include <QWheelEvent>
@@ -1302,6 +1304,43 @@ private slots:
                                     .arg(sceneAfter.y())));
             QCOMPARE(canvas.zoomPercent(), 280);
         }
+    }
+
+    void canvasSymbolPickerDoesNotSubmitEditor()
+    {
+        ImageCanvas canvas;
+        QVERIFY(showCanvasWithLabels(canvas, {Label("text", "A", {0.5, 0.5})}, QSize(400, 400)));
+        CanvasLabelTextEditController controller;
+        QSignalSpy committed(&controller, &CanvasLabelTextEditController::textCommitted);
+        controller.open(&canvas, 0, 0, "text", canvas.font());
+        auto* editor = canvas.findChild<CanvasLabelTextEditor*>();
+        QVERIFY(editor);
+        QTRY_VERIFY(controller.hasEditorFocus());
+        auto* button = editor->findChild<QToolButton*>("specialSymbolButton");
+        QVERIFY(button);
+        QTest::mouseClick(button, Qt::LeftButton);
+        auto* popup = canvas.findChild<QListWidget*>("specialSymbolPopup");
+        QVERIFY(popup && popup->isVisible());
+        const auto heart = popup->viewport()->mapTo(&canvas, popup->visualItemRect(popup->item(0)).center());
+        QTest::mouseClick(canvas.windowHandle(), Qt::LeftButton, Qt::NoModifier, heart);
+        QCoreApplication::processEvents();
+        QVERIFY(controller.hasEditorFocus());
+        QCOMPARE(editor->text(), QStringLiteral("text♡"));
+        QCOMPARE(committed.count(), 0);
+        QTest::keyClick(editor->editor(), Qt::Key_A, Qt::AltModifier);
+        const auto start = editor->editor()->viewport()->mapTo(&canvas, QPoint(2, 6));
+        QTest::mouseClick(canvas.windowHandle(), Qt::LeftButton, Qt::NoModifier, start);
+        QCoreApplication::processEvents();
+        QVERIFY(!canvas.findChild<QListWidget*>("specialSymbolPopup"));
+        QCOMPARE(committed.count(), 0);
+        QVERIFY(controller.hasEditorFocus());
+        QCOMPARE(editor->editor()->textCursor().position(), 0);
+        QTest::keyClick(editor->editor(), Qt::Key_A, Qt::AltModifier);
+        QTest::keyClick(editor->editor(), Qt::Key_Escape);
+        QVERIFY(controller.isEditing());
+        QTest::keyClick(editor->editor(), Qt::Key_Escape);
+        QVERIFY(!controller.isEditing());
+        QCOMPARE(committed.count(), 0);
     }
 
     void canvasLabelTextEditorFollowsMarkerDuringWheelZoom()

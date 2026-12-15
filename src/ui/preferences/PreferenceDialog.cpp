@@ -6,6 +6,8 @@
 #include "ui/automation/AutomationShortcutEditorWidget.h"
 #include "ui/preferences/GroupStyleEditorWidget.h"
 #include "ui/preferences/PreferenceDialogWidgets.h"
+#include "ui/preferences/SpecialSymbolEditorWidget.h"
+#include "ui/widgets/SpecialSymbolController.h"
 
 #include <QCheckBox>
 #include <QComboBox>
@@ -184,6 +186,10 @@ void PreferenceDialog::createUi()
     addPreferencePage(tr("Appearance"), workspaceui::icon("eye", palette()), createAppearancePage(m_pageStack));
     addPreferencePage(tr("Label display"), workspaceui::icon("tags", palette()), createLabelDisplayPage(m_pageStack));
     addPreferencePage(tr("Key mappings"), workspaceui::icon("keyboard", palette()), createKeyMappingPage(m_pageStack));
+    m_symbolEditor = new SpecialSymbolEditorWidget(m_pageStack);
+    addPreferencePage(SpecialSymbolController::tr("Special symbols"), workspaceui::icon("omega", palette()),
+                      m_symbolEditor);
+    connect(m_symbolEditor, &SpecialSymbolEditorWidget::changed, this, &PreferenceDialog::updateJsonPreview);
     addPreferencePage(tr("Automation"), workspaceui::icon("blocks", palette()), createAutomationPage(m_pageStack));
     addPreferencePage(tr("Automation shortcuts"), workspaceui::icon("pen-line", palette()),
                       createAutomationShortcutsPage(m_pageStack));
@@ -706,6 +712,7 @@ void PreferenceDialog::loadPreferences(const labelqt::core::AppPreferences& pref
     m_moveModifierComboBox->setCurrentText(modifierText(preferences.moveLabelModifiers()));
     m_previousLabelModifierComboBox->setCurrentText(modifierText(preferences.previousLabelModifiers()));
     const auto values = preferences.values();
+    m_symbolEditor->load(values);
     for (const auto& [field, editor] : m_shortcutEditors)
         editor->setKeySequence(values.*field);
     m_backupPathEdit->setText(preferences.backupPath());
@@ -721,6 +728,7 @@ void PreferenceDialog::loadPreferences(const labelqt::core::AppPreferences& pref
 labelqt::core::AppPreferences PreferenceDialog::preferencesFromUi() const
 {
     labelqt::core::AppPreferencesValues values = m_draftBasePreferences.values();
+    m_symbolEditor->writeTo(values);
     values.labelMarkerDiameterPixels = m_markerDiameterSpinBox->value();
     values.labelMarkerFontPointSize = m_markerFontSpinBox->value();
     values.labelTableMaxTextRows = m_tableMaxRowsSpinBox->value();
@@ -951,6 +959,10 @@ bool PreferenceDialog::savePreferences()
     }
 
     const auto draft = preferencesFromUi();
+    if (const auto error = m_symbolEditor->validationError(draft); !error.isEmpty()) {
+        setMessage(error, true);
+        return false;
+    }
     const QJsonDocument document = draft.toJsonDocument();
     if (!draft.conflictingImageReviewShortcuts().isEmpty()) {
         setMessage(tr("Use different shortcuts for image review actions."), true);

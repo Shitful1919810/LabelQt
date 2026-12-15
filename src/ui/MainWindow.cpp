@@ -1,5 +1,6 @@
 #include "ui/MainWindow.h"
 #include "ui/WorkspaceShell.h"
+#include "ui/widgets/SpecialSymbolController.h"
 #include "ui/widgets/WorkspaceTools.h"
 
 #include "core/LabelPlusDocument.h"
@@ -208,8 +209,7 @@ MainWindow::MainWindow(QWidget* parent)
     m_imagePageViewController->setCurrentImageIndexProvider([this]() { return m_currentImageIndex; });
     m_imagePageViewController->setPreviewTargetSizeProvider([this]() { return imagePreviewTargetSize(); });
     m_canvasTextEditController = new CanvasLabelTextEditController(this);
-    m_canvasTextEditController->setCommitShortcut(m_preferences.commitLabelTextShortcut());
-    m_canvasTextEditController->setEditorOpacity(m_preferences.canvasLabelTextEditorOpacity());
+    m_canvasTextEditController->setPreferences(m_preferences);
     m_editorStateController = new EditorStateController(this);
     m_editorStateController->setCallbacks([this]() { commitCanvasLabelTextEditor(); },
                                           [this]() { commitPendingTextEdit(); }, [this]() { editCurrentLabelText(); },
@@ -550,7 +550,7 @@ void MainWindow::createMenus()
         editMenu->addAction(ImageReviewWindow::tr("Image review"), this, &MainWindow::showImageReview);
     m_imageReviewAction->setObjectName("imageReviewAction");
 
-    m_automationMenu = menuBar()->addMenu(tr("&Automation"));
+    m_automationMenu = menuBar()->addMenu(tr("Au&tomation"));
     if (m_automationController != nullptr) {
         m_automationController->setMenu(m_automationMenu);
         m_automationController->refreshScripts();
@@ -617,6 +617,16 @@ void MainWindow::createCentralWidget()
     labelCount->setFont(titleFont);
     groupLayout->addWidget(labelCount);
     groupLayout->addStretch();
+    m_tableSymbols = new SpecialSymbolController(groupBar);
+    m_tableSymbols->setPreferences(m_preferences);
+    groupLayout->addWidget(m_tableSymbols->button());
+    m_tableSymbols->button()->hide();
+    connect(m_labelTextDelegate, &LabelTextDelegate::editorCreated, m_tableSymbols,
+            [symbols = m_tableSymbols](QPlainTextEdit* editor) {
+                symbols->attach(editor);
+                symbols->button()->show();
+            });
+    connect(m_labelTextDelegate, &QAbstractItemDelegate::closeEditor, m_tableSymbols->button(), &QWidget::hide);
     groupLayout->addWidget(m_groupFilterComboBox);
     rightLayout->addWidget(groupBar);
 
@@ -719,6 +729,10 @@ void MainWindow::createCentralWidget()
     footerLayout->setContentsMargins(0,0,0,0);
     auto* textSize = new QLabel(footer);
     footerLayout->addWidget(textSize);
+    m_bottomSymbols = new SpecialSymbolController(footer);
+    m_bottomSymbols->setPreferences(m_preferences);
+    m_bottomSymbols->attach(m_textEdit);
+    footerLayout->addWidget(m_bottomSymbols->button());
     footerLayout->addStretch();
     auto* previous = workspaceui::tool(footer,"chevron-up",tr("Previous label"), true);
     auto* next = workspaceui::tool(footer,"chevron-down",tr("Next label"), true);
@@ -3119,6 +3133,8 @@ void MainWindow::applyPreferences(labelqt::core::AppPreferencesLoadResult result
 {
     const bool languageChanged = m_preferences.applicationLanguage() != result.preferences.applicationLanguage();
     m_preferences = result.preferences;
+    m_bottomSymbols->setPreferences(m_preferences);
+    m_tableSymbols->setPreferences(m_preferences);
     if (m_searchPanel)
         m_searchPanel->setPreferences(m_preferences);
     if (m_imageReview)
@@ -3138,8 +3154,7 @@ void MainWindow::applyPreferences(labelqt::core::AppPreferencesLoadResult result
         m_automationController->setPreferences(m_preferences);
     }
     if (m_canvasTextEditController != nullptr) {
-        m_canvasTextEditController->setCommitShortcut(m_preferences.commitLabelTextShortcut());
-        m_canvasTextEditController->setEditorOpacity(m_preferences.canvasLabelTextEditorOpacity());
+        m_canvasTextEditController->setPreferences(m_preferences);
     }
 
     if (m_canvas != nullptr) {
@@ -3203,6 +3218,10 @@ QString MainWindow::preferenceWarningText(const labelqt::core::AppPreferenceWarn
         return tr("%1 must be a JSON object; ignoring automation shortcuts.").arg(warning.key);
     case AppPreferenceWarningType::AutomationShortcutInvalid:
         return tr("%1 must be a valid shortcut string; ignoring this automation shortcut.").arg(warning.key);
+    case AppPreferenceWarningType::SpecialSymbolInvalid:
+        return tr("Invalid special symbol data: %1.").arg(warning.key);
+    case AppPreferenceWarningType::SymbolShortcutInvalid:
+        return tr("Invalid or conflicting symbol shortcut disabled: %1.").arg(warning.key);
     case AppPreferenceWarningType::LabelMarkerNotObject:
         return tr("labelMarker must be a JSON object; using default marker preferences.");
     case AppPreferenceWarningType::MarkerSizeWrongType:
@@ -3445,6 +3464,7 @@ int MainWindow::labelCountForGroup(const QString& group) const
 void MainWindow::setEditorEnabled(bool enabled)
 {
     m_textEdit->setEnabled(enabled);
+    m_bottomSymbols->button()->setVisible(enabled);
     m_labelGroupComboBox->setEnabled(enabled);
 }
 

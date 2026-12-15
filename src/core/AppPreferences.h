@@ -85,6 +85,8 @@ enum class AppPreferenceWarningType {
     BackupIntervalOutOfRange,
     BackupRetentionInvalid,
     SearchShortcutConflict,
+    SpecialSymbolInvalid,
+    SymbolShortcutInvalid,
     AppearanceNotObject,
     AppearanceStyleWrongType,
     AppearanceLanguageWrongType,
@@ -125,6 +127,17 @@ struct LabelGroupStyle {
 
 QVector<LabelGroupStyle> defaultLabelGroupStyles();
 
+struct SpecialSymbol {
+    QString text;
+    QString name;
+    QKeySequence shortcut;
+    bool isValid() const;
+    bool operator==(const SpecialSymbol&) const = default;
+};
+
+inline constexpr int maxSpecialSymbols = 256;
+QVector<SpecialSymbol> defaultSpecialSymbols();
+
 struct AppPreferencesValues {
     double labelMarkerDiameterPixels{20.0};
     double labelMarkerFontPointSize{10.0};
@@ -147,6 +160,8 @@ struct AppPreferencesValues {
     bool automationAutoInstallRequirements{false};
     QString automationPipIndexUrl;
     QMap<QString, QKeySequence> automationShortcuts;
+    QVector<SpecialSymbol> specialSymbols{defaultSpecialSymbols()};
+    QKeySequence symbolPickerShortcut{QStringLiteral("Alt+A")};
     Qt::KeyboardModifiers moveLabelModifiers{Qt::ControlModifier};
     Qt::KeyboardModifiers previousLabelModifiers{Qt::ControlModifier};
     QKeySequence undoShortcut{QStringLiteral("Ctrl+Z")};
@@ -228,9 +243,12 @@ public:
     QKeySequence imageReviewPreviousPageShortcut() const;
     QKeySequence imageReviewSaveIssueShortcut() const;
     QKeySequence imageReviewNextCategoryShortcut() const;
-    static QKeyCombination imageReviewKey(QKeyCombination key);
+    static QKeyCombination normalizedShortcutKey(QKeyCombination key);
+    static QKeyCombination normalizedSymbolKey(QKeyCombination key);
     QStringList conflictingImageReviewShortcuts() const;
     QStringList conflictingSearchShortcuts() const;
+    // -1 denotes the picker, non-negative indices denote individual entries.
+    QList<int> invalidSymbolShortcuts() const;
     QString backupPath() const;
     int backupIntervalSeconds() const noexcept;
     int backupMaximumCount() const noexcept;

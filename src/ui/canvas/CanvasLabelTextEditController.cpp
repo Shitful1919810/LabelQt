@@ -1,8 +1,9 @@
 #include "ui/canvas/CanvasLabelTextEditController.h"
 
+#include "ui/ShortcutUtils.h"
 #include "ui/canvas/CanvasLabelTextEditor.h"
 #include "ui/canvas/ImageCanvas.h"
-#include "ui/ShortcutUtils.h"
+#include "ui/widgets/SpecialSymbolController.h"
 
 #include <QApplication>
 #include <QEvent>
@@ -20,18 +21,12 @@ CanvasLabelTextEditController::~CanvasLabelTextEditController()
     tearDownEditor(false);
 }
 
-void CanvasLabelTextEditController::setCommitShortcut(QKeySequence shortcut)
+void CanvasLabelTextEditController::setPreferences(const labelqt::core::AppPreferences& preferences)
 {
-    if (!shortcut.isEmpty()) {
-        m_commitShortcut = std::move(shortcut);
-    }
-}
-
-void CanvasLabelTextEditController::setEditorOpacity(double opacity)
-{
-    m_editorOpacity = std::clamp(opacity, 0.0, 1.0);
-    if (m_editor != nullptr) {
-        m_editor->setEditorOpacity(m_editorOpacity);
+    m_preferences = preferences;
+    if (m_editor) {
+        m_editor->setEditorOpacity(preferences.canvasLabelTextEditorOpacity());
+        m_editor->symbols()->setPreferences(preferences);
     }
 }
 
@@ -69,7 +64,8 @@ void CanvasLabelTextEditController::open(ImageCanvas* canvas, int imageIndex, in
     }
 
     auto* editor = new CanvasLabelTextEditor(canvas->viewport());
-    editor->setEditorOpacity(m_editorOpacity);
+    editor->symbols()->setPreferences(m_preferences);
+    editor->setEditorOpacity(m_preferences.canvasLabelTextEditorOpacity());
     editor->setEditorFont(font);
     editor->setText(text);
     editor->editor()->installEventFilter(this);
@@ -132,6 +128,8 @@ void CanvasLabelTextEditController::tearDownEditor(bool notifyClosed)
     if (m_editor != nullptr) {
         m_editor->editor()->removeEventFilter(this);
         qApp->removeEventFilter(this);
+        m_editor->symbols()->dismiss();
+        m_editor->hide();
         m_editor->deleteLater();
     }
 
@@ -178,8 +176,11 @@ bool CanvasLabelTextEditController::eventFilter(QObject* watched, QEvent* event)
         (event->type() == QEvent::MouseButtonPress || event->type() == QEvent::MouseButtonDblClick ||
          event->type() == QEvent::WindowDeactivate)) {
         const auto* watchedWidget = qobject_cast<QWidget*>(watched);
-        bool insideEditor =
-            watchedWidget != nullptr && (watchedWidget == m_editor || m_editor->isAncestorOf(watchedWidget));
+        // A window-level mouse event precedes delivery to the actual widget, including the symbol list.
+        if (!watchedWidget && event->type() != QEvent::WindowDeactivate)
+            return false;
+        bool insideEditor = watchedWidget && (watchedWidget == m_editor || m_editor->isAncestorOf(watchedWidget) ||
+                                              m_editor->symbols()->contains(watchedWidget));
         if (!insideEditor &&
             (event->type() == QEvent::MouseButtonPress || event->type() == QEvent::MouseButtonDblClick)) {
             const auto* mouseEvent = static_cast<QMouseEvent*>(event);
@@ -188,8 +189,8 @@ bool CanvasLabelTextEditController::eventFilter(QObject* watched, QEvent* event)
         }
 
         if (!insideEditor) {
-            QTimer::singleShot(0, this, [this]() {
-                if (m_editor != nullptr) {
+            QTimer::singleShot(0, this, [this, source = m_editor]() {
+                if (m_editor && m_editor == source) {
                     commit();
                 }
             });
@@ -203,7 +204,7 @@ bool CanvasLabelTextEditController::eventFilter(QObject* watched, QEvent* event)
     if (event->type() == QEvent::KeyPress) {
         const auto* keyEvent = static_cast<QKeyEvent*>(event);
         const QKeySequence keySequence(labelqt::ui::normalizedShortcutKeyCombination(*keyEvent));
-        if (keySequence.matches(m_commitShortcut) == QKeySequence::ExactMatch) {
+        if (keySequence.matches(m_preferences.commitLabelTextShortcut()) == QKeySequence::ExactMatch) {
             commit();
             return true;
         }
@@ -214,8 +215,8 @@ bool CanvasLabelTextEditController::eventFilter(QObject* watched, QEvent* event)
     }
 
     if (event->type() == QEvent::FocusOut) {
-        QTimer::singleShot(0, this, [this]() {
-            if (m_editor != nullptr && !m_editor->isAncestorOf(QApplication::focusWidget())) {
+        QTimer::singleShot(0, this, [this, source = m_editor]() {
+            if (m_editor && m_editor == source && !m_editor->isAncestorOf(QApplication::focusWidget())) {
                 commit();
             }
         });

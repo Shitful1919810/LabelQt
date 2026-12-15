@@ -226,13 +226,15 @@ MODULE_TOPICS = (
     ),
     ModuleTopic(
         name="preferences-i18n",
-        keywords=("preference", "setting", "i18n", "translation", "theme"),
+        keywords=("preference", "setting", "i18n", "translation", "theme", "symbol"),
         files=(
             "src/core/AppPreferences.*",
             "src/core/TranslationManager.*",
             "src/services/preferences/PreferenceStore.*",
             "src/services/io/BoundedJsonIo.h",
             "src/ui/preferences/PreferenceDialog.*",
+            "src/ui/preferences/SpecialSymbolEditorWidget.*",
+            "src/ui/widgets/SpecialSymbolController.*",
             "translations/labelqt_*.ts",
         ),
         notes=(

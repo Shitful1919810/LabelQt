@@ -6,6 +6,7 @@ class QPlainTextEdit;
 class QGraphicsOpacityEffect;
 class QMouseEvent;
 class QWheelEvent;
+class SpecialSymbolController;
 
 class CanvasLabelTextEditor final : public QFrame {
     Q_OBJECT
@@ -19,6 +20,10 @@ public:
     void setEditorOpacity(double opacity);
     void moveNearGlobalPosition(const QPoint& globalPosition);
     QPlainTextEdit* editor() const noexcept;
+    SpecialSymbolController* symbols() const noexcept
+    {
+        return m_symbols;
+    }
 
 protected:
     void wheelEvent(QWheelEvent* event) override;
@@ -31,5 +36,6 @@ signals:
 
 private:
     QPlainTextEdit* m_editor{nullptr};
+    SpecialSymbolController* m_symbols;
     QGraphicsOpacityEffect* m_opacityEffect{nullptr};
 };

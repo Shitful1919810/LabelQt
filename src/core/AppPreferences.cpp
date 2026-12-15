@@ -11,6 +11,7 @@
 #include <QJsonParseError>
 #include <QJsonValue>
 #include <QKeySequence>
+#include <QSet>
 #include <QStringList>
 
 #include <algorithm>
@@ -189,7 +190,7 @@ Qt::KeyboardModifiers modifiersFromString(const QString& text, const QString& ke
     return modifiers;
 }
 
-enum class ShortcutUsage { MainWindow, ImageReview };
+enum class ShortcutUsage { MainWindow, ImageReview, SymbolPicker };
 
 struct ShortcutSetting {
     const char* key;
@@ -199,6 +200,8 @@ struct ShortcutSetting {
 };
 
 constexpr ShortcutSetting shortcutSettings[] = {
+    {"symbolPickerShortcut", &AppPreferencesValues::symbolPickerShortcut,
+     AppPreferenceWarningType::SymbolShortcutInvalid, ShortcutUsage::SymbolPicker},
     {"undoShortcut", &AppPreferencesValues::undoShortcut, AppPreferenceWarningType::UndoShortcutInvalid},
     {"redoShortcut", &AppPreferencesValues::redoShortcut, AppPreferenceWarningType::RedoShortcutInvalid},
     {"nextLabelShortcut", &AppPreferencesValues::nextLabelShortcut, AppPreferenceWarningType::NextLabelShortcutInvalid},
@@ -245,14 +248,15 @@ void readShortcuts(const QJsonObject& input, AppPreferencesValues& values, QVect
 
         const auto text = value.toString().trimmed();
         const auto sequence = QKeySequence::fromString(text, QKeySequence::PortableText);
-        // Review commands handle one key combination at a time; an empty binding disables the command.
-        const bool review = setting.usage == ShortcutUsage::ImageReview;
-        if (review && value.isString() && text.isEmpty()) {
+        const bool single = setting.usage != ShortcutUsage::MainWindow;
+        if (single && value.isString() && text.isEmpty()) {
             values.*setting.field = QKeySequence{};
             continue;
         }
         if (sequence.isEmpty() || sequence.toString(QKeySequence::PortableText).isEmpty() ||
-            (review && sequence.count() != 1)) {
+            (single && sequence.count() != 1)) {
+            if (setting.usage == ShortcutUsage::SymbolPicker)
+                values.*setting.field = {};
             warnings.append(makeWarning(setting.invalid, QStringLiteral("input.") + key));
             continue;
         }
@@ -422,6 +426,36 @@ std::optional<QVector<LabelGroupStyle>> groupStylesFromJsonValue(const QJsonValu
     return styles;
 }
 
+void readSymbols(const QJsonValue& value, AppPreferencesValues& values, QVector<AppPreferenceWarning>& warnings)
+{
+    if (value.isUndefined())
+        return;
+    const auto key = QStringLiteral("specialSymbols");
+    if (!value.isArray() || value.toArray().size() > maxSpecialSymbols) {
+        warnings.append(makeWarning(AppPreferenceWarningType::SpecialSymbolInvalid, key));
+        return;
+    }
+    values.specialSymbols.clear();
+    const auto array = value.toArray();
+    for (int i = 0; i < array.size(); ++i) {
+        const auto item = array.at(i).toObject();
+        const auto name = item.value("name");
+        const auto shortcut = item.value("shortcut");
+        SpecialSymbol entry{item.value("text").toString(), name.toString(),
+                            QKeySequence::fromString(shortcut.toString().trimmed(), QKeySequence::PortableText)};
+        const auto path = QStringLiteral("specialSymbols[%1]").arg(i);
+        if (!entry.isValid() || (!name.isUndefined() && !name.isString())) {
+            warnings.append(makeWarning(AppPreferenceWarningType::SpecialSymbolInvalid, path));
+            continue;
+        }
+        if ((!shortcut.isUndefined() && !shortcut.isString()) ||
+            (!shortcut.toString().trimmed().isEmpty() && entry.shortcut.isEmpty())) {
+            warnings.append(makeWarning(AppPreferenceWarningType::SymbolShortcutInvalid, path));
+        }
+        values.specialSymbols.append(entry);
+    }
+}
+
 QJsonArray groupStylesToJsonArray(const QVector<LabelGroupStyle>& groupStyles)
 {
     QJsonArray array;
@@ -437,6 +471,32 @@ QJsonArray groupStylesToJsonArray(const QVector<LabelGroupStyle>& groupStyles)
     return array;
 }
 } // namespace
+
+QVector<SpecialSymbol> defaultSpecialSymbols()
+{
+    return {
+        {QStringLiteral("♡"), {}, QKeySequence(Qt::ALT | Qt::Key_H)},
+        {QStringLiteral("♥"), {}, {}},
+        {QStringLiteral("※"), {}, QKeySequence(Qt::ALT | Qt::Key_Slash)},
+        {QStringLiteral("「"), {}, QKeySequence(Qt::ALT | Qt::Key_BracketLeft)},
+        {QStringLiteral("」"), {}, QKeySequence(Qt::ALT | Qt::Key_BracketRight)},
+        {QStringLiteral("『"), {}, QKeySequence(Qt::ALT | Qt::Key_Less)},
+        {QStringLiteral("』"), {}, QKeySequence(Qt::ALT | Qt::Key_Greater)},
+        {QStringLiteral("♪"), {}, QKeySequence(Qt::ALT | Qt::Key_M)},
+        {QStringLiteral("☆"), {}, QKeySequence(Qt::ALT | Qt::Key_N)},
+    };
+}
+
+bool SpecialSymbol::isValid() const
+{
+    const auto singleLine = [](const QString& value) {
+        return value.isValidUtf16() && std::ranges::none_of(value, [](QChar c) {
+                   return c.category() == QChar::Other_Control || c == QChar::LineSeparator ||
+                          c == QChar::ParagraphSeparator;
+               });
+    };
+    return text.size() <= 64 && name.size() <= 80 && !text.trimmed().isEmpty() && singleLine(text) && singleLine(name);
+}
 
 QVector<LabelGroupStyle> defaultLabelGroupStyles()
 {
@@ -764,6 +824,7 @@ AppPreferencesLoadResult AppPreferences::loadFromDocument(const QJsonDocument& d
         }
     }
 
+    readSymbols(root.value("specialSymbols"), preferences.m_values, warnings);
     const QJsonValue inputValue = root.value(QStringLiteral("input"));
     if (!inputValue.isUndefined()) {
         if (!inputValue.isObject()) {
@@ -847,12 +908,20 @@ AppPreferencesLoadResult AppPreferences::loadFromDocument(const QJsonDocument& d
     }
     for (const auto& key : preferences.conflictingSearchShortcuts())
         warnings.append(makeWarning(AppPreferenceWarningType::SearchShortcutConflict, key));
+    for (const int index : preferences.invalidSymbolShortcuts()) {
+        auto& binding =
+            index < 0 ? preferences.m_values.symbolPickerShortcut : preferences.m_values.specialSymbols[index].shortcut;
+        binding = QKeySequence{};
+        warnings.append(makeWarning(AppPreferenceWarningType::SymbolShortcutInvalid,
+                                    index < 0 ? QStringLiteral("input.symbolPickerShortcut")
+                                              : QStringLiteral("specialSymbols[%1]").arg(index)));
+    }
     return {preferences, warnings};
 }
 
-QKeyCombination AppPreferences::imageReviewKey(QKeyCombination key)
+QKeyCombination AppPreferences::normalizedShortcutKey(QKeyCombination key)
 {
-    // The main Return key and numeric keypad Enter invoke the same review command.
+    // The main Return key and numeric keypad Enter invoke the same command.
     const auto modifiers = key.keyboardModifiers() & ~Qt::KeypadModifier;
     return QKeyCombination(modifiers, key.key() == Qt::Key_Enter ? Qt::Key_Return : key.key());
 }
@@ -868,7 +937,7 @@ QStringList AppPreferences::conflictingImageReviewShortcuts() const
         const auto& sequence = m_values.*setting.field;
         if (sequence.isEmpty())
             continue;
-        const auto key = imageReviewKey(sequence[0]);
+        const auto key = normalizedShortcutKey(sequence[0]);
         if (used.contains(key))
             conflicts.append(QString::fromLatin1(setting.key));
         else
@@ -877,22 +946,79 @@ QStringList AppPreferences::conflictingImageReviewShortcuts() const
     return conflicts;
 }
 
-QStringList AppPreferences::conflictingSearchShortcuts() const
+static QMap<QString, QKeySequence> mainBindings(const AppPreferencesValues& values)
 {
     QMap<QString, QKeySequence> bindings;
     for (const auto& setting : shortcutSettings)
         if (setting.usage == ShortcutUsage::MainWindow)
-            bindings.insert(QString::fromLatin1(setting.key), m_values.*setting.field);
-    for (auto it = m_values.automationShortcuts.begin(); it != m_values.automationShortcuts.end(); ++it)
+            bindings.insert(QString::fromLatin1(setting.key), values.*setting.field);
+    for (auto it = values.automationShortcuts.begin(); it != values.automationShortcuts.end(); ++it)
         bindings.insert(QStringLiteral("automation.") + it.key(), it.value());
     for (auto standard : {QKeySequence::New, QKeySequence::Open, QKeySequence::Save, QKeySequence::SaveAs,
                           QKeySequence::Copy, QKeySequence::Cut, QKeySequence::Paste})
         bindings.insert(QStringLiteral("standard.%1").arg(static_cast<int>(standard)), QKeySequence(standard));
-    if (!m_values.nextLabelShortcut.isEmpty())
+    if (!values.nextLabelShortcut.isEmpty())
         bindings.insert(QStringLiteral("previousLabel"),
-                        QKeySequence(QKeyCombination(m_values.nextLabelShortcut[0].keyboardModifiers() |
-                                                         m_values.previousLabelModifiers,
-                                                     m_values.nextLabelShortcut[0].key())));
+                        QKeySequence(QKeyCombination(values.nextLabelShortcut[0].keyboardModifiers() |
+                                                         values.previousLabelModifiers,
+                                                     values.nextLabelShortcut[0].key())));
+    return bindings;
+}
+
+QKeyCombination AppPreferences::normalizedSymbolKey(QKeyCombination key)
+{
+    key = normalizedShortcutKey(key);
+    // Qt may report the shifted character or its base key, depending on platform and layout.
+    const auto modifiers = key.keyboardModifiers();
+    if (modifiers == Qt::AltModifier || modifiers == (Qt::AltModifier | Qt::ShiftModifier)) {
+        if (key.key() == Qt::Key_Less || key.key() == Qt::Key_Comma)
+            return Qt::ALT | Qt::Key_Less;
+        if (key.key() == Qt::Key_Greater || key.key() == Qt::Key_Period)
+            return Qt::ALT | Qt::Key_Greater;
+    }
+    return key;
+}
+
+QList<int> AppPreferences::invalidSymbolShortcuts() const
+{
+    QSet<int> used;
+    const auto reserve = [&used](const QKeySequence& sequence) {
+        if (!sequence.isEmpty())
+            used.insert(normalizedSymbolKey(sequence[0]).toCombined());
+    };
+    const auto bindings = mainBindings(m_values);
+    for (const auto& sequence : bindings)
+        reserve(sequence);
+    reserve(m_values.imageReviewSaveIssueShortcut);
+    reserve(m_values.imageReviewNextCategoryShortcut);
+    // Alt+H is handled by the focused symbol editor; elsewhere it still opens Help.
+    for (auto key : {Qt::Key_F, Qt::Key_E, Qt::Key_T})
+        reserve(QKeySequence(Qt::ALT | key));
+    for (auto standard : {QKeySequence::SelectAll, QKeySequence::Undo, QKeySequence::Redo, QKeySequence::Preferences,
+                          QKeySequence::Quit})
+        for (const auto& sequence : QKeySequence::keyBindings(standard))
+            reserve(sequence);
+    QList<int> invalid;
+    for (int i = -1; i < m_values.specialSymbols.size(); ++i) {
+        const auto& sequence = i < 0 ? m_values.symbolPickerShortcut : m_values.specialSymbols.at(i).shortcut;
+        if (sequence.isEmpty())
+            continue;
+        const auto key = normalizedSymbolKey(sequence[0]);
+        const bool functionKey = key.key() >= Qt::Key_F1 && key.key() <= Qt::Key_F35;
+        if (sequence.count() != 1 || key.key() == Qt::Key_unknown || key.key() == Qt::Key_Escape ||
+            key.key() == Qt::Key_Tab || key.key() == Qt::Key_Backtab ||
+            (!functionKey && !(key.keyboardModifiers() & (Qt::ControlModifier | Qt::AltModifier | Qt::MetaModifier))) ||
+            used.contains(key.toCombined()))
+            invalid.append(i);
+        else
+            reserve(sequence);
+    }
+    return invalid;
+}
+
+QStringList AppPreferences::conflictingSearchShortcuts() const
+{
+    const auto bindings = mainBindings(m_values);
     QStringList conflicts;
     for (const auto& key : {QStringLiteral("findProjectShortcut"), QStringLiteral("nextSearchMatchShortcut"),
                             QStringLiteral("previousSearchMatchShortcut")}) {
@@ -1018,6 +1144,12 @@ QJsonDocument AppPreferences::toJsonDocument() const
     root.insert(QStringLiteral("canvasLabelTextEditor"), canvasLabelTextEditor);
     root.insert(QStringLiteral("groupStyles"), groupStylesToJsonArray(m_values.groupStyles));
     root.insert(QStringLiteral("input"), input);
+    QJsonArray symbols;
+    for (const auto& entry : m_values.specialSymbols)
+        symbols.append(QJsonObject{{"text", entry.text},
+                                   {"name", entry.name},
+                                   {"shortcut", entry.shortcut.toString(QKeySequence::PortableText)}});
+    root.insert(QStringLiteral("specialSymbols"), symbols);
     root.insert(QStringLiteral("labelMarker"), labelMarker);
     root.insert(QStringLiteral("labelTable"), labelTable);
     root.insert(QStringLiteral("labelTextEditor"), labelTextEditor);

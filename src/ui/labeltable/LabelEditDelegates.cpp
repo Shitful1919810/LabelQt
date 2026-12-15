@@ -91,6 +91,7 @@ QWidget* LabelTextDelegate::createEditor(QWidget* parent, const QStyleOptionView
     editor->setFrameShape(QFrame::NoFrame);
     editor->setTabChangesFocus(true);
     editor->installEventFilter(const_cast<LabelTextDelegate*>(this));
+    emit editorCreated(editor);
     connect(editor, &QPlainTextEdit::textChanged, this,
             [delegate = const_cast<LabelTextDelegate*>(this), guardedEditor = QPointer<QPlainTextEdit>(editor),
              persistentIndex = QPersistentModelIndex(index)]() {

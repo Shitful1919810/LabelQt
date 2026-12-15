@@ -827,6 +827,14 @@ Last error: %2</source>
 <context>
     <name>MainWindow</name>
     <message>
+        <source>Invalid special symbol data: %1.</source>
+        <translation>特殊記号の設定が無効です：%1。</translation>
+    </message>
+    <message>
+        <source>Invalid or conflicting symbol shortcut disabled: %1.</source>
+        <translation>無効または重複した記号のショートカットを無効にしました：%1。</translation>
+    </message>
+    <message>
         <source>&amp;Help</source>
         <translation>ヘルプ(&amp;H)</translation>
     </message>
@@ -967,8 +975,8 @@ Continue?</source>
     </message>
     <message>
         <location filename="../src/ui/MainWindow.cpp" line="554"/>
-        <source>&amp;Automation</source>
-        <translation>自動化(&amp;A)</translation>
+        <source>Au&amp;tomation</source>
+        <translation>自動化(&amp;T)</translation>
     </message>
     <message>
         <location filename="../src/ui/MainWindow.cpp" line="1043"/>
@@ -5906,6 +5914,124 @@ Missing images: %2</source>
     <message>
         <source>Next</source>
         <translation>次へ</translation>
+    </message>
+</context>
+<context>
+    <name>SpecialSymbolController</name>
+    <message>
+        <source>Special symbols</source>
+        <translation>特殊記号</translation>
+    </message>
+    <message>
+        <source>Add symbols in Preferences.</source>
+        <translation>環境設定で特殊記号を追加してください。</translation>
+    </message>
+    <message>
+        <source>White heart</source>
+        <translation>白抜きのハート</translation>
+    </message>
+    <message>
+        <source>Black heart</source>
+        <translation>黒いハート</translation>
+    </message>
+    <message>
+        <source>Reference mark</source>
+        <translation>米印</translation>
+    </message>
+    <message>
+        <source>Left corner bracket</source>
+        <translation>かぎ括弧（開き）</translation>
+    </message>
+    <message>
+        <source>Right corner bracket</source>
+        <translation>かぎ括弧（閉じ）</translation>
+    </message>
+    <message>
+        <source>Left white corner bracket</source>
+        <translation>二重かぎ括弧（開き）</translation>
+    </message>
+    <message>
+        <source>Right white corner bracket</source>
+        <translation>二重かぎ括弧（閉じ）</translation>
+    </message>
+    <message>
+        <source>Ellipsis</source>
+        <translation>三点リーダー</translation>
+    </message>
+    <message>
+        <source>Music note</source>
+        <translation>音符</translation>
+    </message>
+    <message>
+        <source>White star</source>
+        <translation>白抜きの星</translation>
+    </message>
+    <message>
+        <source>Dash</source>
+        <translation>ダッシュ</translation>
+    </message>
+</context>
+<context>
+    <name>SpecialSymbolEditorWidget</name>
+    <message>
+        <source>Open symbol list</source>
+        <translation>記号一覧を開く</translation>
+    </message>
+    <message>
+        <source>Symbol library</source>
+        <translation>記号ライブラリ</translation>
+    </message>
+    <message>
+        <source>Add</source>
+        <translation>追加</translation>
+    </message>
+    <message>
+        <source>Remove</source>
+        <translation>削除</translation>
+    </message>
+    <message>
+        <source>Move up</source>
+        <translation>上へ</translation>
+    </message>
+    <message>
+        <source>Move down</source>
+        <translation>下へ</translation>
+    </message>
+    <message>
+        <source>Symbol</source>
+        <translation>記号</translation>
+    </message>
+    <message>
+        <source>Name (optional)</source>
+        <translation>名前（任意）</translation>
+    </message>
+    <message>
+        <source>Insert shortcut</source>
+        <translation>直接挿入キー</translation>
+    </message>
+    <message>
+        <source>Not set</source>
+        <translation>未設定</translation>
+    </message>
+    <message>
+        <source>Restore default symbols</source>
+        <translation>記号を初期設定に戻す</translation>
+    </message>
+    <message>
+        <source>Replace all symbols and their shortcuts with the defaults?</source>
+        <translation>すべての記号とそのショートカットを初期設定に戻しますか？</translation>
+    </message>
+    <message>
+        <source>Row %1: enter a non-empty single-line symbol (up to 64 characters) and a name up to 80 characters.</source>
+        <translation>%1 行目：記号は空白以外の文字を含む 64 文字以内の 1 行、名前は 80 文字以内で入力してください。</translation>
+    </message>
+    <message>
+        <source>Row %1</source>
+        <translation>%1 行目</translation>
+    </message>
+    <message>
+        <source>%1: %2 is reserved or already in use. Choose another combination or a function key.</source>
+        <translation>%1：%2 は予約済みまたは使用中です。別の組み合わせかファンクションキーを選んでください。</translation>
     </message>
 </context>
 </TS>

@@ -21,6 +21,7 @@
 #include "ui/search/ProjectSearchPanel.h"
 #include "ui/widgets/GroupFilterComboBox.h"
 #include "ui/widgets/LicenseDialog.h"
+#include "ui/widgets/SpecialSymbolController.h"
 #include <QAbstractItemModelTester>
 #include <QAction>
 #include <QCheckBox>
@@ -29,6 +30,7 @@
 #include <QFileDialog>
 #include <QHeaderView>
 #include <QImage>
+#include <QInputMethodEvent>
 #include <QKeyEvent>
 #include <QLabel>
 #include <QLineEdit>
@@ -39,6 +41,7 @@
 #include <QPlainTextEdit>
 #include <QPushButton>
 #include <QScopeGuard>
+#include <QScrollBar>
 #include <QSemaphore>
 #include <QSettings>
 #include <QSignalSpy>
@@ -1060,6 +1063,228 @@ private slots:
         QCOMPARE(canvas.zoomPercent(), restoreNewTarget ? 175 : std::clamp(qRound(canvas.transform().m11() * 100), 10, 400));
     }
 
+    void symbolShortcutsRequireRegisteredEditor()
+    {
+        QWidget host;
+        host.resize(400, 340);
+        QPlainTextEdit editor(&host), other(&host);
+        editor.setGeometry(0, 0, 180, 90);
+        other.setGeometry(200, 0, 180, 90);
+        SpecialSymbolController symbols(&host);
+        symbols.button()->move(0, 100);
+        symbols.attach(&editor);
+        auto values = labelqt::core::AppPreferencesValues{};
+        values.specialSymbols = {{QStringLiteral("……"), {}, QKeySequence("Alt+[")}};
+        values.symbolPickerShortcut = QKeySequence("Alt+S");
+        symbols.setPreferences(labelqt::core::AppPreferences::fromValues(values));
+        host.show();
+        editor.setFocus();
+        QTRY_VERIFY(editor.hasFocus());
+        editor.setPlainText("replace");
+        editor.selectAll();
+        QTest::keyClick(&editor, Qt::Key_BracketLeft, Qt::AltModifier);
+        QCOMPARE(editor.toPlainText(), QStringLiteral("……"));
+        QVERIFY(!editor.textCursor().hasSelection());
+        QCOMPARE(editor.textCursor().position(), 2);
+        editor.undo();
+        QCOMPARE(editor.toPlainText(), "replace");
+        QTest::keyClick(&editor, Qt::Key_A, Qt::AltModifier);
+        QVERIFY(!host.findChild<QListWidget*>());
+        const auto unboundText = editor.toPlainText();
+        QTest::keyClick(&editor, Qt::Key_S, Qt::AltModifier);
+        auto* popup = host.findChild<QListWidget*>("specialSymbolPopup");
+        QVERIFY(popup && popup->isVisible());
+        QTest::keyClick(&editor, Qt::Key_Escape);
+        QVERIFY(!popup->isVisible());
+        QTest::keyClick(&editor, Qt::Key_S, Qt::AltModifier);
+        QTest::mouseClick(&host, Qt::LeftButton, Qt::NoModifier, QPoint(385, 330));
+        QVERIFY(!host.findChild<QListWidget*>("specialSymbolPopup"));
+        editor.setFocus();
+        QTest::keyClick(&editor, Qt::Key_S, Qt::AltModifier);
+        other.setFocus();
+        QVERIFY(!host.findChild<QListWidget*>("specialSymbolPopup"));
+        editor.setFocus();
+        QInputMethodEvent composing("pin", {});
+        QApplication::sendEvent(&editor, &composing);
+        QKeyEvent shortcut(QEvent::KeyPress, Qt::Key_BracketLeft, Qt::AltModifier);
+        QApplication::sendEvent(&editor, &shortcut);
+        QCOMPARE(editor.toPlainText(), unboundText);
+        QInputMethodEvent cancel;
+        QApplication::sendEvent(&editor, &cancel);
+        editor.setReadOnly(true);
+        QTest::keyClick(&editor, Qt::Key_BracketLeft, Qt::AltModifier);
+        QCOMPARE(editor.toPlainText(), unboundText);
+        other.setFocus();
+        QTest::keyClick(&other, Qt::Key_BracketLeft, Qt::AltModifier);
+        QVERIFY(!other.toPlainText().contains(QStringLiteral("……")));
+    }
+
+    void symbolInsertionUndoIsIndependent()
+    {
+        QPlainTextEdit editor;
+        SpecialSymbolController symbols(&editor);
+        symbols.attach(&editor);
+        editor.show();
+        QTRY_VERIFY(editor.hasFocus());
+        QTest::keyClicks(&editor, "text");
+        QTest::keyClick(&editor, Qt::Key_N, Qt::AltModifier);
+        QTest::keyClick(&editor, Qt::Key_Slash, Qt::AltModifier);
+        QCOMPARE(editor.toPlainText(), QStringLiteral("text☆※"));
+        editor.undo();
+        QCOMPARE(editor.toPlainText(), QStringLiteral("text☆"));
+        editor.undo();
+        QCOMPARE(editor.toPlainText(), QStringLiteral("text"));
+        editor.redo();
+        QCOMPARE(editor.toPlainText(), QStringLiteral("text☆"));
+    }
+
+    void symbolPopupTracksScrolling()
+    {
+        QWidget host;
+        host.resize(400, 280);
+        QPlainTextEdit editor(&host);
+        editor.setGeometry(0, 0, 360, 100);
+        SpecialSymbolController symbols(&host);
+        symbols.attach(&editor);
+        symbols.button()->hide();
+        editor.setPlainText(QStringLiteral("text\n").repeated(80));
+        host.show();
+        editor.setFocus();
+        QTRY_VERIFY(editor.hasFocus());
+        QTest::keyClick(&editor, Qt::Key_A, Qt::AltModifier);
+        auto* popup = host.findChild<QListWidget*>("specialSymbolPopup");
+        QVERIFY(popup && popup->isVisible());
+        QVERIFY(popup->verticalScrollBar()->maximum() > 0);
+        QTest::keyClick(&editor, Qt::Key_Up);
+        QCOMPARE(popup->currentRow(), popup->count() - 1);
+        QTRY_VERIFY(popup->viewport()->rect().contains(popup->visualItemRect(popup->currentItem())));
+        editor.verticalScrollBar()->setValue(8);
+        QVERIFY(!host.findChild<QListWidget*>("specialSymbolPopup"));
+        QVERIFY(editor.hasFocus());
+    }
+
+    void symbolPopupKeepsInlineEditAndSearchFocus()
+    {
+        QTemporaryDir dir;
+        MainWindow window;
+        QVERIFY(window.openProjectFile(createProject(dir)));
+        window.show();
+        window.activateWindow();
+        QPointer<QPlainTextEdit> editor = editFirstRow(window);
+        QVERIFY(editor);
+        QTRY_VERIFY(editor->hasFocus());
+        editor->selectAll();
+        QTest::keyClick(editor, Qt::Key_A, Qt::AltModifier);
+        auto* popup = window.findChild<QListWidget*>("specialSymbolPopup");
+        QVERIFY(popup && popup->isVisible());
+        QVERIFY(editor->hasFocus());
+        QTest::mouseClick(popup->viewport(), Qt::LeftButton, Qt::NoModifier,
+                          popup->visualItemRect(popup->item(2)).center());
+        QCoreApplication::processEvents();
+        QVERIFY(editor->hasFocus());
+        QCOMPARE(editor->toPlainText(), QStringLiteral("※"));
+        QTest::keyClick(editor, Qt::Key_A, Qt::AltModifier);
+        const auto start = editor->viewport()->mapTo(&window, QPoint(2, 6));
+        QTest::mouseClick(window.windowHandle(), Qt::LeftButton, Qt::NoModifier, start);
+        QCoreApplication::processEvents();
+        QVERIFY(!window.findChild<QListWidget*>("specialSymbolPopup"));
+        QVERIFY(editor && editor->hasFocus());
+        QCOMPARE(editor->textCursor().position(), 0);
+        QTest::keyClick(editor, Qt::Key_H, Qt::AltModifier);
+        QTest::keyClick(editor, Qt::Key_M, Qt::AltModifier);
+        QTest::keyClick(editor, Qt::Key_N, Qt::AltModifier);
+        QTest::keyClick(editor, Qt::Key_Slash, Qt::AltModifier);
+        QTest::keyClick(editor, Qt::Key_BracketLeft, Qt::AltModifier);
+        QTest::keyClick(editor, Qt::Key_BracketRight, Qt::AltModifier);
+        QTest::keyClick(editor, Qt::Key_Less, Qt::AltModifier);
+        QTest::keyClick(editor, Qt::Key_Greater, Qt::AltModifier);
+        QTest::keyClick(editor, Qt::Key_Comma, Qt::AltModifier);
+        QTest::keyClick(editor, Qt::Key_Period, Qt::AltModifier);
+        QTest::keyClick(editor, Qt::Key_Less, Qt::AltModifier | Qt::ShiftModifier);
+        QTest::keyClick(editor, Qt::Key_Period, Qt::AltModifier | Qt::ShiftModifier);
+        QVERIFY(editor && editor->hasFocus());
+        const auto expected = QStringLiteral("♡♪☆※「」『』『』『』※");
+        QCOMPARE(editor->toPlainText(), expected);
+        QTest::keyClick(editor, Qt::Key_A, Qt::AltModifier);
+        QTest::keyClick(editor, Qt::Key_Escape);
+        QVERIFY(editor->hasFocus());
+        QTest::keyClick(editor, Qt::Key_Return, Qt::ControlModifier);
+        auto* table = window.findChild<LabelTableView*>();
+        QCOMPARE(table->model()->index(0, LabelTableModel::TextColumn).data().toString(), expected);
+        auto* panel = window.findChild<ProjectSearchPanel*>();
+        panel->findAction()->trigger();
+        const auto edits = panel->findChildren<QPlainTextEdit*>();
+        QCOMPARE(edits.size(), 2);
+        auto* query = edits.first();
+        auto* replacement = edits.last();
+        query->setFocus();
+        QTest::keyClick(query, Qt::Key_A, Qt::AltModifier);
+        QTest::keyClick(query, Qt::Key_Down);
+        QTest::keyClick(query, Qt::Key_Return);
+        QCOMPARE(query->toPlainText(), QStringLiteral("♥"));
+        replacement->setFocus();
+        auto* hint = panel->findChild<QToolButton*>("specialSymbolButton");
+        QVERIFY(hint);
+        QTest::mouseClick(hint, Qt::LeftButton);
+        QTest::keyClick(replacement, Qt::Key_Return);
+        QCOMPARE(query->toPlainText(), QStringLiteral("♥"));
+        QCOMPARE(replacement->toPlainText(), QStringLiteral("♡"));
+        QTest::keyClick(replacement, Qt::Key_A, Qt::AltModifier);
+        QTest::keyClick(replacement, Qt::Key_Escape);
+        QVERIFY(panel->isVisible());
+    }
+
+    void symbolsInBottomEditorAndComment()
+    {
+        QTemporaryDir dir;
+        MainWindow window;
+        QVERIFY(window.openProjectFile(createProject(dir)));
+        window.show();
+        QVERIFY(QTest::qWaitForWindowActive(&window));
+        auto* table = window.findChild<LabelTableView*>();
+        QVERIFY(table);
+        const auto index = table->model()->index(0, LabelTableModel::TextColumn);
+        table->setCurrentIndex(index);
+        QPlainTextEdit* bottom = nullptr;
+        for (auto* editor : window.findChildren<QPlainTextEdit*>())
+            if (editor->toPlainText() == "page-0")
+                bottom = editor;
+        QVERIFY(bottom);
+        bottom->setFocus();
+        bottom->selectAll();
+        QTest::keyClick(bottom, Qt::Key_A, Qt::AltModifier);
+        QTest::keyClick(bottom, Qt::Key_Return);
+        QCOMPARE(index.data().toString(), QStringLiteral("♡"));
+        QVERIFY(bottom->hasFocus());
+        table->setFocus();
+        QTest::keyClick(table, Qt::Key_A, Qt::AltModifier);
+        QVERIFY(!window.findChild<QListWidget*>("specialSymbolPopup"));
+        auto* proofreading = window.findChild<ProofreadingController*>();
+        auto* notes = window.findChild<ProofreadNotesWidget*>();
+        QVERIFY(proofreading && notes);
+        proofreading->toggleBaseline();
+        QVERIFY(proofreading->isActive());
+        bool inserted = false;
+        QTimer::singleShot(20, &window, [&] {
+            auto* dialog = qobject_cast<QDialog*>(QApplication::activeModalWidget());
+            if (!dialog)
+                return;
+            if (auto* edit = dialog->findChild<QPlainTextEdit*>()) {
+                edit->setFocus();
+                QTest::keyClick(edit, Qt::Key_A, Qt::AltModifier);
+                QTest::keyClick(edit, Qt::Key_Escape);
+                if (dialog->isVisible()) {
+                    QTest::keyClick(edit, Qt::Key_A, Qt::AltModifier);
+                    QTest::keyClick(edit, Qt::Key_Return);
+                    inserted = edit->toPlainText() == QStringLiteral("♡") && dialog->isVisible();
+                }
+            }
+            dialog->accept();
+        });
+        emit notes->requested(ProofreadNotesWidget::Operation::AddPage, {});
+        QVERIFY(inserted);
+    }
+
     void bundledAndBuiltInPreferencesAgree()
     {
         QFile file(QStringLiteral(LABELQT_SOURCE_DIR "/preference.json"));
@@ -1092,6 +1317,16 @@ private slots:
         }
         QCOMPARE(next, 1);
         QCOMPARE(previousPage, 1);
+        auto values = labelqt::core::AppPreferencesValues{};
+        values.nextLabelShortcut = QKeySequence("Ctrl+Shift+N");
+        controller.setPreferences(labelqt::core::AppPreferences::fromValues(values));
+        for (auto modifier : {Qt::NoModifier, Qt::AltModifier}) {
+            QKeyEvent letter(QEvent::KeyPress, Qt::Key_N, modifier);
+            QVERIFY(!controller.handleGlobalShortcut(&labelEditor, &letter));
+        }
+        QKeyEvent navigate(QEvent::KeyPress, Qt::Key_N, Qt::ControlModifier | Qt::ShiftModifier);
+        QVERIFY(controller.handleGlobalShortcut(&labelEditor, &navigate));
+        QCOMPARE(next, 2);
         auto* transient = new QWidget(&window);
         controller.setLabelWorkspaceWidgets({transient});
         delete transient;

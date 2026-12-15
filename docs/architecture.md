@@ -152,6 +152,7 @@ src/ui/widgets            可复用小控件、主题、对话框窗口标志等
 - `ProjectViewController`：页码下拉框、来源显示、翻页控件刷新。
 - `LabelSelectionController`：右侧表格、左侧标签标记和当前标签之间的选择同步。`Ctrl` 多选、`Shift` 连续选择，以及“用户点表格”“程序同步选择”“修订模式下悬停标记”等选择来源语义应集中在这里。新增选择路径时，应通过 `selectSingle()`、`selectIndexes()` 或 `clearSelection()` 传入正确来源，不要在 `MainWindow` 里手写表格/画布双向同步状态。
 - `EditorStateController`：检测、提交和恢复当前活动文本编辑器。快捷键切换标签时保持编辑状态的逻辑放这里。
+- `SpecialSymbolController`：仅绑定三种译文编辑器、查找与替换、校对批注和图校说明。符号列表为窗口内浮层，保持编辑焦点；点击原输入框时收起浮层并由输入框定位光标，滚动正文也会收起列表。每次插入在文本编辑器内独立撤销，不另写工程或工程撤销栈。画布按实际接收点击的控件判断编辑范围，包含浮层。
   表格提交同步修改工程，避免立即切页/保存时错写或漏写；可能重建视图的刷新延后，按会话/页/标签身份复核。
   延迟刷新不得重新夺回选择、覆盖新编辑器草稿；编辑器是否存在由该控制器判断，不在 MainWindow 重复探测。
 - `MainWindowShortcutController`：显式注册标签工作区后处理标签 / 翻页快捷键，只匹配按键并调用回调，不直接改工程数据；查找与其他表单保持原生键盘行为。翻页不再另设窗口级 QAction 重复截获。
@@ -336,6 +337,8 @@ LabelQt 会把自身需要随工程流转的内部元数据写入 LabelPlus comm
 - `automation.showRunLog`：是否显示自动化 stdout/stderr 日志窗口。
 - `automation.python.command` / `arguments` / `autoInstallRequirements` / `pipIndexUrl`：自动化 Python 解释器和依赖安装设置。
 - `automation.shortcuts`：用户给自动化脚本绑定的快捷键。
+- `input.symbolPickerShortcut`：桌面特殊符号列表，默认 `Alt+A`，清空后仍可点 Ω；自动化菜单访问键为 `Alt+T`。支持符号的输入框优先处理 `Alt+H`，其他位置仍可打开帮助。符号键匹配和冲突检查共用 `normalizedSymbolKey`，兼容尖括号键与逗号、句号键。
+- `specialSymbols` 是有序的个人符号库（最多 256 项），每项包含单行 `text`、可选 `name` 和直接插入的 `shortcut`。缺省使用内置库，空数组保持为空。内置名称在显示时翻译。偏好页拒绝冲突；加载旧配置时优先保留原功能，符号键按列表顺序保留首个有效绑定。
 - `labelMarker`、`groupStyles`：标签标记默认样式和按分组覆盖的样式。
 - `labelTable`、`labelTextEditor`、`markerTextBubble`、`canvasLabelTextEditor`：表格、文本框、气泡和临时编辑框的字体、透明度和显示细节。`markerTextBubble.maxLineCharacters` 控制气泡单行软换行阈值；真实换行应保留可见换行标记。
 - `input`：主窗口和图校的快捷键、修饰键。`AppPreferences` 按同一张字段表读写键位并区分窗口作用域，偏好页通过成员绑定读写草稿。

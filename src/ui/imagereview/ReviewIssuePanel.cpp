@@ -4,6 +4,7 @@
 #include "core/AtomicFileWriter.h"
 #include "services/imagereview/ImageReviewSession.h"
 #include "ui/ShortcutUtils.h"
+#include "ui/widgets/SpecialSymbolController.h"
 #include "ui/widgets/WorkspaceTools.h"
 #include <QApplication>
 #include <QCheckBox>
@@ -46,6 +47,8 @@ ReviewIssuePanel::ReviewIssuePanel(ImageReviewSession& session, QWidget* parent)
     subject->setFont(font);
     auto* labelRow = new QHBoxLayout;
     labelRow->addWidget(subject, 1);
+    m_symbols = new SpecialSymbolController(m_editor);
+    labelRow->addWidget(m_symbols->button());
     auto* redraw = workspaceui::tool(this, "square-dashed-mouse-pointer", tr("Redraw"), true);
     labelRow->addWidget(redraw);
     form->addLayout(labelRow);
@@ -54,6 +57,7 @@ ReviewIssuePanel::ReviewIssuePanel(ImageReviewSession& session, QWidget* parent)
     category->setObjectName("reviewCategory");
     form->addWidget(category);
     auto* note = new QPlainTextEdit;
+    m_symbols->attach(note);
     note->setObjectName("reviewNote");
     note->setPlaceholderText(tr("Note (optional, 240 characters)"));
     note->setFixedHeight(fontMetrics().height() * 4 + 12);
@@ -103,6 +107,7 @@ ReviewIssuePanel::ReviewIssuePanel(ImageReviewSession& session, QWidget* parent)
     output->hide();
     m_editor->hide();
     auto* list = new QListWidget;
+    list->setObjectName("reviewIssueList");
     list->setFrameShape(QFrame::NoFrame);
     list->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
     list->setTextElideMode(Qt::ElideMiddle);
@@ -225,12 +230,13 @@ ReviewIssuePanel::ReviewIssuePanel(ImageReviewSession& session, QWidget* parent)
     });
     refresh();
 }
-void ReviewIssuePanel::setShortcuts(const QKeySequence& save, const QKeySequence& nextCategory)
+void ReviewIssuePanel::setShortcuts(const labelqt::core::AppPreferences& preferences)
 {
-    m_saveKey = save;
-    m_nextCategoryKey = nextCategory;
-    m_save->setToolTip(save.toString(QKeySequence::NativeText));
-    m_category->setToolTip(nextCategory.toString(QKeySequence::NativeText));
+    m_symbols->setPreferences(preferences);
+    m_saveKey = preferences.imageReviewSaveIssueShortcut();
+    m_nextCategoryKey = preferences.imageReviewNextCategoryShortcut();
+    m_save->setToolTip(m_saveKey.toString(QKeySequence::NativeText));
+    m_category->setToolTip(m_nextCategoryKey.toString(QKeySequence::NativeText));
 }
 
 bool ReviewIssuePanel::handleEditorKey(const QKeyEvent& event)
@@ -238,9 +244,9 @@ bool ReviewIssuePanel::handleEditorKey(const QKeyEvent& event)
     if (!m_editor->isVisible() || !m_editor->isEnabled() || !m_editor->isAncestorOf(QApplication::focusWidget()))
         return false;
     using labelqt::core::AppPreferences;
-    const auto key = AppPreferences::imageReviewKey(labelqt::ui::normalizedShortcutKeyCombination(event));
+    const auto key = AppPreferences::normalizedShortcutKey(labelqt::ui::normalizedShortcutKeyCombination(event));
     const auto matches = [key](const QKeySequence& sequence) {
-        return !sequence.isEmpty() && key == AppPreferences::imageReviewKey(sequence[0]);
+        return !sequence.isEmpty() && key == AppPreferences::normalizedShortcutKey(sequence[0]);
     };
     const bool save = matches(m_saveKey);
     if (!save && (!matches(m_nextCategoryKey) || !m_category->isEnabled() || !m_category->count()))

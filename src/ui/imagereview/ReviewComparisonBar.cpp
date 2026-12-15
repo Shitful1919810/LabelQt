@@ -84,8 +84,8 @@ bool ReviewComparisonBar::handleKey(const QKeyEvent& key)
         return false;
     const auto type = key.type();
     using labelqt::core::AppPreferences;
-    const auto combination = AppPreferences::imageReviewKey(labelqt::ui::normalizedShortcutKeyCombination(key));
-    const auto shortcut = AppPreferences::imageReviewKey(m_shortcut[0]);
+    const auto combination = AppPreferences::normalizedShortcutKey(labelqt::ui::normalizedShortcutKeyCombination(key));
+    const auto shortcut = AppPreferences::normalizedShortcutKey(m_shortcut[0]);
     if (type == QEvent::KeyRelease) {
         // Modifiers may have been released first.
         if (!m_keyDown || combination.key() != shortcut.key())

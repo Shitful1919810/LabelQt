@@ -16,6 +16,7 @@ class QTableView;
 class QTimer;
 class ProjectTextSearchModel;
 class CheckableFilterButton;
+class SpecialSymbolController;
 
 class ProjectSearchPanel final : public QWidget {
     Q_OBJECT
@@ -62,6 +63,7 @@ private:
     QAction* m_previousAction;
     QPlainTextEdit* m_query;
     QPlainTextEdit* m_replacement;
+    SpecialSymbolController* m_symbols;
     QCheckBox* m_caseSensitive;
     QComboBox* m_scope;
     QSpinBox* m_first;

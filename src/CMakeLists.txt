@@ -208,6 +208,7 @@ set(LABELQT_UI_SOURCES
     ui/preferences/GroupStyleEditorWidget.cpp
     ui/preferences/PreferenceDialog.cpp
     ui/preferences/PreferenceDialogWidgets.cpp
+    ui/preferences/SpecialSymbolEditorWidget.cpp
     ui/project/ImageRenamePreviewWidget.cpp
     ui/project/PageOrderDialog.cpp
     ui/project/PageThumbnailView.cpp
@@ -236,6 +237,7 @@ set(LABELQT_UI_SOURCES
     ui/widgets/DialogWindowUtils.h
     ui/widgets/GroupFilterComboBox.cpp
     ui/widgets/LicenseDialog.cpp
+    ui/widgets/SpecialSymbolController.cpp
     ui/widgets/ThemeManager.cpp
     ui/widgets/WorkspaceTools.cpp
     ui/WorkspaceShell.cpp

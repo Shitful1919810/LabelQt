@@ -33,6 +33,7 @@ public:
                               const QModelIndex& index) const override;
 
 signals:
+    void editorCreated(QPlainTextEdit* editor) const;
     void editorHeightHintChanged(QPersistentModelIndex index, QWidget* editor, int height);
     void editorTextChanged(QPersistentModelIndex index, QString text);
     void editorTextPreviewFinished(QPersistentModelIndex index);

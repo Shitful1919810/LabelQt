@@ -487,7 +487,7 @@ void ImageReviewWindow::setupNavigation(QVBoxLayout* layout)
 void ImageReviewWindow::applyShortcuts(const labelqt::core::AppPreferences& preferences)
 {
     m_comparison->setShortcut(preferences.imageReviewHoldShortcut());
-    m_issues->setShortcuts(preferences.imageReviewSaveIssueShortcut(), preferences.imageReviewNextCategoryShortcut());
+    m_issues->setShortcuts(preferences);
     const auto bind = [](Binding& binding, const QKeySequence& key, const QString& title) {
         binding.sequence = key;
         binding.button->setToolTip(key.isEmpty() ? title : title + " (" + key.toString(QKeySequence::NativeText) + ")");
@@ -531,9 +531,9 @@ bool ImageReviewWindow::eventFilter(QObject* watched, QEvent* event)
     if (type == QEvent::KeyRelease || (m_session.feedback()->editing() && !m_session.feedback()->marking()))
         return false;
     using labelqt::core::AppPreferences;
-    const auto combination = AppPreferences::imageReviewKey(labelqt::ui::normalizedShortcutKeyCombination(key));
+    const auto combination = AppPreferences::normalizedShortcutKey(labelqt::ui::normalizedShortcutKeyCombination(key));
     for (const auto* binding : {&m_markIssue, &m_previousPage, &m_nextPage}) {
-        if (binding->sequence.isEmpty() || AppPreferences::imageReviewKey(binding->sequence[0]) != combination ||
+        if (binding->sequence.isEmpty() || AppPreferences::normalizedShortcutKey(binding->sequence[0]) != combination ||
             !binding->button->isVisible())
             continue;
         event->accept();

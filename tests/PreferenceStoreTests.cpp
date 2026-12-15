@@ -24,9 +24,11 @@
 #include <QSlider>
 #include <QSpinBox>
 #include <QStackedWidget>
+#include <QTableWidget>
 #include <QTemporaryDir>
 #include <QTest>
 #include <QTimer>
+#include <QToolButton>
 
 #include <barrier>
 #include <thread>
@@ -133,6 +135,8 @@ private slots:
     void dialogCloseAndReloadProtectDraft();
     void dialogSearchAndOptionalJson();
     void imageReviewShortcuts();
+    void symbolPreferences();
+    void symbolConflicts();
     void dialogOpacitySlidersPreservePercentValues();
 };
 
@@ -647,12 +651,14 @@ void PreferenceStoreTests::dialogSearchAndOptionalJson()
     QTemporaryDir dir;
     PreferenceDialog dialog(dir.filePath(QStringLiteral("preference.json")), AppPreferences{}, {});
     auto* categories = dialog.findChild<QListWidget*>();
-    QCOMPARE(categories->count(), 8);
+    QCOMPARE(categories->count(), 9);
     QVERIFY(!dialog.findChild<QPlainTextEdit*>());
     dialog.show();
     QVERIFY(captureWidget(dialog, QStringLiteral("preferences")));
     categories->setCurrentRow(2);
     QVERIFY(captureWidget(dialog, QStringLiteral("preferences-label-display")));
+    categories->setCurrentRow(4);
+    QVERIFY(captureWidget(dialog, QStringLiteral("preferences-symbols")));
     categories->setCurrentRow(0);
     QLineEdit* search = nullptr;
     for (auto* edit : dialog.findChildren<QLineEdit*>()) {
@@ -683,6 +689,119 @@ void PreferenceStoreTests::dialogSearchAndOptionalJson()
     previewDialog->close();
     QCoreApplication::sendPostedEvents(nullptr, QEvent::DeferredDelete);
     changeDraft(dialog);
+}
+
+void PreferenceStoreTests::symbolPreferences()
+{
+    QTemporaryDir dir;
+    const auto path = dir.filePath("preference.json");
+    PreferenceDialog dialog(path, {}, {});
+    auto* picker = dialog.findChild<QKeySequenceEdit*>("symbolPickerShortcut");
+    auto* table = dialog.findChild<QTableWidget*>("specialSymbols");
+    QVERIFY(picker && table);
+    QCOMPARE(picker->keySequence(), QKeySequence("Alt+A"));
+    const int initialRows = table->rowCount();
+    QCOMPARE(initialRows, 9);
+    dialog.show();
+    QVERIFY(QTest::qWaitForWindowActive(&dialog));
+    dialog.findChild<QListWidget*>()->setCurrentRow(4);
+    picker->setKeySequence(QKeySequence("Alt+S"));
+    table->setCurrentCell(3, 2);
+    table->editItem(table->currentItem());
+    auto* key = table->findChild<QKeySequenceEdit*>();
+    QVERIFY(key);
+    QTRY_VERIFY(key->hasFocus());
+    QTest::keyClick(key, Qt::Key_K, Qt::AltModifier);
+    table->setFocus();
+    QTRY_COMPARE(table->item(3, 2)->data(Qt::EditRole).value<QKeySequence>(), QKeySequence("Alt+K"));
+    table->item(0, 0)->setText(QStringLiteral("……"));
+    table->item(0, 1)->setText(QStringLiteral("停顿"));
+    QSignalSpy applied(&dialog, &PreferenceDialog::preferencesApplied);
+    table->item(1, 2)->setData(Qt::EditRole, QKeySequence("Ctrl+F"));
+    applyButton(dialog)->click();
+    QCOMPARE(applied.count(), 0);
+    table->item(1, 2)->setData(Qt::EditRole, QKeySequence{});
+    applyButton(dialog)->click();
+    QCOMPARE(applied.count(), 1);
+    const auto saved = AppPreferences::loadFromFile(path);
+    QVERIFY(saved.warnings.isEmpty());
+    const auto values = saved.preferences.values();
+    QCOMPARE(values.symbolPickerShortcut, QKeySequence("Alt+S"));
+    QCOMPARE(values.specialSymbols.at(3).shortcut, QKeySequence("Alt+K"));
+    QCOMPARE(values.specialSymbols.at(0).text, QStringLiteral("……"));
+    QCOMPARE(values.specialSymbols.at(0).name, QStringLiteral("停顿"));
+    QVERIFY(!dialog.hasUnsavedChanges());
+    QVERIFY(captureWidget(dialog, QStringLiteral("symbol-custom")));
+    auto* add = dialog.findChild<QToolButton*>("addSymbol");
+    auto* remove = dialog.findChild<QToolButton*>("removeSymbol");
+    auto* up = dialog.findChild<QToolButton*>("moveSymbolUp");
+    auto* down = dialog.findChild<QToolButton*>("moveSymbolDown");
+    QVERIFY(add && remove && up && down);
+    QTest::mouseClick(add, Qt::LeftButton);
+    auto* cancelled = qobject_cast<QLineEdit*>(QApplication::focusWidget());
+    QVERIFY(cancelled);
+    QTest::keyClicks(cancelled, "test");
+    QTest::keyClick(cancelled, Qt::Key_Escape);
+    QTRY_COMPARE(table->rowCount(), initialRows);
+    QVERIFY(!dialog.hasUnsavedChanges());
+    QTest::mouseClick(add, Qt::LeftButton);
+    table->setFocus();
+    QTRY_COMPARE(table->rowCount(), initialRows);
+    QVERIFY(!dialog.hasUnsavedChanges());
+    QTest::mouseClick(add, Qt::LeftButton);
+    QTest::mouseClick(dialog.windowHandle(), Qt::LeftButton, Qt::NoModifier,
+                      remove->mapTo(&dialog, remove->rect().center()));
+    QCOMPARE(table->rowCount(), initialRows);
+    QVERIFY(!dialog.hasUnsavedChanges());
+    QTest::mouseClick(add, Qt::LeftButton);
+    QCOMPARE(table->rowCount(), initialRows + 1);
+    auto* input = qobject_cast<QLineEdit*>(QApplication::focusWidget());
+    QVERIFY(input);
+    input->setText(QStringLiteral("x！？"));
+    input->setCursorPosition(0);
+    QTest::keyClick(input, Qt::Key_Delete);
+    QCOMPARE(table->rowCount(), initialRows + 1);
+    QTest::keyClick(input, Qt::Key_Return);
+    QTRY_COMPARE(table->item(initialRows, 0)->text(), QStringLiteral("！？"));
+    up->click();
+    QCOMPARE(table->item(initialRows - 1, 0)->text(), QStringLiteral("！？"));
+    down->click();
+    QCOMPARE(table->item(initialRows, 0)->text(), QStringLiteral("！？"));
+    table->setFocus();
+    QTest::keyClick(table, Qt::Key_Delete);
+    QCOMPARE(table->rowCount(), initialRows);
+    QVERIFY(!dialog.hasUnsavedChanges());
+    for (int i = 0; i < initialRows; ++i) {
+        table->setCurrentCell(0, 0);
+        remove->click();
+    }
+    applyButton(dialog)->click();
+    QCOMPARE(applied.count(), 2);
+    QVERIFY(AppPreferences::loadFromFile(path).preferences.values().specialSymbols.isEmpty());
+}
+
+void PreferenceStoreTests::symbolConflicts()
+{
+    auto defaults = AppPreferences{}.values();
+    defaults.specialSymbols.last().shortcut = QKeySequence("Alt+,");
+    QCOMPARE(AppPreferences::fromValues(defaults).invalidSymbolShortcuts(),
+             QList<int>{int(defaults.specialSymbols.size() - 1)});
+    auto prefs = AppPreferences::loadFromJson(R"({"automation":{"shortcuts":{"legacy":"Alt+A"}}})");
+    QCOMPARE(prefs.warnings.size(), 1);
+    QVERIFY(prefs.preferences.values().symbolPickerShortcut.isEmpty());
+    QCOMPARE(prefs.preferences.automationShortcuts().value("legacy"), QKeySequence("Alt+A"));
+    prefs = AppPreferences::loadFromJson(R"({"specialSymbols":[],"input":{"symbolPickerShortcut":""}})");
+    QVERIFY(prefs.warnings.isEmpty());
+    QVERIFY(prefs.preferences.values().specialSymbols.isEmpty());
+    QVERIFY(prefs.preferences.values().symbolPickerShortcut.isEmpty());
+    prefs = AppPreferences::loadFromJson(R"({"specialSymbols":[{"text":"x","shortcut":"Alt+A"},
+       {"text":"y","shortcut":"a"},{"text":"z","shortcut":"Ctrl+C"},{"text":"\n"},{"text":"q","shortcut":"Alt+T"},
+       {"text":"w","shortcut":"Alt+1"},{"text":"e","shortcut":"Alt+1"}]})");
+    QCOMPARE(prefs.warnings.size(), 6);
+    const auto entries = prefs.preferences.values().specialSymbols;
+    QCOMPARE(entries.size(), 6);
+    for (int i = 0; i < entries.size(); ++i)
+        QCOMPARE(entries.at(i).shortcut.isEmpty(), i != 4);
 }
 
 void PreferenceStoreTests::imageReviewShortcuts()

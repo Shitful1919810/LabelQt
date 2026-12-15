@@ -827,6 +827,14 @@ Last error: %2</source>
 <context>
     <name>MainWindow</name>
     <message>
+        <source>Invalid special symbol data: %1.</source>
+        <translation>特殊符号配置无效：%1。</translation>
+    </message>
+    <message>
+        <source>Invalid or conflicting symbol shortcut disabled: %1.</source>
+        <translation>已禁用无效或冲突的特殊符号快捷键：%1。</translation>
+    </message>
+    <message>
         <source>&amp;Help</source>
         <translation>帮助(&amp;H)</translation>
     </message>
@@ -967,8 +975,8 @@ Continue?</source>
     </message>
     <message>
         <location filename="../src/ui/MainWindow.cpp" line="554"/>
-        <source>&amp;Automation</source>
-        <translation>自动化(&amp;A)</translation>
+        <source>Au&amp;tomation</source>
+        <translation>自动化(&amp;T)</translation>
     </message>
     <message>
         <location filename="../src/ui/MainWindow.cpp" line="1043"/>
@@ -5906,6 +5914,124 @@ Missing images: %2</source>
     <message>
         <source>Next</source>
         <translation>下一组</translation>
+    </message>
+</context>
+<context>
+    <name>SpecialSymbolController</name>
+    <message>
+        <source>Special symbols</source>
+        <translation>特殊符号</translation>
+    </message>
+    <message>
+        <source>Add symbols in Preferences.</source>
+        <translation>请在偏好设置中添加特殊符号。</translation>
+    </message>
+    <message>
+        <source>White heart</source>
+        <translation>空心爱心</translation>
+    </message>
+    <message>
+        <source>Black heart</source>
+        <translation>实心爱心</translation>
+    </message>
+    <message>
+        <source>Reference mark</source>
+        <translation>注释符号</translation>
+    </message>
+    <message>
+        <source>Left corner bracket</source>
+        <translation>日文左引号</translation>
+    </message>
+    <message>
+        <source>Right corner bracket</source>
+        <translation>日文右引号</translation>
+    </message>
+    <message>
+        <source>Left white corner bracket</source>
+        <translation>日文左双引号</translation>
+    </message>
+    <message>
+        <source>Right white corner bracket</source>
+        <translation>日文右双引号</translation>
+    </message>
+    <message>
+        <source>Ellipsis</source>
+        <translation>省略号</translation>
+    </message>
+    <message>
+        <source>Music note</source>
+        <translation>音符</translation>
+    </message>
+    <message>
+        <source>White star</source>
+        <translation>空心星号</translation>
+    </message>
+    <message>
+        <source>Dash</source>
+        <translation>破折号</translation>
+    </message>
+</context>
+<context>
+    <name>SpecialSymbolEditorWidget</name>
+    <message>
+        <source>Open symbol list</source>
+        <translation>打开符号列表</translation>
+    </message>
+    <message>
+        <source>Symbol library</source>
+        <translation>符号库</translation>
+    </message>
+    <message>
+        <source>Add</source>
+        <translation>添加</translation>
+    </message>
+    <message>
+        <source>Remove</source>
+        <translation>删除</translation>
+    </message>
+    <message>
+        <source>Move up</source>
+        <translation>上移</translation>
+    </message>
+    <message>
+        <source>Move down</source>
+        <translation>下移</translation>
+    </message>
+    <message>
+        <source>Symbol</source>
+        <translation>符号</translation>
+    </message>
+    <message>
+        <source>Name (optional)</source>
+        <translation>名称（可选）</translation>
+    </message>
+    <message>
+        <source>Insert shortcut</source>
+        <translation>直接插入快捷键</translation>
+    </message>
+    <message>
+        <source>Not set</source>
+        <translation>未设置</translation>
+    </message>
+    <message>
+        <source>Restore default symbols</source>
+        <translation>恢复默认符号库</translation>
+    </message>
+    <message>
+        <source>Replace all symbols and their shortcuts with the defaults?</source>
+        <translation>将所有符号及其快捷键恢复为默认值？</translation>
+    </message>
+    <message>
+        <source>Row %1: enter a non-empty single-line symbol (up to 64 characters) and a name up to 80 characters.</source>
+        <translation>第 %1 行：请填写单行符号（不超过 64 个字符），名称不得超过 80 个字符。</translation>
+    </message>
+    <message>
+        <source>Row %1</source>
+        <translation>第 %1 行</translation>
+    </message>
+    <message>
+        <source>%1: %2 is reserved or already in use. Choose another combination or a function key.</source>
+        <translation>%1：%2 为保留键或已被占用，请使用其他组合键或功能键。</translation>
     </message>
 </context>
 </TS>

@@ -7,15 +7,19 @@
 #include "ui/proofread/ProofreadChangesDialog.h"
 #include "ui/widgets/BackgroundTask.h"
 #include "ui/widgets/BusyTaskDialog.h"
+#include "ui/widgets/SpecialSymbolController.h"
 
 #include <QAction>
 #include <QApplication>
 #include <QCoreApplication>
+#include <QDialogButtonBox>
 #include <QFileDialog>
-#include <QInputDialog>
 #include <QLabel>
 #include <QMenu>
 #include <QMessageBox>
+#include <QPlainTextEdit>
+#include <QToolButton>
+#include <QVBoxLayout>
 #include <QtConcurrent/QtConcurrent>
 
 #include <algorithm>
@@ -337,11 +341,30 @@ void ProofreadingController::editNote(ProofreadNotesWidget::Operation operation,
         edit.operation = ReviewNoteEdit::Operation::Relink;
     }
     else {
-        bool ok = false;
-        const QString value =
-            QInputDialog::getMultiLineText(m_parentWidget, tr("Proofreading comment"), tr("Comment"),
-                                          adding ? QString{} : it->text, &ok);
-        if (!ok || value.trimmed().isEmpty())
+        QDialog dialog(m_parentWidget);
+        dialog.setWindowTitle(tr("Proofreading comment"));
+        auto* layout = new QVBoxLayout(&dialog);
+        auto* editor = new QPlainTextEdit(&dialog);
+        editor->setAccessibleName(tr("Comment"));
+        if (!adding)
+            editor->setPlainText(it->text);
+        layout->addWidget(editor);
+        auto* footer = new QHBoxLayout;
+        auto* symbols = new SpecialSymbolController(&dialog);
+        symbols->setPreferences(m_callbacks.preferences());
+        symbols->attach(editor);
+        footer->addWidget(symbols->button());
+        footer->addStretch();
+        auto* buttons = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel, &dialog);
+        footer->addWidget(buttons);
+        layout->addLayout(footer);
+        connect(buttons, &QDialogButtonBox::accepted, &dialog, &QDialog::accept);
+        connect(buttons, &QDialogButtonBox::rejected, &dialog, &QDialog::reject);
+        dialog.resize(460, 260);
+        if (dialog.exec() != QDialog::Accepted)
+            return;
+        const QString value = editor->toPlainText();
+        if (value.trimmed().isEmpty())
             return;
         edit.operation = adding ? ReviewNoteEdit::Operation::Add : ReviewNoteEdit::Operation::Edit;
         edit.text = value;

@@ -1,16 +1,23 @@
 #include "ui/preferences/PreferenceDialog.h"
 #include "ui/project/PageSelectorComboBox.h"
+#include "ui/widgets/SpecialSymbolController.h"
 #include "ui/widgets/ThemeManager.h"
 
 #include <QApplication>
+#include <QDir>
+#include <QListWidget>
 #include <QMenu>
 #include <QMenuBar>
 #include <QPainter>
+#include <QPlainTextEdit>
 #include <QSignalSpy>
 #include <QStandardItemModel>
 #include <QStyleOptionViewItem>
 #include <QTableView>
 #include <QTest>
+#include <QToolButton>
+#include <QTranslator>
+#include <QVBoxLayout>
 
 using namespace labelqt::ui;
 using labelqt::core::ApplicationStyle;
@@ -50,7 +57,8 @@ private slots:
         QPainter painter(&image);
         view.style()->drawControl(QStyle::CE_ItemViewItem, &option, &painter, &view);
         painter.end();
-        QCOMPARE(image.pixelColor(image.rect().center()), option.palette.color(QPalette::Inactive, QPalette::Highlight));
+        QCOMPARE(image.pixelColor(image.rect().center()),
+                 option.palette.color(QPalette::Inactive, QPalette::Highlight));
     }
 
     void multilineRowHeight()
@@ -113,6 +121,67 @@ private slots:
         QTest::keyClick(&menu, Qt::Key_Escape);
         QVERIFY(!menu.isVisible());
         QCOMPARE(triggered.count(), 0);
+    }
+
+    void symbolPalette()
+    {
+        const auto output = qEnvironmentVariable("LABELQT_TEST_SCREENSHOTS");
+        QTranslator translator;
+        if (!output.isEmpty() && translator.load(QCoreApplication::applicationDirPath() + "/../src/labelqt_zh_CN.qm"))
+            qApp->installTranslator(&translator);
+        QWidget host;
+        auto* layout = new QVBoxLayout(&host);
+        auto* editor = new QPlainTextEdit(&host);
+        layout->addWidget(editor);
+        SpecialSymbolController controller(&host);
+        controller.attach(editor);
+        layout->addWidget(controller.button(), 0, Qt::AlignLeft);
+        editor->setPlainText(QStringLiteral("今天也辛苦了"));
+        editor->moveCursor(QTextCursor::End);
+        host.resize(360, 440);
+        host.show();
+        editor->setFocus();
+        QTRY_VERIFY(editor->hasFocus());
+        QTest::keyClick(editor, Qt::Key_A, Qt::AltModifier);
+        auto* popup = host.findChild<QListWidget*>("specialSymbolPopup");
+        QVERIFY(popup && popup->isVisible());
+        QVERIFY(host.rect().contains(popup->geometry()));
+        const auto point = popup->visualItemRect(popup->item(2)).center();
+        QTest::mouseMove(popup->viewport(), point);
+        QCOMPARE(popup->currentRow(), 2);
+        QVERIFY(editor->hasFocus());
+        QTest::keyClick(editor, Qt::Key_Down);
+        QCOMPARE(popup->currentRow(), 3);
+        QTest::mouseMove(popup->viewport(), point + QPoint(4, 0));
+        QCOMPARE(popup->currentRow(), 2);
+        QCOMPARE(popup->selectedItems(), QList<QListWidgetItem*>{popup->item(2)});
+        if (!output.isEmpty()) {
+            QVERIFY(QDir().mkpath(output));
+            const auto suffix = dark ? "-dark.png" : "-light.png";
+            QVERIFY(host.grab().save(QDir(output).filePath(QStringLiteral("symbols") + suffix)));
+        }
+        QTest::keyClick(editor, Qt::Key_Return);
+        QCOMPARE(editor->toPlainText(), QStringLiteral("今天也辛苦了※"));
+        QTest::keyClick(editor, Qt::Key_A, Qt::AltModifier);
+        popup = host.findChild<QListWidget*>("specialSymbolPopup");
+        QVERIFY(popup && popup->isVisible());
+        QTest::mouseClick(popup->viewport(), Qt::LeftButton, Qt::NoModifier,
+                          popup->visualItemRect(popup->item(3)).center());
+        QVERIFY(editor->hasFocus());
+        QVERIFY(editor->toPlainText().endsWith(QStringLiteral("「")));
+        QTest::keyClick(editor, Qt::Key_BracketRight, Qt::AltModifier);
+        QVERIFY(editor->toPlainText().endsWith(QStringLiteral("「」")));
+        host.resize(215, 200);
+        QCoreApplication::processEvents();
+        QTest::mouseClick(controller.button(), Qt::LeftButton);
+        popup = host.findChild<QListWidget*>("specialSymbolPopup");
+        QVERIFY(popup && popup->isVisible());
+        QVERIFY(host.rect().contains(popup->geometry()));
+        QTest::keyClick(editor, Qt::Key_Up);
+        QCOMPARE(popup->currentRow(), popup->count() - 1);
+        QTest::keyClick(editor, Qt::Key_Escape);
+        QVERIFY(editor->hasFocus());
+        QVERIFY(!popup->isVisible());
     }
 
     void appearanceChoices()

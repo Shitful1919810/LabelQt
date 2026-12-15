@@ -27,11 +27,6 @@ QKeyCombination withModifiers(QKeyCombination combination, Qt::KeyboardModifiers
     return QKeyCombination(combination.keyboardModifiers() | modifiers, combination.key());
 }
 
-bool hasSameKeyIgnoringModifiers(QKeyCombination lhs, QKeyCombination rhs)
-{
-    return lhs.key() != Qt::Key_unknown && lhs.key() == rhs.key();
-}
-
 bool isTextInputWidget(const QWidget* widget)
 {
     for (auto* ancestor = widget; ancestor != nullptr; ancestor = ancestor->parentWidget()) {
@@ -165,7 +160,8 @@ bool MainWindowShortcutController::handleGlobalShortcut(QObject* watched, QEvent
         return true;
     }
 
-    if (hasSameKeyIgnoringModifiers(pressedKey, nextLabelKey)) {
+    // Suppress focus traversal only for Tab, not every modifier variant of a custom binding.
+    if (pressedKey.key() == Qt::Key_Tab && nextLabelKey.key() == Qt::Key_Tab) {
         event->accept();
         return true;
     }

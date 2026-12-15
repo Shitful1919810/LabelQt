@@ -27,6 +27,7 @@ class QStackedWidget;
 class QWidget;
 class AutomationShortcutEditorWidget;
 class GroupStyleEditorWidget;
+class SpecialSymbolEditorWidget;
 
 class PreferenceDialog final : public QDialog {
     Q_OBJECT
@@ -130,6 +131,7 @@ private:
     QSpinBox* m_backupMaximumSpinBox{nullptr};
     QSpinBox* m_backupIntervalSpinBox{nullptr};
     GroupStyleEditorWidget* m_groupStyleEditor{nullptr};
+    SpecialSymbolEditorWidget* m_symbolEditor{nullptr};
     QPointer<QDialog> m_jsonDialog;
     QPointer<QPlainTextEdit> m_jsonPreview;
     QLabel* m_messageLabel{nullptr};

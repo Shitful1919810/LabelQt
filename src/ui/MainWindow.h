@@ -41,6 +41,7 @@ class QToolButton;
 class AutomationController;
 class AutomationShortcutController;
 class CanvasLabelTextEditController;
+class SpecialSymbolController;
 class EditorStateController;
 class LabelGroupDelegate;
 class LabelSelectionController;
@@ -219,6 +220,8 @@ private:
     LabelTableView* m_labelView{nullptr};
     ViewportFittedTableColumns* m_labelTableColumns{nullptr};
     QPlainTextEdit* m_textEdit{nullptr};
+    SpecialSymbolController* m_bottomSymbols{nullptr};
+    SpecialSymbolController* m_tableSymbols{nullptr};
     CanvasLabelTextEditController* m_canvasTextEditController{nullptr};
     EditorStateController* m_editorStateController{nullptr};
     MainWindowShortcutController* m_shortcutController{nullptr};

@@ -1,4 +1,6 @@
 #include "ui/canvas/CanvasLabelTextEditor.h"
+#include "ui/widgets/SpecialSymbolController.h"
+#include <QToolButton>
 
 #include <QGraphicsOpacityEffect>
 #include <QMouseEvent>
@@ -62,6 +64,9 @@ CanvasLabelTextEditor::CanvasLabelTextEditor(QWidget* parent) : QFrame(parent)
     m_editor->setFrameShape(QFrame::NoFrame);
     m_editor->setTabChangesFocus(true);
     layout->addWidget(m_editor);
+    m_symbols = new SpecialSymbolController(this);
+    m_symbols->attach(m_editor);
+    layout->addWidget(m_symbols->button(), 0, Qt::AlignRight);
 
     connect(m_editor, &QPlainTextEdit::textChanged, this,
             [this]() { emit textChanged(m_editor != nullptr ? m_editor->toPlainText() : QString()); });
@@ -101,7 +106,7 @@ void CanvasLabelTextEditor::moveNearGlobalPosition(const QPoint& globalPosition)
 
     const QSize viewportSize = parent->size();
     const QSize maximumSize(std::max(1, viewportSize.width() - 12), std::max(1, viewportSize.height() - 12));
-    resize(QSize(320, 140)
+    resize(QSize(320, 140 + m_symbols->button()->sizeHint().height())
                .boundedTo(maximumSize)
                .expandedTo(QSize(std::min(220, maximumSize.width()), std::min(96, maximumSize.height()))));
 

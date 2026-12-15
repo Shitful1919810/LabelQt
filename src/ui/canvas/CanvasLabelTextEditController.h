@@ -1,4 +1,5 @@
 #pragma once
+#include "core/AppPreferences.h"
 
 #include <QKeySequence>
 #include <QMetaObject>
@@ -18,8 +19,7 @@ public:
     explicit CanvasLabelTextEditController(QObject* parent = nullptr);
     ~CanvasLabelTextEditController() override;
 
-    void setCommitShortcut(QKeySequence shortcut);
-    void setEditorOpacity(double opacity);
+    void setPreferences(const labelqt::core::AppPreferences& preferences);
     bool isEditing() const noexcept;
     bool isEditorObject(QObject* object) const noexcept;
     bool hasEditorFocus() const noexcept;
@@ -45,10 +45,9 @@ private:
     void scheduleEditorReposition();
 
     QPointer<ImageCanvas> m_canvas;
+    labelqt::core::AppPreferences m_preferences;
     QPointer<CanvasLabelTextEditor> m_editor;
     QMetaObject::Connection m_viewportStateConnection;
-    QKeySequence m_commitShortcut{QStringLiteral("Ctrl+Return")};
-    double m_editorOpacity{1.0};
     int m_imageIndex{-1};
     int m_labelIndex{-1};
     bool m_editorRepositionScheduled{false};
