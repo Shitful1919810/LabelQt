@@ -1,5 +1,6 @@
 #include "core/LabelPlusDocument.h"
 #include "services/imagereview/ImageReviewSession.h"
+#include "services/imagereview/ReviewRevision.h"
 #include "services/transfer/TransferSupport.h"
 #include <QAbstractItemModelTester>
 #include <QImage>
@@ -299,7 +300,8 @@ private slots:
         QCOMPARE(ambiguous[1].b, -1);
         QCOMPARE(ambiguous[2].b, 4);
         QCOMPARE(core::matchReviewPages({"a/1.png", "b/1.png"}, {"b/1.png", "a/1.png"})[0].b, 1);
-        const auto locked = core::pairReviewPages(rows, 2, 2);
+        auto locked = core::pairReviewPages(rows, 2, 2);
+        locked[2].basis = core::MatchBasis::Manual;
         const auto sequence = core::pairReviewPages(locked, 0, 0, 4);
         QCOMPARE(sequence[1].b, 1);
         QCOMPARE(sequence[2], locked[2]);
@@ -312,37 +314,119 @@ private slots:
                 for (int range : {1, 2, 4})
                     QVERIFY(core::validReviewMapping(core::pairReviewPages(rows, i, j, range), 4, 4));
     }
-    void pairingPreviewTracksOnlyChangedPages()
+    void initialMatching()
+    {
+        using namespace core;
+        const QStringList a{"book/cover.jpg", "book/53746064_p0.jpg", "book/53746064_p1.jpg", "book/53746064_p2.jpg"};
+        const QStringList b{"002.png", "COVER.png", "001.png", "003.png"};
+        auto rows = initialReviewMapping(a, b);
+        QVERIFY(validReviewMapping(rows, 4, 4));
+        QCOMPARE(rows[0].basis, MatchBasis::Stem);
+        QCOMPARE(rows[1].basis, MatchBasis::Number);
+        QCOMPARE(rows[1].b, 2);
+        QCOMPARE(rows[2].b, 0);
+        QCOMPARE(rows[3].b, 3);
+
+        rows = initialReviewMapping({"010.jpg", "p11.jpg", "p12.jpg"}, {"12.png", "10.png"});
+        QCOMPARE(rows[0].b, 1);
+        QCOMPARE(rows[1].b, -1);
+        QCOMPARE(rows[2].b, 0);
+        rows = initialReviewMapping({"1.jpg", "2.jpg", "3.jpg"}, {"2.jpg", "r3.png", "r4.png"});
+        QCOMPARE(rows[0].b, -1);
+        QCOMPARE(rows[1].basis, MatchBasis::Path);
+        QCOMPARE(rows[2].b, 1);
+        QCOMPARE(rows[3].a, -1);
+
+        rows = initialReviewMapping({"p10.jpg", "p2.jpg"}, {"apple.png", "banana.png"});
+        QCOMPARE(rows[0].basis, MatchBasis::Order);
+        QCOMPARE(rows[0].b, 1);
+        QCOMPARE(rows[1].b, 0);
+        QCOMPARE(initialReviewMapping({"a.jpg", "b.jpg"}, {"x.jpg"}).size(), 3);
+        QCOMPARE(initialReviewMapping({"a1.jpg", "b1.jpg"}, {"1.jpg", "2.jpg"}).size(), 4);
+        QCOMPARE(initialReviewMapping({"a.png", "b.png"}, {"A.jpg", "a.JPG"}).size(), 4);
+        QCOMPARE(initialReviewMapping({"a0.png", "a1.png"}, {"2147483647.png", "2147483646.png"})[0].b, 1);
+        QCOMPARE(initialReviewMapping({"ch1/a.png", "ch2/b.png"}, {"1.jpg", "2.jpg"})[0].basis, MatchBasis::Order);
+        // A patch or record migration needs identity, not an inferred match.
+        QCOMPARE(matchReviewPages(a, b)[1].b, -1);
+        QVERIFY(!services::ReviewRevision::overlay(source(a), source(b)));
+        QCOMPARE(bindReviewImages(a, {}, b, {}).at(1), -1);
+    }
+
+    void inferredPairsSurviveReload()
+    {
+        QTemporaryDir directory;
+        const auto init = [](services::ImageReviewSession& session) {
+            session.setSource(true, source({"p0.jpg", "p1.jpg", "p2.jpg"}));
+            session.setSource(false, source({"001.png", "002.png", "003.png"}));
+        };
+        services::ImageReviewSession session(directory.path());
+        init(session);
+        QCOMPARE(session.resultName(), "001.png");
+        auto* draft = session.pairing();
+        draft->begin();
+        QCOMPARE(draft->paired(), 3);
+        draft->detach({0});
+        draft->matchNames();
+        QCOMPARE(draft->paired(), 2);
+        QVERIFY(draft->apply(0));
+        services::ImageReviewSession restored(directory.path());
+        init(restored);
+        QVERIFY(!restored.hasResult());
+        restored.pairing()->begin();
+        QCOMPARE(restored.pairing()->rows()[1].basis, core::MatchBasis::Number);
+        QCOMPARE(restored.pairing()->missingA(), 1);
+    }
+
+    void pairingDraft()
     {
         QTemporaryDir dir;
         services::ImageReviewSession s(dir.path());
         s.setSource(true, source({"1.jpg", "2.jpg", "3.jpg", "4.jpg"}));
-        auto result = source({"1.png", "2.png", "3.png", "4.png"});
-        result.pages[1].size = {};
-        result.pages[1].digest.clear();
-        s.setSource(false, std::move(result));
-        const auto preview = s.pairingPreview(1, 1);
-        QCOMPARE(preview.value("paired").toInt(), 1);
-        QCOMPARE(preview.value("unpaired").toInt(), 2);
-        const auto rows = preview.value("rows").toList();
-        QCOMPARE(rows.size(), 3);
-        QCOMPARE(rows.at(0).toMap().value("original").toString(), "1.jpg");
-        QCOMPARE(rows.at(0).toMap().value("result").toString(), "2.png");
-        QVERIFY(rows.at(0).toMap().value("resultUnreadable").toBool());
-        QVERIFY(rows.at(1).toMap().value("result").toString().isEmpty());
-        QVERIFY(rows.at(2).toMap().value("original").toString().isEmpty());
-        QCOMPARE(s.pairingPreview(-1, 1).value("unpaired").toInt(), 2);
+        s.setSource(false, source({"1.png", "2.png", "3.png", "4.png"}));
+        auto* d = s.pairing();
+        d->begin();
+        QCOMPARE(d->source(false, 1).toLocalFile(), "/private/2.png");
+        QCOMPARE(d->filtered(0, "3.jpg"), QList<int>{2});
+        QVERIFY(d->pair(0, 1, 1, false));
+        QCOMPARE(d->filtered(2, {}).size(), 3);
+        QCOMPARE(d->missingA(), 1);
+        QCOMPARE(d->missingB(), 1);
+        QCOMPARE(d->candidates(false, 0, 1, {}), QList<int>{0});
+        QVERIFY(!s.canUndo());
+        d->undo();
+        QVERIFY(!d->dirty());
+        d->redo();
+        d->discard();
+        QCOMPARE(s.resultName(), "1.png");
+        d->begin();
+        d->pin({2}, true);
+        QCOMPARE(d->range(0, 0)["count"].toInt(), 2);
+        QCOMPARE(d->range(0, 1)["blockedBy"].toInt(), 2);
+        QVERIFY(!d->pair(0, 1, 2, false));
+        QVERIFY(!d->pair(2, 1, 1, false));
+        QVERIFY(d->pair(0, 1, 1, true));
+        QCOMPARE(d->owner(0), 1);
+        d->detach({0, 1, 2});
+        QCOMPARE(d->missingA(), 2);
+        d->matchNames();
+        QCOMPARE(d->paired(), 4);
+        QVERIFY(d->pair(0, 1, 1, true));
+        QVERIFY(d->apply(0));
+        QCOMPARE(s.resultName(), "2.png");
+        auto path = dir.filePath("draft.labelqt-qc.json");
+        QVERIFY(s.exportRecord(path));
+        auto copy = services::ReviewRecord::inspect(path);
+        QVERIFY(copy);
+        QCOMPARE(copy->state.rows[2].basis, core::MatchBasis::Manual);
+        QCOMPARE(copy->state.rows[1].basis, core::MatchBasis::Adjusted);
+        s.undo();
         QCOMPARE(s.resultName(), "1.png");
         QVERIFY(!s.canUndo());
-
-        s.navigate(2);
-        QVERIFY(s.assign(2, 1));
-        QVERIFY(s.pairingPreview(2, 1).value("rows").toList().isEmpty());
-        s.navigate(0);
-        const auto sequence = s.pairingPreview(0, 4);
-        QCOMPARE(sequence.value("paired").toInt(), 2);
-        QCOMPARE(sequence.value("unpaired").toInt(), 0);
-        QCOMPARE(s.preview(0, 4).split('\n').size(), 2);
+        d->begin();
+        QVERIFY(d->pair(0, 1, 3, false));
+        s.setSource(false, source({"other.png"}));
+        QVERIFY(!d->apply(0));
+        QVERIFY(d->rows().isEmpty());
     }
 
     void draftAndConflict()
@@ -355,10 +439,9 @@ private slots:
         services::ImageReviewSession s(dir.path()), other(dir.path());
         init(s);
         init(other);
-        QCOMPARE(s.maximumCount(0), 2);
-        QCOMPARE(s.previewSource(false, 1).toLocalFile(), "/private/2.png");
-        QCOMPARE(s.preview(1, 1).split('\n').size(), 3);
-        s.assign(1, 1);
+        s.pairing()->begin();
+        QVERIFY(s.pairing()->pair(0, 1, 1, false));
+        QVERIFY(s.pairing()->apply(0));
         QVERIFY2(s.error().isEmpty(), qPrintable(s.error()));
         QCOMPARE(s.resultName(), "2.png");
         QCOMPARE(s.pageCount(), 3);
@@ -366,7 +449,10 @@ private slots:
         QCOMPARE(s.resultName(), "1.png");
         s.redo();
         QCOMPARE(s.resultName(), "2.png");
-        other.assign(-1, 1);
+        other.pairing()->begin();
+        other.pairing()->detach({0});
+        QVERIFY(!other.pairing()->apply(0));
+        QVERIFY(other.pairing()->dirty());
         QVERIFY(!other.error().isEmpty());
         QCOMPARE(other.resultName(), "1.png");
         init(other);
@@ -380,7 +466,9 @@ private slots:
         QVERIFY(!bytes.contains("/private/"));
         file.close();
         QVERIFY(s.intake()->open(path));
-        other.assign(-1, 1);
+        other.pairing()->begin();
+        other.pairing()->detach({0});
+        QVERIFY(other.pairing()->apply(0));
         QVERIFY(!other.hasResult());
         QVERIFY(!s.intake()->apply());
         QVERIFY(s.intake()->copies().isEmpty());
@@ -580,7 +668,9 @@ private slots:
         QVERIFY(f->passed());
         s.redo();
         QVERIFY(!f->passed());
-        QVERIFY(s.assign(1, 1));
+        s.pairing()->begin();
+        QVERIFY(s.pairing()->pair(0, 1, 1, false));
+        QVERIFY(s.pairing()->apply(0));
         QVERIFY(f->markers().isEmpty());
         f->open(1);
         QCOMPARE(s.resultName(), "1.png");
@@ -597,7 +687,9 @@ private slots:
         f->mark();
         QVERIFY(f->save(core::ReviewIssue::Missing, {}, false));
         QCOMPARE(f->issues().size(), 2);
-        QVERIFY(s.assign(0, 1));
+        s.pairing()->begin();
+        QVERIFY(s.pairing()->pair(1, 0, 1, false));
+        QVERIFY(s.pairing()->apply(1));
         ready();
         QVERIFY(!f->canPass());
         QCOMPARE(f->markers().size(), 1);

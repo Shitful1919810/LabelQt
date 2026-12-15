@@ -4,6 +4,7 @@
 #include "ReviewFeedback.h"
 #include "ReviewIntake.h"
 #include "ReviewPageList.h"
+#include "ReviewPairingDraft.h"
 #include "ReviewRecord.h"
 #include "ReviewReport.h"
 #include "core/UndoStack.h"
@@ -27,15 +28,13 @@ class ImageReviewSession final : public QObject {
     Q_PROPERTY(QAbstractItemModel* pages READ pages CONSTANT)
     Q_PROPERTY(ReviewFeedback* feedback READ feedback CONSTANT)
     Q_PROPERTY(int pageCount READ pageCount NOTIFY mappingChanged)
-    Q_PROPERTY(QStringList candidates READ candidates NOTIFY currentChanged)
+    Q_PROPERTY(ReviewPairingDraft* pairing READ pairing CONSTANT)
     Q_PROPERTY(int index READ index NOTIFY currentChanged)
-    Q_PROPERTY(int candidate READ candidate NOTIFY currentChanged)
     Q_PROPERTY(QString summary READ summary NOTIFY mappingChanged)
     Q_PROPERTY(bool hasOriginal READ hasOriginal NOTIFY currentChanged)
     Q_PROPERTY(bool hasResult READ hasResult NOTIFY currentChanged)
     Q_PROPERTY(bool sideBySide READ sideBySide WRITE setSideBySide NOTIFY sideBySideChanged)
     Q_PROPERTY(bool hasBoth READ hasBoth NOTIFY mappingChanged)
-    Q_PROPERTY(bool choosingOriginal READ choosingOriginal NOTIFY currentChanged)
     Q_PROPERTY(bool canUndo READ canUndo NOTIFY mappingChanged)
     Q_PROPERTY(bool canRedo READ canRedo NOTIFY mappingChanged)
     Q_PROPERTY(bool loading READ loading NOTIFY stateChanged)
@@ -115,8 +114,10 @@ public:
     {
         return m_index;
     }
-    QStringList candidates() const;
-    int candidate() const;
+    ReviewPairingDraft* pairing()
+    {
+        return &m_pairing;
+    }
     bool hasOriginal() const
     {
         return current().a >= 0;
@@ -128,10 +129,6 @@ public:
     bool hasBoth() const
     {
         return !m_a.pages.isEmpty() && !m_b.pages.isEmpty();
-    }
-    bool choosingOriginal() const
-    {
-        return !hasOriginal();
     }
     bool canUndo() const
     {
@@ -182,12 +179,6 @@ public:
     QUrl resultSource() const;
     const ReviewPage* page(bool original) const;
     Q_INVOKABLE void navigate(int row);
-    Q_INVOKABLE bool assign(int candidate, int count);
-    Q_INVOKABLE int maximumCount(int candidate) const;
-    Q_INVOKABLE QUrl previewSource(bool original, int candidate) const;
-    const ReviewPage* previewPage(bool original, int candidate) const;
-    QString preview(int candidate, int count) const;
-    Q_INVOKABLE QVariantMap pairingPreview(int candidate, int count) const;
     Q_INVOKABLE void undo();
     Q_INVOKABLE void redo();
     Q_INVOKABLE void cancel();
@@ -217,12 +208,12 @@ private:
     void updateLabels(bool resetFilter = false);
     void stepHistory(bool forward);
     friend class ReviewFeedback;
+    friend class ReviewPairingDraft;
     friend class ReviewReport;
     friend class ReviewIntake;
     void publish(int index, bool reload);
     bool commit(core::ReviewState next, int index);
     QString describe(const core::ReviewRow& row) const;
-    core::ReviewMapping pairingChanges(int candidate, int count) const;
     struct Restore {
         ReviewBookmark bookmark;
         ReviewSource a, b;
@@ -239,6 +230,7 @@ private:
     core::ReviewState m_state;
     ReviewFeedback m_feedback{*this};
     ReviewPageList m_pages;
+    ReviewPairingDraft m_pairing{*this};
     ReviewIntake m_intake{*this};
     ReviewReport m_report{*this};
     bool m_recheckOnly{};

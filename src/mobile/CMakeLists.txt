@@ -82,7 +82,8 @@ set_source_files_properties(qml/IncomingFileDialog.qml PROPERTIES QT_RESOURCE_AL
 set_source_files_properties(qml/ReviewIntakeSheet.qml PROPERTIES QT_RESOURCE_ALIAS ReviewIntakeSheet.qml)
 set_source_files_properties(qml/ReviewSources.qml PROPERTIES QT_RESOURCE_ALIAS ReviewSources.qml)
 set_source_files_properties(qml/ReviewPairing.qml PROPERTIES QT_RESOURCE_ALIAS ReviewPairing.qml)
-set_source_files_properties(qml/ReviewPairPreview.qml PROPERTIES QT_RESOURCE_ALIAS ReviewPairPreview.qml)
+set_source_files_properties(qml/PairPageTile.qml PROPERTIES QT_RESOURCE_ALIAS PairPageTile.qml)
+set_source_files_properties(qml/PairingPicker.qml PROPERTIES QT_RESOURCE_ALIAS PairingPicker.qml)
 set_source_files_properties(qml/ReviewReportSheet.qml PROPERTIES QT_RESOURCE_ALIAS ReviewReportSheet.qml)
 set_source_files_properties(qml/ReviewIssues.qml PROPERTIES QT_RESOURCE_ALIAS ReviewIssues.qml)
 set_source_files_properties(qml/PageListDialog.qml PROPERTIES QT_RESOURCE_ALIAS PageListDialog.qml)
@@ -109,7 +110,7 @@ qt_add_qml_module(LabelQtMobile
         qml/WorkspaceNavigation.qml qml/LabelList.qml qml/LabelEditor.qml
         qml/IncomingFileDialog.qml
         qml/ReviewIntakeSheet.qml qml/ReviewSources.qml
-        qml/ReviewPairing.qml qml/ReviewPairPreview.qml
+        qml/ReviewPairing.qml qml/PairPageTile.qml qml/PairingPicker.qml
         qml/ScrollDialog.qml qml/AboutDialog.qml qml/InspectionPanel.qml qml/ReviewNotesPanel.qml qml/ReviewNoteDialog.qml
 )
 if(Qt6LinguistTools_FOUND)

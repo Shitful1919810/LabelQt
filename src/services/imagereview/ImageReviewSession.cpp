@@ -294,7 +294,8 @@ void ImageReviewSession::rebuild(int index, const ReviewBookmark* bookmark)
     m_history.clear();
     m_record.reset();
     m_draft.clear();
-    m_state.rows = core::matchReviewPages(m_a.names(), m_b.names());
+    m_state.rows = m_b.singleFile ? core::matchReviewPages(m_a.names(), m_b.names())
+                                  : core::initialReviewMapping(m_a.names(), m_b.names());
     if (hasBoth()) {
         m_record.emplace(m_a, m_b);
         const auto key = m_record->key();
@@ -350,9 +351,12 @@ QString ImageReviewSession::describe(const core::ReviewRow& row) const
         return tr("Missing original: %1").arg(name(m_b.pages.at(row.b)));
     if (row.b < 0)
         return tr("Missing result: %1").arg(name(m_a.pages.at(row.a)));
-    const auto basis = row.basis == MatchBasis::Manual ? tr("Manual")
-                       : row.basis == MatchBasis::Stem ? tr("Same stem")
-                                                       : tr("Same name");
+    const auto inferred = ReviewPairingDraft::inferenceLabel(row.basis);
+    const auto basis = !inferred.isEmpty()                 ? inferred
+                       : row.basis == MatchBasis::Manual   ? tr("Pinned")
+                       : row.basis == MatchBasis::Adjusted ? tr("Manual")
+                       : row.basis == MatchBasis::Stem     ? tr("Same stem")
+                                                           : tr("Same name");
     return QStringLiteral("%1  |  %2  (%3)").arg(name(m_a.pages.at(row.a)), name(m_b.pages.at(row.b)), basis);
 }
 
@@ -486,76 +490,6 @@ QUrl ImageReviewSession::resultSource() const
 {
     return hasResult() && !page(false)->size.isEmpty() ? QUrl::fromLocalFile(page(false)->path) : QUrl{};
 }
-QStringList ImageReviewSession::candidates() const
-{
-    return choosingOriginal() ? m_a.names() : m_b.names();
-}
-int ImageReviewSession::candidate() const
-{
-    return choosingOriginal() ? -1 : current().b;
-}
-
-const ReviewPage* ImageReviewSession::previewPage(bool original, int candidate) const
-{
-    if (original != choosingOriginal())
-        return page(original);
-    const auto& pages = original ? m_a.pages : m_b.pages;
-    return candidate >= 0 && candidate < pages.size() ? &pages.at(candidate) : nullptr;
-}
-
-QUrl ImageReviewSession::previewSource(bool original, int candidate) const
-{
-    const auto* p = previewPage(original, candidate);
-    return p && !p->size.isEmpty() ? QUrl::fromLocalFile(p->path) : QUrl{};
-}
-
-int ImageReviewSession::maximumCount(int candidate) const
-{
-    if (!hasBoth() || candidate < 0)
-        return 1;
-    const auto row = current();
-    const auto first = choosingOriginal() ? candidate : row.a;
-    const auto second = choosingOriginal() ? row.b : candidate;
-    return std::max(1, static_cast<int>(std::min(m_a.pages.size() - first, m_b.pages.size() - second)));
-}
-
-ReviewMapping ImageReviewSession::pairingChanges(int candidate, int count) const
-{
-    const auto next = core::pairReviewPages(m_state.rows, m_index, candidate, count);
-    ReviewMapping changes;
-    QSet<int> previouslyUnpaired;
-    for (const auto& row : m_state.rows)
-        if (row.a < 0)
-            previouslyUnpaired.insert(row.b);
-    for (const auto& row : next)
-        if (row.a >= 0 ? row != m_state.rows.at(row.a) : !previouslyUnpaired.contains(row.b))
-            changes.append(row);
-    return changes;
-}
-
-QString ImageReviewSession::preview(int candidate, int count) const
-{
-    QStringList lines;
-    for (const auto& row : pairingChanges(candidate, count))
-        lines.append(describe(row));
-    return lines.join('\n');
-}
-
-QVariantMap ImageReviewSession::pairingPreview(int candidate, int count) const
-{
-    QVariantList rows;
-    int paired = 0;
-    for (const auto& row : pairingChanges(candidate, count)) {
-        const auto* a = row.a >= 0 ? &m_a.pages.at(row.a) : nullptr;
-        const auto* b = row.b >= 0 ? &m_b.pages.at(row.b) : nullptr;
-        paired += a && b;
-        rows.append(QVariantMap{{"original", a ? a->name : QString{}},
-                                {"result", b ? b->name : QString{}},
-                                {"originalUnreadable", a && a->size.isEmpty()},
-                                {"resultUnreadable", b && b->size.isEmpty()}});
-    }
-    return {{"rows", rows}, {"paired", paired}, {"unpaired", static_cast<int>(rows.size()) - paired}};
-}
 
 bool ImageReviewSession::commit(core::ReviewState next, int index)
 {
@@ -582,18 +516,6 @@ bool ImageReviewSession::commit(core::ReviewState next, int index)
     m_state = std::move(next);
     publish(index, reload);
     return true;
-}
-
-bool ImageReviewSession::assign(int candidate, int count)
-{
-    if (loading() || !hasBoth() || candidate < -1 || count < 1)
-        return false;
-    const auto next = core::pairReviewPages(m_state.rows, m_index, candidate, count);
-    if (next == m_state.rows)
-        return true;
-    auto state = m_state;
-    state.remap(next);
-    return commit(std::move(state), choosingOriginal() ? candidate : m_index);
 }
 
 void ImageReviewSession::undo()

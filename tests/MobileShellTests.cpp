@@ -436,18 +436,20 @@ class MobileShellTests : public QObject {
         QVERIFY(pair->originalPinned());
         QVERIFY(!imageReview.session()->sideBySide());
         auto* pairing = popup->findChild<QObject*>("reviewPairing");
-        auto* choices = popup->findChild<QQuickItem*>("reviewCandidates");
+        auto* choices = pairing->findChild<QQuickItem*>("reviewDetach");
         auto* pairButton = popup->findChild<QQuickItem*>("reviewPairButton");
         QVERIFY(pairing && choices && pairButton);
         QVERIFY(pairButton->property("iconName").toString() == "files");
         QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier, centre(pairButton));
         QTRY_VERIFY(pairing->property("opened").toBool());
-        QCOMPARE(choices->property("count").toInt(), 2);
-        QCOMPARE(choices->property("currentIndex").toInt(), 1);
+        QVERIFY(choices->isEnabled());
         if (!screenshots.isEmpty())
             QVERIFY(window->grabWindow().save(QDir(screenshots).filePath("review-pair.png")));
-        QVERIFY(choices->setProperty("currentIndex", 0));
-        QVERIFY(QMetaObject::invokeMethod(pairing, "submitRequested"));
+        QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier, centre(choices));
+        QVERIFY(imageReview.session()->hasResult());
+        auto* applyPair = pairing->findChild<QQuickItem*>("submitDialogButton");
+        QVERIFY(applyPair && applyPair->isEnabled());
+        QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier, centre(applyPair));
         QTRY_VERIFY(!pairing->property("visible").toBool());
         QVERIFY(!imageReview.session()->hasResult());
         QCOMPARE(imageReview.session()->pageCount(), 2);
@@ -554,8 +556,8 @@ private slots:
         for (const bool original : {true, false}) {
             labelqt::services::ReviewSource source;
             for (int i = 0; i < 32; ++i) {
-                const auto name = original ? QString("53746064_p%1.jpg").arg(i)
-                                           : QString("p%1.png").arg(i, 3, 10, QLatin1Char('0'));
+                const auto name =
+                    original ? QString("53746064_p%1.jpg").arg(i) : QString("p%1.png").arg(i, 3, 10, QLatin1Char('0'));
                 const auto file = samples.isEmpty() ? sample : samples + (original ? "/original/" : "/result/") + name;
                 source.pages.append({name, file, QByteArray(32, 'x'), sheet.size(), {}});
             }
@@ -589,39 +591,45 @@ private slots:
             if (shots.isEmpty())
                 return;
             QVERIFY(QDir().mkpath(shots));
-            QTest::qWait(150);
+            QTest::qWait(600);
             QVERIFY(window->grabWindow().save(QDir(shots).filePath(name + ".png")));
         };
         QVERIFY(QMetaObject::invokeMethod(dialog, "open"));
         QTRY_VERIFY(dialog->property("opened").toBool());
         QVERIFY(!submit->isEnabled());
-        click(choices);
-        auto* popup = choices->property("popup").value<QObject*>();
-        QVERIFY(popup);
-        QTRY_VERIFY(popup->property("opened").toBool());
-        auto* option = findItem(window->contentItem(), "reviewCandidate9");
+        QCOMPARE(rows->property("count").toInt(), 32);
+        QCOMPARE(session.resultName(), "p008.png");
+        QVERIFY(!session.pairing()->info(8)["inference"].toString().isEmpty());
+        window->resize(320, 640);
+        QTRY_COMPARE(window->width(), 320);
+        for (const auto* name : {"pairOriginal8", "pairResult8"}) {
+            QTRY_VERIFY(findItem(rows, name));
+            QTRY_VERIFY(findItem(rows, name)->width() >= 90);
+        }
+        capture("phone-auto-pair");
+        window->resize(460, 820);
+        // Start a manual sequence from an empty draft without changing the saved mapping.
+        session.pairing()->detach(session.pairing()->filtered(0, {}));
+        QTRY_COMPARE(rows->property("count").toInt(), 64);
+        auto* stage = window->findChild<QQuickItem*>("pairStage");
+        auto* preview = window->findChild<QQuickItem*>("pairSequenceRows");
+        QVERIFY(stage && preview);
+        click(sequence);
+        QTRY_VERIFY(choices->isVisible());
+        QTRY_VERIFY(findItem(choices, "reviewCandidate8"));
+        QTest::qWait(150);
+        auto* option = findItem(choices, "reviewCandidate8");
         QVERIFY(option);
         click(option);
-        QTRY_COMPARE(choices->property("currentIndex").toInt(), 9);
-        QTRY_VERIFY(!popup->property("visible").toBool());
-        QTRY_COMPARE(rows->property("count").toInt(), 1);
-        click(sequence);
-        QTRY_COMPARE(rows->property("count").toInt(), 24);
+        QTRY_VERIFY(stage->isEnabled());
+        capture("pair-choice");
+        click(stage);
+        QTRY_COMPARE(preview->property("count").toInt(), 24);
         QCOMPARE(quantity->property("value").toInt(), 24);
-        QVERIFY(!session.canUndo());
-        capture("phone-pair");
-        auto* first = findItem(rows, "reviewPairRow0");
-        auto* details = dialog->findChild<QObject*>("reviewPairDetails");
-        QVERIFY(first && details);
-        const auto point = first->mapToScene({20, first->height() / 2}).toPoint();
-        QTest::mousePress(window, Qt::LeftButton, Qt::NoModifier, point);
-        QTRY_VERIFY(details->property("visible").toBool());
-        QTest::mouseRelease(window, Qt::LeftButton, Qt::NoModifier, point);
-        QVERIFY(details->property("text").toString().contains("53746064_p8.jpg"));
-        QVERIFY(details->property("text").toString().contains("p008.png"));
-        QVERIFY(QMetaObject::invokeMethod(details, "close"));
-        QTRY_VERIFY(!details->property("visible").toBool());
-        const auto start = rows->mapToScene(rows->boundingRect().center()).toPoint();
+        capture("pair-preview");
+        QTRY_VERIFY(preview->height() > 180);
+        QTest::qWait(150);
+        const auto start = preview->mapToScene(preview->boundingRect().center()).toPoint();
         auto touch = QTest::touchEvent(window, QTest::createTouchDevice(), false);
         touch.press(0, start, window).commit();
         for (int i = 1; i <= 5; ++i) {
@@ -630,44 +638,63 @@ private slots:
         }
         QTest::qWait(160);
         touch.release(0, start - QPoint(0, 110), window).commit();
-        QTRY_VERIFY(rows->property("contentY").toReal() > 40);
-        QTRY_VERIFY(!rows->property("moving").toBool());
-        QVERIFY(!session.canUndo());
+        QTRY_VERIFY(preview->property("contentY").toReal() > 40);
         for (auto size : {QSize(320, 640), QSize(800, 320), QSize(360, 480)}) {
             window->resize(size);
             QTest::qWait(100);
-            QVERIFY(rows->height() >= 38);
-            const auto button = submit->mapRectToScene(submit->boundingRect());
+            QVERIFY(preview->height() >= 38);
+            const auto button = stage->mapRectToScene(stage->boundingRect());
             QVERIFY(button.top() >= 0 && button.bottom() <= size.height());
             QVERIFY(button.left() >= 0 && button.right() <= size.width());
             capture(QString("pair-%1").arg(size.width()));
         }
-        window->resize(360, 780);
-        window->setProperty("dark", true);
+        window->resize(460, 820);
+        QTest::qWait(120);
         quantity->setProperty("value", 8);
-        QTRY_COMPARE(rows->property("count").toInt(), 8);
+        QTRY_COMPARE(preview->property("count").toInt(), 8);
+        click(stage);
+        QTRY_VERIFY(!stage->isVisible());
+        QTRY_VERIFY(submit->isEnabled());
+        QVERIFY(!session.canUndo());
+        QCOMPARE(session.pairing()->paired(), 8);
+        capture("phone-pair");
+        window->resize(360, 780);
+        const auto* background = dialog->property("background").value<QQuickItem*>();
+        QVERIFY(background);
+        QVERIFY(background->property("color").value<QColor>().lightness() > 128);
+        window->setProperty("dark", true);
+        QTRY_VERIFY(background->property("color").value<QColor>().lightness() < 128);
         capture("pair-dark");
+        QTest::qWait(100);
         click(submit);
         QTRY_VERIFY(!dialog->property("visible").toBool());
         QCOMPARE(session.resultName(), "p008.png");
         QVERIFY(QMetaObject::invokeMethod(dialog, "open"));
         QTRY_VERIFY(dialog->property("opened").toBool());
-        QVERIFY(!sequence->property("checked").toBool());
         QVERIFY(!submit->isEnabled());
-        choices->setProperty("currentIndex", 10);
-        QTRY_COMPARE(rows->property("count").toInt(), 3);
-        capture("pair-warning");
+        auto* detach = window->findChild<QQuickItem*>("reviewDetach");
+        QVERIFY(detach);
+        click(detach);
+        QTRY_VERIFY(submit->isEnabled());
         QVERIFY(QMetaObject::invokeMethod(dialog, "reject"));
         QTRY_VERIFY(!dialog->property("visible").toBool());
         QCOMPARE(session.resultName(), "p008.png");
         session.navigate(session.pageCount() - 1);
-        QVERIFY(session.choosingOriginal());
+        QVERIFY(!session.hasOriginal());
         QVERIFY(QMetaObject::invokeMethod(dialog, "open"));
         QTRY_VERIFY(dialog->property("opened").toBool());
-        QVERIFY(!submit->isEnabled());
-        QVERIFY(choices->mapToScene({0, 0}).x() < window->width() / 2);
-        choices->setProperty("currentIndex", 32);
-        QTRY_COMPARE(rows->property("count").toInt(), 1);
+        click(sequence);
+        QTRY_VERIFY(choices->isVisible());
+        QTRY_VERIFY(findItem(choices, "reviewCandidate31"));
+        QTest::qWait(150);
+        auto* last = findItem(choices, "reviewCandidate31");
+        QVERIFY(last);
+        QTRY_VERIFY(last->mapToItem(choices, last->boundingRect().center()).y() < choices->height());
+        click(last);
+        click(stage);
+        QTRY_COMPARE(preview->property("count").toInt(), 1);
+        click(stage);
+        QTRY_VERIFY(!stage->isVisible());
         click(submit);
         QTRY_VERIFY(!dialog->property("visible").toBool());
         QCOMPARE(session.originalName(), "53746064_p31.jpg");

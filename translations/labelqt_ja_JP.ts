@@ -5242,6 +5242,10 @@ Missing images: %2</source>
 <context>
     <name>labelqt::services::ImageReviewSession</name>
     <message>
+        <source>Pinned</source>
+        <translation>固定済み</translation>
+    </message>
+    <message>
         <source>[Recheck] </source>
         <translation>[再確認] </translation>
     </message>
@@ -5317,53 +5321,197 @@ Missing images: %2</source>
     </message>
 </context>
 <context>
-    <name>ReviewPairing</name>
+    <name>Pairing</name>
     <message>
-        <source>Missing original</source>
-        <translation>原画なし</translation>
+        <source>Unpaired results: %1</source>
+        <translation>未対応の完成稿：%1</translation>
     </message>
     <message>
-        <source>Missing result</source>
-        <translation>完成画像なし</translation>
+        <source>+ Choose original</source>
+        <translation>原画を選択</translation>
     </message>
     <message>
-        <source>Unreadable</source>
-        <translation>読み込み不可</translation>
+        <source>+ Choose result</source>
+        <translation>完成稿を選択</translation>
+    </message>
+    <message>
+        <source>A  Original</source>
+        <translation>A  原画</translation>
+    </message>
+    <message>
+        <source>B  Result</source>
+        <translation>B  完成稿</translation>
+    </message>
+    <message>
+        <source>Add to preview</source>
+        <translation>プレビューに反映</translation>
+    </message>
+    <message>
+        <source>Adjust pairing</source>
+        <translation>ページの対応付け</translation>
+    </message>
+    <message>
+        <source>All</source>
+        <translation>すべて</translation>
+    </message>
+    <message>
+        <source>Apply changes</source>
+        <translation>変更を適用</translation>
+    </message>
+    <message>
+        <source>Change pairing</source>
+        <translation>組み合わせを変更</translation>
+    </message>
+    <message>
+        <source>Changed</source>
+        <translation>変更済み</translation>
+    </message>
+    <message>
+        <source>Choose original</source>
+        <translation>原画を選択</translation>
+    </message>
+    <message>
+        <source>Choose result</source>
+        <translation>完成稿を選択</translation>
+    </message>
+    <message>
+        <source>Discard changes?</source>
+        <translation>変更を破棄しますか？</translation>
+    </message>
+    <message>
+        <source>Fill empty slots only</source>
+        <translation>未対応のページのみ補完</translation>
+    </message>
+    <message>
+        <source>List</source>
+        <translation>リスト</translation>
+    </message>
+    <message>
+        <source>Match filenames</source>
+        <translation>ファイル名で照合</translation>
+    </message>
+    <message>
+        <source>Nearby</source>
+        <translation>前後</translation>
+    </message>
+    <message>
+        <source>No matches</source>
+        <translation>該当なし</translation>
+    </message>
+    <message>
+        <source>No original: %1</source>
+        <translation>原画なし：%1</translation>
+    </message>
+    <message>
+        <source>No result: %1</source>
+        <translation>完成稿なし：%1</translation>
+    </message>
+    <message>
+        <source>Page %1</source>
+        <translation>%1 ページ</translation>
+    </message>
+    <message>
+        <source>Page number or filename</source>
+        <translation>ページ番号・ファイル名</translation>
     </message>
     <message>
         <source>Pair in order</source>
-        <translation>順番に対応付け</translation>
+        <translation>順に対応</translation>
     </message>
     <message>
-        <source>Stop at the next manual pair.</source>
-        <translation>次の手動ペアの直前で停止します。</translation>
+        <source>Paired</source>
+        <translation>対応済み</translation>
     </message>
     <message>
-        <source>Confirm pairing</source>
-        <translation>対応を確定</translation>
+        <source>Paired %1    No result %2    No original %3</source>
+        <translation>対応 %1 組    完成稿なし %2    原画なし %3</translation>
+    </message>
+    <message>
+        <source>Pairs: </source>
+        <translation>組数：</translation>
+    </message>
+    <message>
+        <source>Passes reset: %1</source>
+        <translation>合格の解除：%1 組</translation>
+    </message>
+    <message>
+        <source>Pin</source>
+        <translation>固定</translation>
+    </message>
+    <message>
+        <source>Pinned</source>
+        <translation>固定済み</translation>
+    </message>
+    <message>
+        <source>Redo</source>
+        <translation>やり直す</translation>
+    </message>
+    <message>
+        <source>Replace only</source>
+        <translation>置き換え</translation>
+    </message>
+    <message>
+        <source>Replacing leaves original %1 without a result.</source>
+        <translation>置き換えると原画 %1 の対応が解除されます。</translation>
+    </message>
+    <message>
+        <source>Select a page</source>
+        <translation>ページを選択してください</translation>
+    </message>
+    <message>
+        <source>Stopped at pinned page %1.</source>
+        <translation>%1 ページが固定されているためここで停止します。</translation>
+    </message>
+    <message>
+        <source>Swap results</source>
+        <translation>入れ替え</translation>
+    </message>
+    <message>
+        <source>This result is paired with original %1.</source>
+        <translation>この完成稿は原画 %1 に対応しています。</translation>
+    </message>
+    <message>
+        <source>Thumbnails</source>
+        <translation>サムネイル</translation>
+    </message>
+    <message>
+        <source>Undo</source>
+        <translation>元に戻す</translation>
+    </message>
+    <message>
+        <source>Unpair</source>
+        <translation>対応解除</translation>
+    </message>
+    <message>
+        <source>Unpaired</source>
+        <translation>未対応</translation>
+    </message>
+    <message>
+        <source>Unpin</source>
+        <translation>固定解除</translation>
+    </message>
+    <message>
+        <source>Unpin this pair before changing it.</source>
+        <translation>変更するには固定を解除してください。</translation>
+    </message>
+    <message>
+        <source>Unreadable</source>
+        <translation>読み込めません</translation>
     </message>
 </context>
 <context>
-    <name>ReviewPairPreview</name>
+    <name>labelqt::services::ReviewPairingDraft</name>
     <message>
-        <source>Pairing preview</source>
-        <translation>対応のプレビュー</translation>
+        <source>By number</source>
+        <translation>番号順</translation>
     </message>
     <message>
-        <source>Manual pairs: %1</source>
-        <translation>手動：%1 組</translation>
+        <source>By order</source>
+        <translation>並び順</translation>
     </message>
     <message>
-        <source>Newly unpaired pages: %1</source>
-        <translation>対応が解除されるページ：%1</translation>
-    </message>
-    <message>
-        <source>Unreadable: %1</source>
-        <translation>読み込み不可：%1</translation>
-    </message>
-    <message>
-        <source>No changes</source>
-        <translation>変更はありません</translation>
+        <source>No more unique filename matches.</source>
+        <translation>ファイル名で一意に対応するページはありません。</translation>
     </message>
 </context>
 <context>

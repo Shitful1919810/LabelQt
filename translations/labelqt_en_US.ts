@@ -5255,6 +5255,10 @@ Missing images: %2</translation>
 <context>
     <name>labelqt::services::ImageReviewSession</name>
     <message>
+        <source>Pinned</source>
+        <translation>Pinned</translation>
+    </message>
+    <message>
         <source>[Recheck] </source>
         <translation>[Recheck] </translation>
     </message>
@@ -5330,53 +5334,197 @@ Missing images: %2</translation>
     </message>
 </context>
 <context>
-    <name>ReviewPairing</name>
+    <name>Pairing</name>
     <message>
-        <source>Missing original</source>
-        <translation>Missing original</translation>
+        <source>Unpaired results: %1</source>
+        <translation>Unpaired results: %1</translation>
     </message>
     <message>
-        <source>Missing result</source>
-        <translation>Missing result</translation>
+        <source>+ Choose original</source>
+        <translation>+ Choose original</translation>
     </message>
     <message>
-        <source>Unreadable</source>
-        <translation>Unreadable</translation>
+        <source>+ Choose result</source>
+        <translation>+ Choose result</translation>
+    </message>
+    <message>
+        <source>A  Original</source>
+        <translation>A  Original</translation>
+    </message>
+    <message>
+        <source>B  Result</source>
+        <translation>B  Result</translation>
+    </message>
+    <message>
+        <source>Add to preview</source>
+        <translation>Add to preview</translation>
+    </message>
+    <message>
+        <source>Adjust pairing</source>
+        <translation>Adjust pairing</translation>
+    </message>
+    <message>
+        <source>All</source>
+        <translation>All</translation>
+    </message>
+    <message>
+        <source>Apply changes</source>
+        <translation>Apply changes</translation>
+    </message>
+    <message>
+        <source>Change pairing</source>
+        <translation>Change pairing</translation>
+    </message>
+    <message>
+        <source>Changed</source>
+        <translation>Changed</translation>
+    </message>
+    <message>
+        <source>Choose original</source>
+        <translation>Choose original</translation>
+    </message>
+    <message>
+        <source>Choose result</source>
+        <translation>Choose result</translation>
+    </message>
+    <message>
+        <source>Discard changes?</source>
+        <translation>Discard changes?</translation>
+    </message>
+    <message>
+        <source>Fill empty slots only</source>
+        <translation>Fill empty slots only</translation>
+    </message>
+    <message>
+        <source>List</source>
+        <translation>List</translation>
+    </message>
+    <message>
+        <source>Match filenames</source>
+        <translation>Match filenames</translation>
+    </message>
+    <message>
+        <source>Nearby</source>
+        <translation>Nearby</translation>
+    </message>
+    <message>
+        <source>No matches</source>
+        <translation>No matches</translation>
+    </message>
+    <message>
+        <source>No original: %1</source>
+        <translation>No original: %1</translation>
+    </message>
+    <message>
+        <source>No result: %1</source>
+        <translation>No result: %1</translation>
+    </message>
+    <message>
+        <source>Page %1</source>
+        <translation>Page %1</translation>
+    </message>
+    <message>
+        <source>Page number or filename</source>
+        <translation>Page number or filename</translation>
     </message>
     <message>
         <source>Pair in order</source>
         <translation>Pair in order</translation>
     </message>
     <message>
-        <source>Stop at the next manual pair.</source>
-        <translation>Stop at the next manual pair.</translation>
+        <source>Paired</source>
+        <translation>Paired</translation>
     </message>
     <message>
-        <source>Confirm pairing</source>
-        <translation>Confirm pairing</translation>
+        <source>Paired %1    No result %2    No original %3</source>
+        <translation>Paired %1    No result %2    No original %3</translation>
+    </message>
+    <message>
+        <source>Pairs: </source>
+        <translation>Pairs: </translation>
+    </message>
+    <message>
+        <source>Passes reset: %1</source>
+        <translation>Passes reset: %1</translation>
+    </message>
+    <message>
+        <source>Pin</source>
+        <translation>Pin</translation>
+    </message>
+    <message>
+        <source>Pinned</source>
+        <translation>Pinned</translation>
+    </message>
+    <message>
+        <source>Redo</source>
+        <translation>Redo</translation>
+    </message>
+    <message>
+        <source>Replace only</source>
+        <translation>Replace only</translation>
+    </message>
+    <message>
+        <source>Replacing leaves original %1 without a result.</source>
+        <translation>Replacing leaves original %1 without a result.</translation>
+    </message>
+    <message>
+        <source>Select a page</source>
+        <translation>Select a page</translation>
+    </message>
+    <message>
+        <source>Stopped at pinned page %1.</source>
+        <translation>Stopped at pinned page %1.</translation>
+    </message>
+    <message>
+        <source>Swap results</source>
+        <translation>Swap results</translation>
+    </message>
+    <message>
+        <source>This result is paired with original %1.</source>
+        <translation>This result is paired with original %1.</translation>
+    </message>
+    <message>
+        <source>Thumbnails</source>
+        <translation>Thumbnails</translation>
+    </message>
+    <message>
+        <source>Undo</source>
+        <translation>Undo</translation>
+    </message>
+    <message>
+        <source>Unpair</source>
+        <translation>Unpair</translation>
+    </message>
+    <message>
+        <source>Unpaired</source>
+        <translation>Unpaired</translation>
+    </message>
+    <message>
+        <source>Unpin</source>
+        <translation>Unpin</translation>
+    </message>
+    <message>
+        <source>Unpin this pair before changing it.</source>
+        <translation>Unpin this pair before changing it.</translation>
+    </message>
+    <message>
+        <source>Unreadable</source>
+        <translation>Unreadable</translation>
     </message>
 </context>
 <context>
-    <name>ReviewPairPreview</name>
+    <name>labelqt::services::ReviewPairingDraft</name>
     <message>
-        <source>Pairing preview</source>
-        <translation>Pairing preview</translation>
+        <source>By number</source>
+        <translation>By number</translation>
     </message>
     <message>
-        <source>Manual pairs: %1</source>
-        <translation>Manual pairs: %1</translation>
+        <source>By order</source>
+        <translation>By order</translation>
     </message>
     <message>
-        <source>Newly unpaired pages: %1</source>
-        <translation>Newly unpaired pages: %1</translation>
-    </message>
-    <message>
-        <source>Unreadable: %1</source>
-        <translation>Unreadable: %1</translation>
-    </message>
-    <message>
-        <source>No changes</source>
-        <translation>No changes</translation>
+        <source>No more unique filename matches.</source>
+        <translation>No more unique filename matches.</translation>
     </message>
 </context>
 <context>

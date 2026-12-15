@@ -7,292 +7,328 @@ import QtQuick.Layouts
 ScrollDialog {
     id: root
     required property var session
-    readonly property bool landscape: safeWidth >= 600 && safeHeight < 560
-    readonly property int candidate: choices.currentIndex - 1
-    readonly property string prompt: session.choosingOriginal ? qsTranslate("ImageReviewWindow", "Choose original")
-                                                             : qsTranslate("ImageReviewWindow", "Choose result")
-    readonly property bool canUnpair: session.hasOriginal && session.hasResult
-    readonly property int limit: sequence.checked && sequence.enabled ? quantity.value : 1
-    readonly property var preview: visible && choices.currentIndex >= 0
-                                   ? session.pairingPreview(candidate, limit) : null
-    readonly property bool canApply: !!preview && preview.rows.length > 0 && !session.loading
+    readonly property var draft: session.pairing
     readonly property color accent: Material.accentColor
     readonly property color warning: Material.theme === Material.Dark ? "#ffd18a" : "#875400"
-
+    property int activeRow: -1
+    property bool searching: false
+    readonly property var current: {
+        draft.revision
+        return draft.info(activeRow)
+    }
+    readonly property bool compact: safeHeight < 460
     modal: true
     focus: true
-    padding: 12
-    topPadding: 4
-    bottomPadding: 4
-    width: Math.max(0, Math.min(landscape ? 920 : 500, safeWidth - (safeWidth < 500 ? 0 : 24)))
-    height: Math.max(0, Math.min(landscape || session.pageCount <= 2 ? 520 : 790,
-                               safeHeight - (safeHeight < 800 ? 0 : 24)))
-    background: Rectangle { radius: 8; color: root.Material.dialogColor }
-    title: qsTranslate("labelqt::services::ImageReviewSession", "Pair pages")
-    signal submitRequested()
+    padding: 8
+    topPadding: 0
+    bottomPadding: 0
+    width: Math.min(780, safeWidth)
+    height: Math.min(980, safeHeight)
+    closePolicy: Popup.NoAutoClose
+    title: qsTranslate("Pairing", "Adjust pairing")
+    function locate(index) {
+        activeRow = index
+        const pos = rows.model.indexOf(index)
+        if (pos >= 0) {
+            rows.forceLayout()
+            rows.positionViewAtIndex(pos, ListView.Center)
+        }
+    }
+    function edit(index, sequence) {
+        activeRow = index
+        if (!current.fixed) picker.start(index, sequence)
+    }
+    function cancel() {
+        if (searching) {
+            query.clear()
+            searching = false
+        } else if (draft.dirty) confirm.open()
+        else reject()
+    }
     onAboutToShow: {
-        sequence.checked = false
-        choices.model = [canUnpair ? qsTranslate("ImageReviewWindow", "Unpair") : prompt].concat(session.candidates.slice())
-        choices.currentIndex = session.candidate + 1
-        quantity.value = quantity.to
-        settings.contentItem.contentY = 0
+        draft.begin()
+        searching = false
+        query.clear()
+        filters.currentIndex = 0
+        activeRow = session.index
     }
+    onOpened: locate(activeRow)
     onClosed: {
-        choices.model = []
+        picker.close()
+        confirm.close()
         details.close()
+        draft.discard()
     }
-    onSubmitRequested: {
-        Qt.inputMethod.commit()
-        Qt.inputMethod.hide()
-        if (canApply && session.assign(candidate, limit)) accept()
+    property Connections listener: Connections {
+        target: root.draft
+        function onInvalidated() { root.close() }
     }
-
-    header: RowLayout {
-        spacing: 0
-        visible: root.safeHeight >= 240
-        IconButton {
-            iconName: "x"
-            text: qsTranslate("ReviewIssuePanel", "Close")
-            onClicked: root.reject()
-        }
-        Label {
-            text: root.title
-            Layout.fillWidth: true
-            elide: Text.ElideRight
-            font.pixelSize: 20
-            font.bold: true
-        }
-        IconButton {
-            iconName: "undo-2"
-            text: qsTranslate("ImageReviewWindow", "Undo review edit")
-            enabled: root.session.canUndo
-            onClicked: { root.session.undo(); root.close() }
-        }
-        IconButton {
-            iconName: "redo-2"
-            text: qsTranslate("ImageReviewWindow", "Redo review edit")
-            enabled: root.session.canRedo
-            onClicked: { root.session.redo(); root.close() }
+    property PairingPicker picker: PairingPicker {
+        draft: root.draft
+        onStaged: index => {
+            root.searching = false
+            query.clear()
+            filters.currentIndex = 0
+            root.locate(index)
         }
     }
-
-    contentItem: GridLayout {
-        id: body
-        columns: root.landscape ? 2 : 1
-        columnSpacing: 14
-        rowSpacing: 8
-
-        ScrollView {
-            id: settings
-            Layout.fillWidth: true
-            Layout.preferredWidth: root.landscape ? 300 : 1
-            Layout.maximumWidth: root.landscape ? root.availableWidth * 0.46 : Infinity
-            Layout.fillHeight: root.landscape
-            Layout.preferredHeight: Math.min(form.implicitHeight, body.height * 0.55)
-            Layout.minimumHeight: 0
-            clip: true
-            contentWidth: availableWidth
-            ScrollBar.horizontal.policy: ScrollBar.AlwaysOff
-
-            ColumnLayout {
-                id: form
-                width: settings.availableWidth
-                spacing: 4
-                RowLayout {
-                    Layout.fillWidth: true
-                    spacing: 10
-                    id: thumbnails
-                    readonly property real imageHeight: (root.landscape ? body.height : body.height * 0.55) - 128
-                    visible: root.visible && imageHeight >= 50
-                    Repeater {
-                        model: 2
-                        delegate: Rectangle {
-                            id: thumb
-                            required property int index
-                            Layout.preferredWidth: 1
-                            Layout.fillWidth: true
-                            Layout.preferredHeight: Math.max(0, Math.min(160, thumbnails.imageHeight))
-                            radius: 5
-                            color: Qt.alpha(root.Material.foreground, 0.045)
-                            Image {
-                                id: picture
-                                anchors.fill: parent
-                                source: root.visible ? root.session.previewSource(thumb.index === 0, root.candidate) : ""
-                                asynchronous: true
-                                autoTransform: true
-                                cache: false
-                                fillMode: Image.PreserveAspectFit
-                                sourceSize: Qt.size(384, 384)
-                            }
-                            Label {
-                                anchors.centerIn: parent
-                                width: parent.width - 8
-                                horizontalAlignment: Text.AlignHCenter
-                                wrapMode: Text.Wrap
-                                visible: picture.status === Image.Null || picture.status === Image.Error
-                                text: root.candidate < 0 && (thumb.index === 0) === root.session.choosingOriginal
-                                      ? (thumb.index === 0 ? qsTr("Missing original") : qsTr("Missing result"))
-                                      : qsTr("Unreadable")
-                                color: root.warning
-                            }
-                        }
-                    }
-                }
-                RowLayout {
-                    Layout.fillWidth: true
-                    layoutDirection: root.session.choosingOriginal ? Qt.RightToLeft : Qt.LeftToRight
-                    spacing: 10
-                    Label {
-                        id: fixedName
-                        Layout.fillWidth: true
-                        Layout.preferredWidth: 1
-                        horizontalAlignment: Text.AlignHCenter
-                        text: root.session.choosingOriginal ? root.session.resultName : root.session.originalName
-                        textFormat: Text.PlainText
-                        font.bold: true
-                        elide: Text.ElideMiddle
-                        TapHandler { onLongPressed: root.showNames(fixedName.text) }
-                    }
-                    ComboBox {
-                        id: choices
-                        objectName: "reviewCandidates"
-                        Layout.fillWidth: true
-                        Layout.preferredWidth: 1
-                        Layout.preferredHeight: 48
-                        Accessible.name: root.prompt
-                        leftPadding: 4
-                        rightPadding: 26
-                        contentItem: Label {
-                            text: choices.displayText
-                            textFormat: Text.PlainText
-                            elide: Text.ElideMiddle
-                            color: root.accent
-                            font.bold: true
-                            verticalAlignment: Text.AlignVCenter
-                            horizontalAlignment: Text.AlignHCenter
-                        }
-                        background: Rectangle {
-                            color: Qt.alpha(root.accent, choices.down ? 0.14 : 0.06)
-                            radius: 6
-                        }
-                        popup.width: settings.availableWidth
-                        popup.x: -choices.x
-                        delegate: ItemDelegate {
-                            id: option
-                            required property int index
-                            required property string modelData
-                            objectName: "reviewCandidate" + index
-                            width: ListView.view.width
-                            enabled: index > 0 || root.canUnpair
-                            highlighted: choices.currentIndex === index
-                            contentItem: Label {
-                                text: option.modelData
-                                textFormat: Text.PlainText
-                                wrapMode: Text.Wrap
-                            }
-                        }
-                    }
-                }
-                RowLayout {
-                    Layout.fillWidth: true
-                    spacing: 2
-                    visible: quantity.to > 1
-                    CheckBox {
-                        id: sequence
-                        objectName: "reviewSequence"
-                        Layout.fillWidth: true
-                        Layout.preferredWidth: 1
-                        enabled: quantity.to > 1
-                        text: qsTr("Pair in order")
-                        contentItem: Label {
-                            text: sequence.text
-                            leftPadding: sequence.indicator.width + sequence.spacing
-                            font.bold: true
-                            wrapMode: Text.Wrap
-                            verticalAlignment: Text.AlignVCenter
-                        }
-                    }
-                    SpinBox {
-                        id: quantity
-                        objectName: "reviewQuantity"
-                        visible: sequence.enabled && sequence.checked
-                        Layout.preferredHeight: 48
-                        Layout.preferredWidth: Math.min(158, settings.availableWidth * 0.51)
-                        from: 1
-                        to: root.visible ? root.session.maximumCount(root.candidate) : 1
-                        onToChanged: value = to
-                        editable: true
-                        live: true
-                    }
-                }
-                Label {
-                    visible: sequence.checked && sequence.enabled
-                    Layout.fillWidth: true
-                    font.pixelSize: 13
-                    wrapMode: Text.Wrap
-                    opacity: 0.78
-                    text: qsTr("Stop at the next manual pair.")
-                }
-            }
-        }
-
-        ReviewPairPreview {
-            Layout.fillWidth: true
-            Layout.preferredWidth: 1
-            Layout.fillHeight: true
-            Layout.minimumHeight: 0
-            Layout.preferredHeight: 1
-            preview: root.preview
-            warning: root.warning
-            onDetailsRequested: names => root.showNames(names)
-        }
-    }
-
-    function showNames(names) {
-        details.text = names
-        details.open()
+    property ScrollDialog confirm: ScrollDialog {
+        modal: true
+        title: qsTranslate("Pairing", "Discard changes?")
+        standardButtons: Dialog.Discard | Dialog.Cancel
+        onDiscarded: { close(); root.reject() }
     }
     property ToolTip details: ToolTip {
         parent: root.contentItem
         objectName: "reviewPairDetails"
-        x: 0
         y: Math.max(0, (parent.height - height) / 2)
         width: root.availableWidth
         timeout: 3500
         contentItem: Label {
             text: root.details.text
             textFormat: Text.PlainText
-            color: root.details.Material.foreground
             wrapMode: Text.Wrap
         }
     }
+    header: RowLayout {
+        spacing: 0
+        IconButton {
+            iconName: "chevron-left"
+            text: qsTranslate("ReviewIssuePanel", "Cancel")
+            onClicked: root.cancel()
+        }
+        Label {
+            Layout.fillWidth: true
+            visible: !root.searching
+            font.pixelSize: 19
+            font.bold: true
+            text: root.title
+            elide: Text.ElideRight
+        }
+        TextField {
+            id: query
+            Layout.fillWidth: true
+            Layout.minimumWidth: 0
+            visible: root.searching
+            placeholderText: qsTranslate("Pairing", "Page number or filename")
+            onAccepted: Qt.inputMethod.hide()
+        }
+        IconButton {
+            iconName: "undo-2"
+            visible: !root.searching
+            text: qsTranslate("Pairing", "Undo")
+            enabled: root.draft.canUndo
+            onClicked: root.draft.undo()
+        }
+        IconButton {
+            iconName: "redo-2"
+            visible: !root.searching
+            text: qsTranslate("Pairing", "Redo")
+            enabled: root.draft.canRedo
+            onClicked: root.draft.redo()
+        }
+        IconButton {
+            iconName: root.searching ? "x" : "search"
+            text: qsTranslate("Pairing", "Page number or filename")
+            onClicked: {
+                root.searching = !root.searching
+                if (root.searching) query.forceActiveFocus()
+                else { query.clear(); Qt.inputMethod.hide() }
+            }
+        }
+        IconButton {
+            iconName: "ellipsis"
+            text: qsTranslate("Pairing", "Match filenames")
+            onClicked: actions.open()
+            Menu {
+                id: actions
+                x: parent.width - width
+                y: parent.height
+                MenuItem {
+                    text: qsTranslate("Pairing", "Match filenames")
+                    onTriggered: root.draft.matchNames()
+                }
+            }
+        }
+    }
 
+    contentItem: ColumnLayout {
+        spacing: 2
+        focus: true
+        Keys.onBackPressed: root.cancel()
+        Keys.onEscapePressed: root.cancel()
+        TabBar {
+            id: filters
+            Layout.fillWidth: true
+            TabButton { text: qsTranslate("Pairing", "All") }
+            TabButton { text: qsTranslate("Pairing", "Unpaired") }
+            TabButton { text: qsTranslate("Pairing", "Changed") }
+        }
+        RowLayout {
+            visible: !root.compact
+            Layout.fillWidth: true
+            Layout.leftMargin: 32
+            Repeater {
+                model: [qsTranslate("Pairing", "A  Original"), qsTranslate("Pairing", "B  Result")]
+                Label {
+                    required property string modelData
+                    Layout.fillWidth: true
+                    Layout.preferredWidth: 1
+                    text: modelData
+                    color: root.accent
+                    font.bold: true
+                    horizontalAlignment: Text.AlignHCenter
+                    padding: 6
+                }
+            }
+        }
+        ListView {
+            id: rows
+            objectName: "reviewPairRows"
+            Layout.fillHeight: true
+            Layout.fillWidth: true
+            Layout.preferredHeight: 360
+            Layout.minimumHeight: 0
+            clip: true
+            boundsBehavior: Flickable.StopAtBounds
+            ScrollBar.vertical: ScrollBar {}
+            model: {
+                root.draft.revision
+                return root.draft.filtered(filters.currentIndex, query.text)
+            }
+            onModelChanged: {
+                if (model.indexOf(root.activeRow) < 0) root.activeRow = model.length ? model[0] : -1
+                if (root.activeRow >= 0) Qt.callLater(function() { root.locate(root.activeRow) })
+            }
+            Label {
+                anchors.centerIn: parent
+                visible: !rows.count
+                text: qsTranslate("Pairing", "No matches")
+            }
+            delegate: Rectangle {
+                id: line
+                required property int modelData
+                objectName: "reviewPairRow" + modelData
+                readonly property var entry: {
+                    root.draft.revision
+                    return root.draft.info(modelData)
+                }
+                readonly property bool selected: root.activeRow === modelData
+                width: ListView.view.width
+                height: root.compact ? 104 : Math.min(185, Math.max(128, width * 0.39))
+                radius: 5
+                color: selected ? Qt.alpha(root.accent, 0.09) : "transparent"
+                border.color: selected ? root.accent : "transparent"
+                function details() {
+                    root.details.text = root.draft.name(true, entry.a) + "\n" + root.draft.name(false, entry.b)
+                    root.details.open()
+                }
+                RowLayout {
+                    anchors.fill: parent
+                    anchors.margins: 3
+                    spacing: 0
+                    ToolButton {
+                        Layout.preferredWidth: Math.max(32, contentItem.implicitWidth + 6)
+                        text: (line.entry.a >= 0 ? line.entry.a + 1 : "B" + (line.entry.b + 1))
+                        font.bold: line.selected
+                        onClicked: root.activeRow = line.modelData
+                    }
+                    component Side: PairPageTile {
+                        objectName: (original ? "pairOriginal" : "pairResult") + line.modelData
+                        draft: root.draft
+                        page: original ? line.entry.a : line.entry.b
+                        Layout.fillWidth: true
+                        Layout.minimumWidth: 0
+                        Layout.preferredWidth: 1
+                        Layout.fillHeight: true
+                        onClicked: {
+                            root.activeRow = line.modelData
+                            if (!line.entry.fixed && (page < 0 || (!original && line.entry.a >= 0)))
+                                root.edit(line.modelData, false)
+                        }
+                        onPressAndHold: line.details()
+                    }
+                    Side { original: true }
+                    ColumnLayout {
+                        spacing: 0
+                        Layout.fillWidth: false
+                        Layout.preferredWidth: 56
+                        Layout.maximumWidth: 56
+                        IconButton {
+                            Layout.alignment: Qt.AlignHCenter
+                            iconName: line.entry.fixed ? "map-pin" : line.entry.a < 0 || line.entry.b < 0 ? "unlink-2" : "link-2"
+                            icon.color: line.entry.a < 0 || line.entry.b < 0 ? root.warning : root.accent
+                            text: line.entry.fixed ? qsTranslate("Pairing", "Unpin") : qsTranslate("Pairing", "Change pairing")
+                            onClicked: root.activeRow = line.modelData
+                        }
+                        Label {
+                            visible: text.length > 0
+                            Layout.fillWidth: true
+                            horizontalAlignment: Text.AlignHCenter
+                            text: line.entry.inference
+                            color: root.accent
+                            font.pixelSize: 11
+                            minimumPixelSize: 9
+                            fontSizeMode: Text.HorizontalFit
+                        }
+                    }
+                    Side { original: false }
+                }
+                Rectangle { width: parent.width; height: 1; anchors.bottom: parent.bottom; color: Qt.alpha(root.palette.text, 0.1) }
+            }
+        }
+        RowLayout {
+            Layout.fillWidth: true
+            visible: root.activeRow >= 0
+            spacing: 0
+            ToolButton {
+                objectName: "reviewSequence"
+                Layout.fillWidth: true
+                enabled: !root.current.fixed
+                text: qsTranslate("Pairing", "Pair in order")
+                onClicked: root.edit(root.activeRow, true)
+            }
+            ToolButton {
+                objectName: "reviewDetach"
+                Layout.fillWidth: true
+                enabled: root.current.a >= 0 && root.current.b >= 0 && !root.current.fixed
+                text: qsTranslate("Pairing", "Unpair")
+                onClicked: root.draft.detach([root.activeRow])
+            }
+            ToolButton {
+                Layout.fillWidth: true
+                enabled: root.current.a >= 0 && root.current.b >= 0
+                text: root.current.fixed ? qsTranslate("Pairing", "Unpin") : qsTranslate("Pairing", "Pin")
+                onClicked: root.draft.pin([root.activeRow], !root.current.fixed)
+            }
+        }
+    }
     footer: ColumnLayout {
         spacing: 0
         Label {
             Layout.fillWidth: true
-            visible: text.length > 0
-            text: root.session.error
+            horizontalAlignment: Text.AlignHCenter
+            text: root.draft.notice || qsTranslate("Pairing", "Paired %1    No result %2    No original %3")
+                  .arg(root.draft.paired).arg(root.draft.missingB).arg(root.draft.missingA)
+                  + (root.draft.approvalsLost ? "   " + qsTranslate("Pairing", "Passes reset: %1").arg(root.draft.approvalsLost) : "")
             textFormat: Text.PlainText
+            font.pixelSize: 13
+            color: root.draft.notice || root.draft.approvalsLost ? root.warning : root.Material.foreground
             wrapMode: Text.Wrap
-            color: root.warning
-            padding: 8
         }
         RowLayout {
-            Layout.fillWidth: true
-            Layout.margins: 8
+            Layout.margins: 6
             Button {
                 flat: true
-                Layout.preferredWidth: Math.min(104, root.availableWidth * 0.36)
                 text: qsTranslate("ReviewIssuePanel", "Cancel")
                 onClicked: root.reject()
             }
             PrimaryButton {
                 objectName: "submitDialogButton"
                 Layout.fillWidth: true
-                enabled: root.canApply
-                text: root.canUnpair && root.candidate < 0 ? qsTranslate("ImageReviewWindow", "Unpair") : qsTr("Confirm pairing")
-                onClicked: root.submitRequested()
+                text: qsTranslate("Pairing", "Apply changes")
+                enabled: root.draft.dirty && !root.session.loading
+                onClicked: if (root.draft.apply(root.activeRow)) root.accept()
             }
         }
     }

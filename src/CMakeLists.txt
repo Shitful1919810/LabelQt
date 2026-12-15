@@ -3,6 +3,7 @@ set(LABELQT_CORE_SOURCES
     core/AtomicFileWriter.cpp
     core/CommandLineUtils.cpp
     core/CommandLineUtils.h
+    core/ImageNameOrder.h
     core/imagereview/ReviewMapping.cpp
     core/imagereview/ReviewState.cpp
     core/Label.cpp
@@ -35,6 +36,8 @@ set(LABELQT_SERVICE_SOURCES
     services/imagereview/ReviewBookmark.cpp
     services/imagereview/ImageReviewSession.cpp
     services/imagereview/ImageReviewSession.h
+    services/imagereview/ReviewPairingDraft.h
+    services/imagereview/ReviewPairingDraft.cpp
     services/imagereview/ReviewPageList.cpp
     services/imagereview/ImageReviewPair.cpp
     services/imagereview/ImageReviewPair.h
@@ -196,6 +199,10 @@ set(LABELQT_UI_SOURCES
     ui/imagereview/ReviewComparisonBar.cpp
     ui/imagereview/ReviewPageSidebar.cpp
     ui/imagereview/ReviewPairingDialog.cpp
+    ui/imagereview/PairingTable.cpp
+    ui/imagereview/PairingTable.h
+    ui/imagereview/PairingPicker.cpp
+    ui/imagereview/PairingPicker.h
     ui/imagereview/ReviewPreviewLoader.cpp
     ui/imagereview/ImageReviewWindow.cpp
     ui/labeltable/LabelEditDelegates.cpp

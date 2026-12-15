@@ -5242,6 +5242,10 @@ Missing images: %2</source>
 <context>
     <name>labelqt::services::ImageReviewSession</name>
     <message>
+        <source>Pinned</source>
+        <translation>已固定</translation>
+    </message>
+    <message>
         <source>[Recheck] </source>
         <translation>[复查] </translation>
     </message>
@@ -5317,53 +5321,197 @@ Missing images: %2</source>
     </message>
 </context>
 <context>
-    <name>ReviewPairing</name>
+    <name>Pairing</name>
     <message>
-        <source>Missing original</source>
-        <translation>缺少原图</translation>
+        <source>Unpaired results: %1</source>
+        <translation>未配对的成图 %1</translation>
     </message>
     <message>
-        <source>Missing result</source>
-        <translation>缺少成图</translation>
+        <source>+ Choose original</source>
+        <translation>选择原图</translation>
     </message>
     <message>
-        <source>Unreadable</source>
-        <translation>无法读取</translation>
+        <source>+ Choose result</source>
+        <translation>选择成图</translation>
+    </message>
+    <message>
+        <source>A  Original</source>
+        <translation>A  原图</translation>
+    </message>
+    <message>
+        <source>B  Result</source>
+        <translation>B  成图</translation>
+    </message>
+    <message>
+        <source>Add to preview</source>
+        <translation>加入预览</translation>
+    </message>
+    <message>
+        <source>Adjust pairing</source>
+        <translation>调整配页</translation>
+    </message>
+    <message>
+        <source>All</source>
+        <translation>全部</translation>
+    </message>
+    <message>
+        <source>Apply changes</source>
+        <translation>应用更改</translation>
+    </message>
+    <message>
+        <source>Change pairing</source>
+        <translation>更改配对</translation>
+    </message>
+    <message>
+        <source>Changed</source>
+        <translation>已调整</translation>
+    </message>
+    <message>
+        <source>Choose original</source>
+        <translation>选择原图</translation>
+    </message>
+    <message>
+        <source>Choose result</source>
+        <translation>选择成图</translation>
+    </message>
+    <message>
+        <source>Discard changes?</source>
+        <translation>放弃本次调整？</translation>
+    </message>
+    <message>
+        <source>Fill empty slots only</source>
+        <translation>只补齐未配对页</translation>
+    </message>
+    <message>
+        <source>List</source>
+        <translation>列表</translation>
+    </message>
+    <message>
+        <source>Match filenames</source>
+        <translation>按文件名匹配</translation>
+    </message>
+    <message>
+        <source>Nearby</source>
+        <translation>附近</translation>
+    </message>
+    <message>
+        <source>No matches</source>
+        <translation>没有匹配项</translation>
+    </message>
+    <message>
+        <source>No original: %1</source>
+        <translation>缺原图：%1</translation>
+    </message>
+    <message>
+        <source>No result: %1</source>
+        <translation>缺成图：%1</translation>
+    </message>
+    <message>
+        <source>Page %1</source>
+        <translation>第 %1 页</translation>
+    </message>
+    <message>
+        <source>Page number or filename</source>
+        <translation>查找页码或文件名</translation>
     </message>
     <message>
         <source>Pair in order</source>
         <translation>顺序配页</translation>
     </message>
     <message>
-        <source>Stop at the next manual pair.</source>
-        <translation>遇到下一组手动配页时停止。</translation>
+        <source>Paired</source>
+        <translation>已配对</translation>
     </message>
     <message>
-        <source>Confirm pairing</source>
-        <translation>确认配页</translation>
+        <source>Paired %1    No result %2    No original %3</source>
+        <translation>已配对 %1 组    缺成图 %2 页    缺原图 %3 页</translation>
+    </message>
+    <message>
+        <source>Pairs: </source>
+        <translation>配页组数：</translation>
+    </message>
+    <message>
+        <source>Passes reset: %1</source>
+        <translation>将重置 %1 组通过状态</translation>
+    </message>
+    <message>
+        <source>Pin</source>
+        <translation>固定</translation>
+    </message>
+    <message>
+        <source>Pinned</source>
+        <translation>已固定</translation>
+    </message>
+    <message>
+        <source>Redo</source>
+        <translation>重做</translation>
+    </message>
+    <message>
+        <source>Replace only</source>
+        <translation>仅替换</translation>
+    </message>
+    <message>
+        <source>Replacing leaves original %1 without a result.</source>
+        <translation>仅替换会使第 %1 页失去成图。</translation>
+    </message>
+    <message>
+        <source>Select a page</source>
+        <translation>请选择页面</translation>
+    </message>
+    <message>
+        <source>Stopped at pinned page %1.</source>
+        <translation>第 %1 页已固定，顺排到此停止。</translation>
+    </message>
+    <message>
+        <source>Swap results</source>
+        <translation>交换两页</translation>
+    </message>
+    <message>
+        <source>This result is paired with original %1.</source>
+        <translation>该成图已配给第 %1 页。</translation>
+    </message>
+    <message>
+        <source>Thumbnails</source>
+        <translation>缩略图</translation>
+    </message>
+    <message>
+        <source>Undo</source>
+        <translation>撤销</translation>
+    </message>
+    <message>
+        <source>Unpair</source>
+        <translation>解除配对</translation>
+    </message>
+    <message>
+        <source>Unpaired</source>
+        <translation>未配对</translation>
+    </message>
+    <message>
+        <source>Unpin</source>
+        <translation>取消固定</translation>
+    </message>
+    <message>
+        <source>Unpin this pair before changing it.</source>
+        <translation>请先取消固定再调整配对。</translation>
+    </message>
+    <message>
+        <source>Unreadable</source>
+        <translation>无法读取</translation>
     </message>
 </context>
 <context>
-    <name>ReviewPairPreview</name>
+    <name>labelqt::services::ReviewPairingDraft</name>
     <message>
-        <source>Pairing preview</source>
-        <translation>配页预览</translation>
+        <source>By number</source>
+        <translation>编号匹配</translation>
     </message>
     <message>
-        <source>Manual pairs: %1</source>
-        <translation>手动配页 %1 组</translation>
+        <source>By order</source>
+        <translation>顺序匹配</translation>
     </message>
     <message>
-        <source>Newly unpaired pages: %1</source>
-        <translation>本次调整将使 %1 页失去配对</translation>
-    </message>
-    <message>
-        <source>Unreadable: %1</source>
-        <translation>无法读取：%1</translation>
-    </message>
-    <message>
-        <source>No changes</source>
-        <translation>配页关系没有变化</translation>
+        <source>No more unique filename matches.</source>
+        <translation>没有更多可按文件名唯一匹配的页面。</translation>
     </message>
 </context>
 <context>

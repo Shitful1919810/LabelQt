@@ -1,9 +1,12 @@
 #include "ui/imagereview/ImageReviewWindow.h"
 #include "ui/imagereview/ReviewCanvas.h"
 #include "ui/imagereview/ReviewIssuePanel.h"
+#include "ui/imagereview/ReviewPairingDialog.h"
 #include "ui/widgets/GroupFilterComboBox.h"
+#include <QDialogButtonBox>
 #include <QProcess>
 #include <QStandardPaths>
+#include <QTableView>
 #ifdef LABELQT_DESKTOP_ARCHIVES
 #include "services/transfer/ReviewArchive.h"
 #include "services/transfer/TransferSupport.h"
@@ -15,10 +18,10 @@
 #include <QFileDialog>
 #include <QGraphicsPixmapItem>
 #include <QImageReader>
-#include <QLockFile>
 #include <QLineEdit>
 #include <QListView>
 #include <QListWidget>
+#include <QLockFile>
 #include <QMenu>
 #include <QMessageBox>
 #include <QPainter>
@@ -46,6 +49,82 @@ private slots:
         QCoreApplication::setOrganizationName("LabelQtReviewTests");
         QSettings::setDefaultFormat(QSettings::IniFormat);
         QSettings::setPath(QSettings::IniFormat, QSettings::UserScope, m_settings.path());
+    }
+
+    void pairingWorkspace()
+    {
+        using namespace labelqt::services;
+        const auto samples = qEnvironmentVariable("LABELQT_PAIRING_SAMPLES");
+        const auto shots = qEnvironmentVariable("LABELQT_SCREENSHOT_DIR");
+        QTemporaryDir directory;
+        QTranslator translator;
+        if (!samples.isEmpty()) {
+            QVERIFY(translator.load(QCoreApplication::applicationDirPath() + "/../src/labelqt_zh_CN.qm"));
+            QCoreApplication::installTranslator(&translator);
+        }
+        ImageReviewSession session(directory.path());
+        QImage sheet(120, 160, QImage::Format_RGB32);
+        sheet.fill(Qt::white);
+        for (bool original : {true, false}) {
+            QStringList files;
+            for (int i = 0; i < 16; ++i) {
+                auto name =
+                    original ? QString("53746064_p%1.jpg").arg(i) : QString("p%1.png").arg(i, 3, 10, QLatin1Char('0'));
+                const auto path = samples.isEmpty() ? directory.filePath(name)
+                                                    : samples + (original ? "/original/" : "/result/") + name;
+                if (samples.isEmpty())
+                    QVERIFY(sheet.save(path));
+                files.append(path);
+            }
+            auto source = ReviewSource::files(files, std::make_shared<std::atomic_bool>(false));
+            QVERIFY(source);
+            session.setSource(original, *source);
+        }
+        session.navigate(8);
+        auto* draft = session.pairing();
+        draft->begin();
+        QCOMPARE(draft->paired(), 16);
+        QCOMPARE(draft->rows().at(8).basis, labelqt::core::MatchBasis::Number);
+        draft->pin({6}, true);
+        QVERIFY(draft->apply(8));
+        draft->discard();
+        QTimer::singleShot(100, this, [&] {
+            auto* dialog = qobject_cast<QDialog*>(QApplication::activeModalWidget());
+            QVERIFY(dialog);
+            auto close = qScopeGuard([&] { dialog->reject(); });
+            auto* table = dialog->findChild<QTableView*>("pairingTable");
+            QVERIFY(table);
+            QCOMPARE(table->currentIndex().row(), 8);
+            QVERIFY(draft->pair(8, 9, 1, false));
+            table->scrollTo(table->currentIndex(), QAbstractItemView::PositionAtCenter);
+            if (!shots.isEmpty()) {
+                QDir().mkpath(shots);
+                QTest::qWait(1300);
+                QVERIFY(dialog->grab().save(shots + "/desktop-pair.png"));
+            }
+            const auto selected = table->model()->index(8, 0);
+            QTRY_VERIFY(table->viewport()->rect().contains(table->visualRect(selected).center()));
+            QTest::mouseClick(table->viewport(), Qt::LeftButton, Qt::NoModifier, table->visualRect(selected).center());
+            QTRY_VERIFY(table->hasFocus());
+            QVERIFY(table->selectionModel()->isRowSelected(8));
+            QTest::keyClick(table, Qt::Key_Delete);
+            QTRY_COMPARE(draft->missingB(), 2);
+            QTest::keyClick(table, Qt::Key_Z, Qt::ControlModifier);
+            QTRY_COMPARE(draft->missingB(), 1);
+            auto* buttons = dialog->findChild<QDialogButtonBox*>();
+            QVERIFY(buttons);
+            for (auto* button : buttons->buttons())
+                if (buttons->buttonRole(button) == QDialogButtonBox::AcceptRole) {
+                    button->click();
+                    close.dismiss();
+                    return;
+                }
+            QFAIL("No apply button");
+        });
+        showReviewPairing(nullptr, session);
+        QCOMPARE(session.resultName(), "p009.png");
+        session.undo();
+        QCOMPARE(session.resultName(), "p008.png");
     }
 
     void reportExport()
@@ -634,8 +713,13 @@ private slots:
         session.setSource(true, *original);
         session.setSource(false, *result);
         session.navigate(0);
-        if (!session.hasResult())
-            QVERIFY(session.assign(0, session.maximumCount(0)));
+        if (!session.hasResult()) {
+            session.pairing()->begin();
+            const auto count = session.pairing()->range(0, 0)["count"].toInt();
+            QVERIFY(session.pairing()->pair(0, 0, count, false));
+            if (session.pairing()->dirty())
+                QVERIFY(session.pairing()->apply(0));
+        }
         auto* feedback = session.feedback();
         for (int i = 0; i < session.pageCount() && feedback->issues().size() < 3; ++i) {
             session.navigate(i);
@@ -1157,11 +1241,8 @@ private slots:
             auto* dialog = qobject_cast<QDialog*>(QApplication::activeModalWidget());
             if (!dialog)
                 return;
-            if (auto* picker = dialog->findChild<QComboBox*>()) {
-                opened = true;
-                picker->setCurrentIndex(0);
-                picker->setCurrentIndex(1);
-            }
+            if (auto* table = dialog->findChild<QTableView*>("pairingTable"))
+                opened = table->model()->rowCount() > 0;
             dialog->reject();
         });
         correct->click();

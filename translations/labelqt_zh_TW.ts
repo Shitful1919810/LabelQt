@@ -5242,6 +5242,10 @@ Missing images: %2</source>
 <context>
     <name>labelqt::services::ImageReviewSession</name>
     <message>
+        <source>Pinned</source>
+        <translation>已固定</translation>
+    </message>
+    <message>
         <source>[Recheck] </source>
         <translation>[複查] </translation>
     </message>
@@ -5317,53 +5321,197 @@ Missing images: %2</source>
     </message>
 </context>
 <context>
-    <name>ReviewPairing</name>
+    <name>Pairing</name>
     <message>
-        <source>Missing original</source>
-        <translation>缺少原圖</translation>
+        <source>Unpaired results: %1</source>
+        <translation>未配對的成圖 %1</translation>
     </message>
     <message>
-        <source>Missing result</source>
-        <translation>缺少成圖</translation>
+        <source>+ Choose original</source>
+        <translation>選擇原圖</translation>
+    </message>
+    <message>
+        <source>+ Choose result</source>
+        <translation>選擇成圖</translation>
+    </message>
+    <message>
+        <source>A  Original</source>
+        <translation>A  原圖</translation>
+    </message>
+    <message>
+        <source>B  Result</source>
+        <translation>B  成圖</translation>
+    </message>
+    <message>
+        <source>Add to preview</source>
+        <translation>加入預覽</translation>
+    </message>
+    <message>
+        <source>Adjust pairing</source>
+        <translation>調整配頁</translation>
+    </message>
+    <message>
+        <source>All</source>
+        <translation>全部</translation>
+    </message>
+    <message>
+        <source>Apply changes</source>
+        <translation>套用變更</translation>
+    </message>
+    <message>
+        <source>Change pairing</source>
+        <translation>變更配對</translation>
+    </message>
+    <message>
+        <source>Changed</source>
+        <translation>已調整</translation>
+    </message>
+    <message>
+        <source>Choose original</source>
+        <translation>選擇原圖</translation>
+    </message>
+    <message>
+        <source>Choose result</source>
+        <translation>選擇成圖</translation>
+    </message>
+    <message>
+        <source>Discard changes?</source>
+        <translation>捨棄本次調整？</translation>
+    </message>
+    <message>
+        <source>Fill empty slots only</source>
+        <translation>只補齊未配對頁</translation>
+    </message>
+    <message>
+        <source>List</source>
+        <translation>清單</translation>
+    </message>
+    <message>
+        <source>Match filenames</source>
+        <translation>依檔名比對</translation>
+    </message>
+    <message>
+        <source>Nearby</source>
+        <translation>附近</translation>
+    </message>
+    <message>
+        <source>No matches</source>
+        <translation>沒有符合項目</translation>
+    </message>
+    <message>
+        <source>No original: %1</source>
+        <translation>缺原圖：%1</translation>
+    </message>
+    <message>
+        <source>No result: %1</source>
+        <translation>缺成圖：%1</translation>
+    </message>
+    <message>
+        <source>Page %1</source>
+        <translation>第 %1 頁</translation>
+    </message>
+    <message>
+        <source>Page number or filename</source>
+        <translation>搜尋頁碼或檔名</translation>
+    </message>
+    <message>
+        <source>Pair in order</source>
+        <translation>順序配頁</translation>
+    </message>
+    <message>
+        <source>Paired</source>
+        <translation>已配對</translation>
+    </message>
+    <message>
+        <source>Paired %1    No result %2    No original %3</source>
+        <translation>已配對 %1 組    缺成圖 %2 頁    缺原圖 %3 頁</translation>
+    </message>
+    <message>
+        <source>Pairs: </source>
+        <translation>配頁組數：</translation>
+    </message>
+    <message>
+        <source>Passes reset: %1</source>
+        <translation>將重設 %1 組通過狀態</translation>
+    </message>
+    <message>
+        <source>Pin</source>
+        <translation>固定</translation>
+    </message>
+    <message>
+        <source>Pinned</source>
+        <translation>已固定</translation>
+    </message>
+    <message>
+        <source>Redo</source>
+        <translation>重做</translation>
+    </message>
+    <message>
+        <source>Replace only</source>
+        <translation>僅取代</translation>
+    </message>
+    <message>
+        <source>Replacing leaves original %1 without a result.</source>
+        <translation>僅取代會使第 %1 頁失去成圖。</translation>
+    </message>
+    <message>
+        <source>Select a page</source>
+        <translation>請選擇頁面</translation>
+    </message>
+    <message>
+        <source>Stopped at pinned page %1.</source>
+        <translation>第 %1 頁已固定，順排到此停止。</translation>
+    </message>
+    <message>
+        <source>Swap results</source>
+        <translation>交換兩頁</translation>
+    </message>
+    <message>
+        <source>This result is paired with original %1.</source>
+        <translation>此成圖已配給第 %1 頁。</translation>
+    </message>
+    <message>
+        <source>Thumbnails</source>
+        <translation>縮圖</translation>
+    </message>
+    <message>
+        <source>Undo</source>
+        <translation>復原</translation>
+    </message>
+    <message>
+        <source>Unpair</source>
+        <translation>解除配對</translation>
+    </message>
+    <message>
+        <source>Unpaired</source>
+        <translation>未配對</translation>
+    </message>
+    <message>
+        <source>Unpin</source>
+        <translation>取消固定</translation>
+    </message>
+    <message>
+        <source>Unpin this pair before changing it.</source>
+        <translation>請先取消固定再調整配對。</translation>
     </message>
     <message>
         <source>Unreadable</source>
         <translation>無法讀取</translation>
     </message>
-    <message>
-        <source>Pair in order</source>
-        <translation>依序配頁</translation>
-    </message>
-    <message>
-        <source>Stop at the next manual pair.</source>
-        <translation>遇到下一組手動配頁時停止。</translation>
-    </message>
-    <message>
-        <source>Confirm pairing</source>
-        <translation>確認配頁</translation>
-    </message>
 </context>
 <context>
-    <name>ReviewPairPreview</name>
+    <name>labelqt::services::ReviewPairingDraft</name>
     <message>
-        <source>Pairing preview</source>
-        <translation>配頁預覽</translation>
+        <source>By number</source>
+        <translation>編號配對</translation>
     </message>
     <message>
-        <source>Manual pairs: %1</source>
-        <translation>手動配頁 %1 組</translation>
+        <source>By order</source>
+        <translation>順序配對</translation>
     </message>
     <message>
-        <source>Newly unpaired pages: %1</source>
-        <translation>本次調整將使 %1 頁失去配對</translation>
-    </message>
-    <message>
-        <source>Unreadable: %1</source>
-        <translation>無法讀取：%1</translation>
-    </message>
-    <message>
-        <source>No changes</source>
-        <translation>配頁關係沒有變化</translation>
+        <source>No more unique filename matches.</source>
+        <translation>沒有更多可依檔名唯一比對的頁面。</translation>
     </message>
 </context>
 <context>

@@ -1,5 +1,6 @@
 import QtQuick
 import QtQuick.Controls
+import QtQuick.Controls.Material
 import QtQuick.Layouts
 
 Dialog {
@@ -31,7 +32,7 @@ Dialog {
         elide: Text.ElideRight
     }
 
-    background: Rectangle { color: control.palette.window; radius: 8 }
+    background: Rectangle { color: control.Material.dialogColor; radius: 8 }
     contentItem: ScrollView {
         id: scroll
         implicitHeight: body.implicitHeight

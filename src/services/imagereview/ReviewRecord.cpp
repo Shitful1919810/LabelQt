@@ -63,7 +63,7 @@ int categoryCode(int category)
     return static_cast<int>(std::ranges::find(categoryCodes, category) - categoryCodes.begin());
 }
 
-const QStringList bases{"path", "stem", "manual", "unmatched"};
+const QStringList bases{"path", "stem", "manual", "unmatched", "adjusted", "number", "order"};
 } // namespace
 
 ReviewRecord::ReviewRecord(const ReviewSource& a, const ReviewSource& b)
@@ -148,7 +148,7 @@ std::expected<core::ReviewState, QString> ReviewRecord::decode(const QJsonObject
     const auto task = QUuid(obj.value("task").toString());
     const int number = obj.value("revision").toInt(-1);
     const int version = obj.value("version").toInt();
-    if (!m_portable || !((version == 1 && obj.size() == 6) || ((version == 2 || version == 3) && obj.size() == 8)) ||
+    if (!m_portable || !((version == 1 && obj.size() == 6) || (version >= 2 && version <= 4 && obj.size() == 8)) ||
         obj.value("format") != "labelqt-qc" || task.isNull() || number < 1 || number >= 1000000000 ||
         obj.value("sources") != m_manifest || !obj.value("pairs").isArray())
         return invalid;
@@ -165,13 +165,14 @@ std::expected<core::ReviewState, QString> ReviewRecord::decode(const QJsonObject
         if (row.size() != (version == 1   ? 4
                            : version == 2 ? 5
                                           : 6) ||
-            basis < 0 || !row.value("a").isString() || !row.value("b").isString() || uid.isNull() ||
-            seen.contains(uid) || uid != pairId(task, row.value("a").toString(), row.value("b").toString()))
+            basis < 0 || (version < 4 && basis >= static_cast<int>(core::MatchBasis::Adjusted)) ||
+            !row.value("a").isString() || !row.value("b").isString() || uid.isNull() || seen.contains(uid) ||
+            uid != pairId(task, row.value("a").toString(), row.value("b").toString()))
             return invalid;
         seen.insert(uid);
         state.rows.append({a.value(row.value("a").toString(), -2), b.value(row.value("b").toString(), -2),
                            static_cast<core::MatchBasis>(basis)});
-        if (version == 3) {
+        if (version >= 3) {
             if (!row["recheck"].isBool())
                 return invalid;
             if (row["recheck"].toBool())
@@ -195,7 +196,7 @@ std::expected<core::ReviewState, QString> ReviewRecord::decode(const QJsonObject
         for (const auto& entry : obj["issues"].toArray()) {
             const auto o = entry.toObject();
             const auto rect = o["region"].toArray();
-            if (o.size() != (version == 3 ? 8 : 7) || !o["image"].isString() || !o["note"].isString() ||
+            if (o.size() != (version >= 3 ? 8 : 7) || !o["image"].isString() || !o["note"].isString() ||
                 !o["resolved"].isBool() || rect.size() != 4)
                 return invalid;
             core::ReviewIssue issue;
@@ -206,7 +207,7 @@ std::expected<core::ReviewState, QString> ReviewRecord::decode(const QJsonObject
                 return invalid;
             issue.category = categoryCodes[static_cast<std::size_t>(code)];
             issue.image = (issue.missing() ? a : b).value(o["image"].toString(), -2);
-            if (version == 3 && !o["previous"].isNull()) {
+            if (version >= 3 && !o["previous"].isNull()) {
                 const auto p = o["previous"].toObject();
                 const auto r = p["region"].toArray();
                 if (p.size() != 3 || !ReviewPage::portableName(p["name"].toString()) ||
@@ -236,9 +237,11 @@ std::expected<QByteArray, QString> ReviewRecord::encode(const core::ReviewState&
     if (!m_portable || !state.valid(static_cast<int>(m_a.size()), static_cast<int>(m_b.size())) ||
         m_number >= 999999999)
         return error;
-    const bool extended = !state.recheck.isEmpty() || std::ranges::any_of(state.issues, [](const auto& issue) {
-        return issue.previous.has_value();
-    });
+    const bool needsV4 =
+        std::ranges::any_of(state.rows, [](const auto& row) { return row.basis >= core::MatchBasis::Adjusted; });
+    const bool extended =
+        needsV4 || !state.recheck.isEmpty() ||
+        std::ranges::any_of(state.issues, [](const auto& issue) { return issue.previous.has_value(); });
     QJsonArray pairs;
     for (const auto& row : state.rows) {
         const auto a = m_a.value(row.a), b = m_b.value(row.b);
@@ -279,7 +282,9 @@ std::expected<QByteArray, QString> ReviewRecord::encode(const core::ReviewState&
         issues.append(item);
     }
     const auto bytes = QJsonDocument(QJsonObject{{"format", "labelqt-qc"},
-                                                 {"version", extended ? 3 : 2},
+                                                 {"version", needsV4    ? 4
+                                                             : extended ? 3
+                                                                        : 2},
                                                  {"next", state.nextNumber},
                                                  {"issues", issues},
                                                  {"task", id(m_task)},
