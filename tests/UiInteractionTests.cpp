@@ -1040,6 +1040,41 @@ private slots:
         }
     }
 
+    void labelNavigationSurvivesLateScrollBars()
+    {
+        ImageCanvas canvas;
+        canvas.setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+        canvas.setVerticalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+        canvas.resize(400, 300);
+        canvas.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&canvas));
+        QImage image(1200, 900, QImage::Format_RGB32);
+        image.fill(Qt::white);
+        canvas.setZoomPercent(100);
+        canvas.setImage("page.png", image, {labelqt::core::Label("test", "A", {0.96, 0.02})});
+        canvas.centerOnLabel(0);
+
+        // Force the ordering where the label is located before the scroll bars take space.
+        canvas.setHorizontalScrollBarPolicy(Qt::ScrollBarAsNeeded);
+        canvas.setVerticalScrollBarPolicy(Qt::ScrollBarAsNeeded);
+        QTRY_VERIFY(canvas.horizontalScrollBar()->isVisible() && canvas.verticalScrollBar()->isVisible());
+        QCoreApplication::processEvents();
+        QCOMPARE(canvas.mapFromScene(1200, 0), QPoint(canvas.viewport()->width(), 0));
+
+        // A splitter resize, in contrast, must preserve the current scene center.
+        const auto center = canvas.normalizedViewCenter();
+        canvas.resize(520, 360);
+        QCoreApplication::processEvents();
+        QVERIFY((canvas.normalizedViewCenter() - center).manhattanLength() < 0.005);
+
+        canvas.centerOnLabel(0);
+        canvas.setVerticalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+        canvas.horizontalScrollBar()->triggerAction(QAbstractSlider::SliderPageStepSub);
+        const auto manualCenter = canvas.normalizedViewCenter();
+        QCoreApplication::processEvents();
+        QCOMPARE(canvas.normalizedViewCenter(), manualCenter);
+    }
+
     void delayedLabelNavigation_data()
     {
         QTest::addColumn<QString>("change");

@@ -107,6 +107,8 @@ protected:
 
 private:
     void resetViewAnchors();
+    void resetResizeAnchors();
+    QPointF labelSceneCenter(QPointF normalizedTarget) const;
     void clearSceneItems();
     void showSceneMessage(const QString& message);
     void rebuildLabelItems();
@@ -174,6 +176,11 @@ private:
     QPointF m_dragDelta;
     std::optional<QPointF> m_wheelZoomSceneAnchor;
     QPointF m_wheelZoomGlobalAnchor;
+    struct LabelFocus {
+        QPointF normalizedTarget;
+        QSize canvasSize;
+    };
+    std::optional<LabelFocus> m_labelFocus;
     std::optional<QPointF> m_resizeSceneCenterAnchor;
     std::optional<QPointF> m_pendingResizeSceneCenter;
     QSize m_lastViewportSize;

@@ -77,6 +77,7 @@ ImageCanvas::ImageCanvas(QWidget* parent) : QGraphicsView(parent)
     viewport()->setMouseTracking(true);
     m_lastViewportSize = viewport()->size();
     updateCursorForInteractionMode();
+    connect(this, &ImageCanvas::manualViewChangeRequested, this, &ImageCanvas::resetResizeAnchors);
     connect(horizontalScrollBar(), &QScrollBar::valueChanged, this, &ImageCanvas::notifyViewportStateChanged);
     connect(verticalScrollBar(), &QScrollBar::valueChanged, this, &ImageCanvas::notifyViewportStateChanged);
     for (auto* bar : {horizontalScrollBar(), verticalScrollBar()})
@@ -244,6 +245,12 @@ void ImageCanvas::setImageLoading(const QString& path, const QVector<labelqt::co
 void ImageCanvas::resetViewAnchors()
 {
     m_wheelZoomSceneAnchor.reset();
+    resetResizeAnchors();
+}
+
+void ImageCanvas::resetResizeAnchors()
+{
+    m_labelFocus.reset();
     m_resizeSceneCenterAnchor.reset();
     m_pendingResizeSceneCenter.reset();
 }
@@ -385,10 +392,16 @@ void ImageCanvas::centerOnLabel(int index)
     }
 
     resetViewAnchors();
+    m_labelFocus = LabelFocus{displayedPosition(index), size()};
+    centerOn(labelSceneCenter(m_labelFocus->normalizedTarget));
+}
+
+QPointF ImageCanvas::labelSceneCenter(QPointF normalizedTarget) const
+{
     const QRectF rect = m_pixmapItem->boundingRect();
     const QPointF position = labelqt::core::boundedImageCenter(
-        displayedPosition(index), transform().mapRect(rect).size(), viewport()->size());
-    centerOn(rect.left() + position.x() * rect.width(), rect.top() + position.y() * rect.height());
+        normalizedTarget, transform().mapRect(rect).size(), viewport()->size());
+    return {rect.left() + position.x() * rect.width(), rect.top() + position.y() * rect.height()};
 }
 
 void ImageCanvas::centerOnSelectedLabel(const QUuid& id)
@@ -802,11 +815,15 @@ void ImageCanvas::wheelEvent(QWheelEvent* event)
 
 void ImageCanvas::resizeEvent(QResizeEvent* event)
 {
+    // Scroll bars can shrink the viewport after navigation. Only an outer resize
+    // (e.g. dragging the splitter) switches back to preserving the scene center.
+    if (m_labelFocus && m_labelFocus->canvasSize != size())
+        m_labelFocus.reset();
     const QSize previousViewportSize = m_lastViewportSize.isValid() ? m_lastViewportSize : viewport()->size();
     const QPoint previousViewportCenter((previousViewportSize.width() - 1) / 2,
                                         (previousViewportSize.height() - 1) / 2);
     std::optional<QPointF> sceneCenterBeforeResize;
-    if (m_hasUserZoom && m_pixmapItem != nullptr) {
+    if (m_hasUserZoom && m_pixmapItem != nullptr && !m_labelFocus) {
         if (!m_resizeSceneCenterAnchor.has_value()) {
             m_resizeSceneCenterAnchor = mapToScene(previousViewportCenter);
         }
@@ -821,12 +838,15 @@ void ImageCanvas::resizeEvent(QResizeEvent* event)
     }
     updateScenePadding();
 
-    if (sceneCenterBeforeResize.has_value() && m_pixmapItem != nullptr) {
+    if (m_labelFocus && m_pixmapItem) {
+        scheduleResizeCenterRestore(labelSceneCenter(m_labelFocus->normalizedTarget));
+    }
+    else if (sceneCenterBeforeResize.has_value() && m_pixmapItem != nullptr) {
         scheduleResizeCenterRestore(*sceneCenterBeforeResize);
         scheduleResizeCenterAnchorClear();
     }
     m_lastViewportSize = viewport()->size();
-    if (!sceneCenterBeforeResize.has_value()) {
+    if (!m_pendingResizeSceneCenter) {
         notifyViewportStateChanged();
     }
 }
