@@ -1,7 +1,7 @@
 cmake_minimum_required(VERSION 3.24)
 
 project(LabelQt
-    VERSION 1.0.0
+    VERSION 1.1.0
     DESCRIPTION "Cross-platform image labeling and translation assistant"
     HOMEPAGE_URL "https://github.com/Shitful1919810/LabelQt"
     LANGUAGES CXX

@@ -112,7 +112,7 @@ ZIP 条目、工程图片引用和工作区内部的链接仍被拒绝。
 python scripts/devtool.py build-android --preset arm64-release
 apk=build/android/arm64-release/src/mobile/android-build/LabelQtMobile.apk
 tools="$ANDROID_SDK_ROOT/build-tools/36.0.0"
-out=dist/LabelQt-v1.0.0-android-arm64.apk
+out=dist/LabelQt-v1.1.0-android-arm64.apk
 mkdir -p dist
 "$tools/zipalign" -c -P 16 4 "$apk"
 "$tools/apksigner" sign --ks "$HOME/.local/share/LabelQt/signing/labelqt.p12" --out "$out" "$apk"

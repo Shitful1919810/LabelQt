@@ -1,5 +1,5 @@
 // Shared by the two books. Plain 'typst compile' uses the real images.
-#let version = "1.0.0"
+#let version = "1.1.0"
 #let ink = rgb("#172c39")
 #let teal = rgb("#006d69")
 #let detail = rgb("#49606d")
