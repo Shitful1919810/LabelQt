@@ -1992,6 +1992,22 @@ Last error: %1</translation>
 <context>
     <name>PageOrderDialog</name>
     <message>
+        <source>Go to page</source>
+        <translation>Go to page</translation>
+    </message>
+    <message>
+        <source>Apply page changes before going to the selected page?</source>
+        <translation>Apply page changes before going to the selected page?</translation>
+    </message>
+    <message>
+        <source>Apply and go</source>
+        <translation>Apply and go</translation>
+    </message>
+    <message>
+        <source>Discard and go</source>
+        <translation>Discard and go</translation>
+    </message>
+    <message>
         <source>Some image choices have not been added to pending. Discard these choices?</source>
         <translation>Some image choices have not been added to pending. Discard these choices?</translation>
     </message>
@@ -2346,29 +2362,24 @@ Labels: %4</translation>
         <translation>Default marker font size</translation>
     </message>
     <message>
-        <source>Qlementine (system colors)</source>
-        <translation>Qlementine (system colors)</translation>
+        <source>Follow system</source>
+        <translation>Follow system</translation>
     </message>
     <message>
-        <source>Qlementine Light</source>
-        <translation>Qlementine Light</translation>
+        <source>Light</source>
+        <translation>Light</translation>
     </message>
     <message>
-        <source>Qlementine Dark</source>
-        <translation>Qlementine Dark</translation>
+        <source>Dark</source>
+        <translation>Dark</translation>
     </message>
     <message>
-        <source>Style changes take effect after restarting LabelQt.</source>
-        <translation>Style changes take effect after restarting LabelQt.</translation>
+        <source>Color scheme changes take effect after restarting LabelQt.</source>
+        <translation>Color scheme changes take effect after restarting LabelQt.</translation>
     </message>
     <message>
-        <location filename="../src/ui/preferences/PreferenceDialog.cpp" line="277"/>
-        <source>Use system default</source>
-        <translation>Use system default</translation>
-    </message>
-    <message>
-        <source>Interface style</source>
-        <translation>Interface style</translation>
+        <source>Color scheme</source>
+        <translation>Color scheme</translation>
     </message>
     <message>
         <location filename="../src/ui/preferences/PreferenceDialog.cpp" line="254"/>

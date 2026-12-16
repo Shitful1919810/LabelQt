@@ -3,6 +3,7 @@
 #include "MergeCandidatePreview.h"
 #include "PageRepairPanel.h"
 #include "PageThumbnailView.h"
+#include "services/project/ProjectPageOrderService.h"
 #include "ui/labeltable/ViewportFittedTableColumns.h"
 #include "ui/project/ImageRenamePreviewWidget.h"
 #include "ui/project/PageOrderListModel.h"
@@ -22,6 +23,7 @@
 #include <QMenu>
 #include <QMessageBox>
 #include <QPainter>
+#include <QPushButton>
 #include <QScopedValueRollback>
 #include <QSet>
 #include <QShortcut>
@@ -85,6 +87,13 @@ QVector<int> PageOrderDialog::pageOrder() const
         return identity;
     }
     return m_pageOrderModel->pageOrder();
+}
+
+bool PageOrderDialog::hasPageOrderChanges() const
+{
+    const auto& draft = m_pageOrderModel->draft();
+    return !m_orderApplied && (draft.order().size() != draft.project().images().size() ||
+                               !labelqt::services::ProjectPageOrderService::isIdentityOrder(draft.order()));
 }
 
 bool PageOrderDialog::hasPendingImageRenamePlan() const noexcept
@@ -236,10 +245,16 @@ void PageOrderDialog::buildUi(int initialPage)
         QTimer::singleShot(0, m_grid, [grid = m_grid] { grid->scrollTo(grid->currentIndex()); });
     }
     connect(m_pageOrderModel, &PageOrderListModel::draftChanged, this, &PageOrderDialog::refreshDraftUi);
-    refreshDraftUi();
 
     auto* buttons = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel, this);
-    connect(buttons, &QDialogButtonBox::accepted, this, &PageOrderDialog::acceptRequested);
+    if (m_enableImageRename) {
+        m_jumpButton = buttons->addButton(tr("Go to page"), QDialogButtonBox::ActionRole);
+        m_jumpButton->setObjectName("jumpToPage");
+        m_jumpButton->setAutoDefault(false);
+        connect(m_jumpButton, &QPushButton::clicked, this, &PageOrderDialog::jumpRequested);
+    }
+    refreshDraftUi();
+    connect(buttons, &QDialogButtonBox::accepted, this, [this] { acceptRequested(); });
     connect(buttons, &QDialogButtonBox::rejected, this, &QDialog::reject);
     footer->addWidget(buttons);
     rootLayout->addLayout(footer);
@@ -410,7 +425,33 @@ QWidget* PageOrderDialog::buildRenameInspector()
     return rename;
 }
 
-void PageOrderDialog::acceptRequested()
+void PageOrderDialog::jumpRequested()
+{
+    const auto rows = m_pageTable->selectionModel()->selectedRows();
+    if (rows.size() != 1)
+        return;
+
+    const int row = rows.front().row();
+    if (hasPageOrderChanges() || hasPendingImageRenamePlan()) {
+        QMessageBox prompt(QMessageBox::Question, windowTitle(),
+                           tr("Apply page changes before going to the selected page?"), QMessageBox::Cancel, this);
+        auto* apply = prompt.addButton(tr("Apply and go"), QMessageBox::AcceptRole);
+        auto* discard = prompt.addButton(tr("Discard and go"), QMessageBox::DestructiveRole);
+        prompt.setDefaultButton(QMessageBox::Cancel);
+        prompt.exec();
+        if (prompt.clickedButton() == discard) {
+            // Reject the draft but navigate in the original project order.
+            m_jumpTarget = m_pageOrderModel->sourceIndexForRow(row);
+            reject();
+            return;
+        }
+        if (prompt.clickedButton() != apply)
+            return;
+    }
+    acceptRequested(row);
+}
+
+void PageOrderDialog::acceptRequested(std::optional<int> target)
 {
     if (m_repair && m_repair->hasUnqueuedChoices()) {
         if (QMessageBox::question(
@@ -426,6 +467,7 @@ void PageOrderDialog::acceptRequested()
         }
         m_orderApplied = true;
     }
+    m_jumpTarget = target;
     accept();
 }
 
@@ -480,6 +522,8 @@ void PageOrderDialog::updatePageActionButtons()
     m_movePageUpButton->setEnabled(active && last->row() >= count);
     m_movePageDownButton->setEnabled(active && first->row() < rows - count);
     m_removePageButton->setEnabled(active);
+    if (m_jumpButton)
+        m_jumpButton->setEnabled(active && count == 1);
 }
 
 void PageOrderDialog::restoreTableColumnWidths()

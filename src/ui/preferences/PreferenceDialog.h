@@ -96,7 +96,7 @@ private:
     QDoubleSpinBox* m_markerDiameterSpinBox{nullptr};
     QDoubleSpinBox* m_markerFontSpinBox{nullptr};
     QSpinBox* m_tableMaxRowsSpinBox{nullptr};
-    QComboBox* m_applicationStyleComboBox{nullptr};
+    QComboBox* m_colorSchemeComboBox{nullptr};
     QComboBox* m_applicationLanguageComboBox{nullptr};
     QComboBox* m_textDiffCleanupComboBox{nullptr};
     QCheckBox* m_showAutomationRunLogCheckBox{nullptr};

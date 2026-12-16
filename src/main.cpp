@@ -38,7 +38,7 @@ int main(int argc, char* argv[])
     const labelqt::core::AppPreferencesLoadResult preferences =
         labelqt::core::AppPreferences::loadWithDiagnostics();
     labelqt::services::TextDiffService::setCleanupMode(preferences.preferences.textDiffCleanupMode());
-    labelqt::ui::initializeAppearance(preferences.preferences.applicationStyle());
+    labelqt::ui::initializeAppearance(preferences.preferences.colorScheme());
     installTranslator(app, preferences.preferences.applicationLanguage());
 
     QCommandLineParser parser;

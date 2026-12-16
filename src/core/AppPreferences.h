@@ -16,12 +16,7 @@ namespace labelqt::core {
 
 inline constexpr int defaultMarkerTextBubbleMaxLineCharacters = 18;
 
-enum class ApplicationStyle { System, Qlementine, QlementineLight, QlementineDark };
-#ifdef Q_OS_WIN
-inline constexpr auto defaultApplicationStyle = ApplicationStyle::Qlementine;
-#else
-inline constexpr auto defaultApplicationStyle = ApplicationStyle::System;
-#endif
+enum class ColorScheme { FollowSystem, Light, Dark };
 
 enum class AppPreferenceWarningType {
     FileNotReadable,
@@ -151,7 +146,7 @@ struct AppPreferencesValues {
     double markerTextBubbleOpacity{0.85};
     int markerTextBubbleMaxLineCharacters{defaultMarkerTextBubbleMaxLineCharacters};
     double canvasLabelTextEditorOpacity{0.75};
-    ApplicationStyle applicationStyle{defaultApplicationStyle};
+    ColorScheme colorScheme{ColorScheme::FollowSystem};
     QString applicationLanguage;
     TextDiffCleanupMode textDiffCleanupMode{TextDiffCleanupMode::Auto};
     bool showAutomationRunLog{false};
@@ -213,7 +208,7 @@ public:
     double markerTextBubbleOpacity() const noexcept;
     int markerTextBubbleMaxLineCharacters() const noexcept;
     double canvasLabelTextEditorOpacity() const noexcept;
-    ApplicationStyle applicationStyle() const noexcept;
+    ColorScheme colorScheme() const noexcept;
     QString applicationLanguage() const;
     TextDiffCleanupMode textDiffCleanupMode() const noexcept;
     bool showAutomationRunLog() const noexcept;

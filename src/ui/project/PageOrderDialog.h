@@ -9,6 +9,7 @@
 #include <QVector>
 
 #include <functional>
+#include <optional>
 
 class MergeCandidatePreview;
 class QSpinBox;
@@ -34,6 +35,8 @@ public:
     ~PageOrderDialog() override;
 
     QVector<int> pageOrder() const;
+    bool hasPageOrderChanges() const;
+    std::optional<int> jumpTarget() const { return m_jumpTarget; }
     bool hasPendingImageRenamePlan() const noexcept;
     labelqt::services::ProjectImageRenamePlan pendingImageRenamePlan() const;
     void setPendingImageRenameHandler(std::function<bool(const labelqt::services::ProjectImageRenamePlan&)> handler);
@@ -49,7 +52,8 @@ private:
     QToolButton* buildPageMenu();
     void configureTableColumns();
     void showRepair(bool folder);
-    void acceptRequested();
+    void jumpRequested();
+    void acceptRequested(std::optional<int> target = std::nullopt);
     void updatePreview(const QModelIndex& currentIndex);
     void updateImageRenamePreview();
     void updatePageActionButtons();
@@ -85,5 +89,7 @@ private:
     QComboBox* m_targetScope{nullptr};
     QLabel* m_pageCount{nullptr};
     bool m_restoringSelection{false};
+    QPushButton* m_jumpButton{};
+    std::optional<int> m_jumpTarget;
     bool m_orderApplied{false};
 };

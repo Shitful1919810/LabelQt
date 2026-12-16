@@ -516,12 +516,6 @@ void MainWindow::createActions()
 
 void MainWindow::createMenus()
 {
-    // Some native styles draw menu items with a different palette role from the window.
-    menuBar()->setStyleSheet(QStringLiteral(
-        "QMenuBar { background-color: palette(window); }"
-        "QMenuBar::item { background-color: transparent; color: palette(window-text); }"
-        "QMenuBar::item:selected { background-color: palette(highlight); color: palette(highlighted-text); }"
-        "QMenuBar::item:disabled { color: palette(mid); }"));
     QMenu* fileMenu = menuBar()->addMenu(tr("&File"));
     fileMenu->addAction(m_newProjectAction);
     fileMenu->addAction(m_openProjectAction);
@@ -1079,19 +1073,20 @@ void MainWindow::reorderPages()
     PageOrderDialog dialog(project(), m_preferences, this, true, m_currentImageIndex);
     dialog.setPendingImageRenameHandler(
         [this](const labelqt::services::ProjectImageRenamePlan& plan) { return executeImageRenamePlan(plan); });
-    if (dialog.exec() != QDialog::Accepted) {
-        return;
+    if (dialog.exec() == QDialog::Accepted && dialog.hasPageOrderChanges()) {
+        const labelqt::services::ProjectViewState viewState{
+            m_currentImageIndex >= 0 && m_currentImageIndex < project().images().size()
+                ? project().images().at(m_currentImageIndex).name
+                : QString(),
+            m_currentImageIndex,
+            m_canvas == nullptr ? 100 : m_canvas->zoomPercent(),
+            m_canvas == nullptr ? QPointF(0.5, 0.5) : m_canvas->normalizedViewCenter(),
+        };
+        if (!m_projectWorkflowController->applyPageOrder(dialog.pageOrder(), viewState))
+            return;
     }
-
-    const labelqt::services::ProjectViewState viewState{
-        m_currentImageIndex >= 0 && m_currentImageIndex < project().images().size()
-            ? project().images().at(m_currentImageIndex).name
-            : QString(),
-        m_currentImageIndex,
-        m_canvas == nullptr ? 100 : m_canvas->zoomPercent(),
-        m_canvas == nullptr ? QPointF(0.5, 0.5) : m_canvas->normalizedViewCenter(),
-    };
-    m_projectWorkflowController->applyPageOrder(dialog.pageOrder(), viewState);
+    if (const auto target = dialog.jumpTarget(); target && *target != m_currentImageIndex)
+        selectImage(*target);
 }
 
 bool MainWindow::executeImageRenamePlan(const labelqt::services::ProjectImageRenamePlan& plan)

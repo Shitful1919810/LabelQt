@@ -286,7 +286,8 @@ QString modifiersToString(Qt::KeyboardModifiers modifiers)
     return parts.join(QLatin1Char('+'));
 }
 
-ApplicationStyle readApplicationStyle(const QJsonObject& appearance, QVector<AppPreferenceWarning>& warnings)
+// Keep the existing appearance.style values readable by earlier releases.
+ColorScheme readColorScheme(const QJsonObject& appearance, QVector<AppPreferenceWarning>& warnings)
 {
     const auto value = appearance.value(QStringLiteral("style"));
     if (!value.isUndefined() && !value.isString())
@@ -294,31 +295,29 @@ ApplicationStyle readApplicationStyle(const QJsonObject& appearance, QVector<App
 
     const auto style = value.toString().trimmed();
     if (style == QStringLiteral("Qlementine"))
-        return ApplicationStyle::Qlementine;
+        return ColorScheme::FollowSystem;
     if (style == QStringLiteral("Qlementine Light"))
-        return ApplicationStyle::QlementineLight;
+        return ColorScheme::Light;
     if (style == QStringLiteral("Qlementine Dark"))
-        return ApplicationStyle::QlementineDark;
+        return ColorScheme::Dark;
 
     // Legacy configurations stored a stylesheet separately from the Qt style plugin.
     const auto theme = appearance.value(QStringLiteral("theme")).toString().trimmed();
     if (theme == QStringLiteral("breezeLight"))
-        return ApplicationStyle::QlementineLight;
+        return ColorScheme::Light;
     if (theme == QStringLiteral("breezeDark"))
-        return ApplicationStyle::QlementineDark;
-    return style == QStringLiteral("system") ? ApplicationStyle::System : defaultApplicationStyle;
+        return ColorScheme::Dark;
+    return ColorScheme::FollowSystem;
 }
 
-QString applicationStyleName(ApplicationStyle style)
+QString colorSchemeName(ColorScheme scheme)
 {
-    switch (style) {
-    case ApplicationStyle::System:
-        return QStringLiteral("system");
-    case ApplicationStyle::Qlementine:
+    switch (scheme) {
+    case ColorScheme::FollowSystem:
         return QStringLiteral("Qlementine");
-    case ApplicationStyle::QlementineLight:
+    case ColorScheme::Light:
         return QStringLiteral("Qlementine Light");
-    case ApplicationStyle::QlementineDark:
+    case ColorScheme::Dark:
         return QStringLiteral("Qlementine Dark");
     }
     return {};
@@ -660,7 +659,7 @@ AppPreferencesLoadResult AppPreferences::loadFromDocument(const QJsonDocument& d
             warnings.append(makeWarning(AppPreferenceWarningType::AppearanceNotObject));
         }
         else {
-            preferences.m_values.applicationStyle = readApplicationStyle(appearanceValue.toObject(), warnings);
+            preferences.m_values.colorScheme = readColorScheme(appearanceValue.toObject(), warnings);
             const QJsonValue languageValue = appearanceValue.toObject().value(QStringLiteral("language"));
             if (!languageValue.isUndefined()) {
                 if (languageValue.isString()) {
@@ -1081,7 +1080,7 @@ AppPreferencesLoadResult AppPreferences::loadFromJson(const QByteArray& json)
 QJsonDocument AppPreferences::toJsonDocument() const
 {
     QJsonObject appearance;
-    appearance.insert(QStringLiteral("style"), applicationStyleName(m_values.applicationStyle));
+    appearance.insert(QStringLiteral("style"), colorSchemeName(m_values.colorScheme));
     appearance.insert(QStringLiteral("language"), m_values.applicationLanguage);
 
     QJsonObject automation;
@@ -1218,9 +1217,9 @@ double AppPreferences::canvasLabelTextEditorOpacity() const noexcept
     return m_values.canvasLabelTextEditorOpacity;
 }
 
-ApplicationStyle AppPreferences::applicationStyle() const noexcept
+ColorScheme AppPreferences::colorScheme() const noexcept
 {
-    return m_values.applicationStyle;
+    return m_values.colorScheme;
 }
 
 QString AppPreferences::applicationLanguage() const

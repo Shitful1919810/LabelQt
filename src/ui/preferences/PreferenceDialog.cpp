@@ -332,18 +332,17 @@ QWidget* PreferenceDialog::createAppearancePage(QWidget* parent)
     QFormLayout* appearanceLayout = nullptr;
     auto* appearancePage = createScrolledFormPage(parent, appearanceLayout);
 
-    m_applicationStyleComboBox = new QComboBox(appearancePage);
-    m_applicationStyleComboBox->setObjectName("applicationStyle");
-    using labelqt::core::ApplicationStyle;
-    auto addStyle = [this](const QString& name, ApplicationStyle style) {
-        m_applicationStyleComboBox->addItem(name, QVariant::fromValue(style));
+    m_colorSchemeComboBox = new QComboBox(appearancePage);
+    m_colorSchemeComboBox->setObjectName("colorScheme");
+    using labelqt::core::ColorScheme;
+    auto addScheme = [this](const QString& name, ColorScheme scheme) {
+        m_colorSchemeComboBox->addItem(name, QVariant::fromValue(scheme));
     };
-    addStyle(tr("Use system default"), ApplicationStyle::System);
-    addStyle(tr("Qlementine (system colors)"), ApplicationStyle::Qlementine);
-    addStyle(tr("Qlementine Light"), ApplicationStyle::QlementineLight);
-    addStyle(tr("Qlementine Dark"), ApplicationStyle::QlementineDark);
-    appearanceLayout->addRow(tr("Interface style"), m_applicationStyleComboBox);
-    auto* restartHint = new QLabel(tr("Style changes take effect after restarting LabelQt."), appearancePage);
+    addScheme(tr("Follow system"), ColorScheme::FollowSystem);
+    addScheme(tr("Light"), ColorScheme::Light);
+    addScheme(tr("Dark"), ColorScheme::Dark);
+    appearanceLayout->addRow(tr("Color scheme"), m_colorSchemeComboBox);
+    auto* restartHint = new QLabel(tr("Color scheme changes take effect after restarting LabelQt."), appearancePage);
     restartHint->setWordWrap(true);
     appearanceLayout->addRow(restartHint);
     return appearancePage;
@@ -548,7 +547,7 @@ void PreferenceDialog::connectPreferenceChangeSignals()
 {
     connect(m_markerDiameterSpinBox, &QDoubleSpinBox::valueChanged, this, &PreferenceDialog::updateJsonPreview);
     connect(m_markerFontSpinBox, &QDoubleSpinBox::valueChanged, this, &PreferenceDialog::updateJsonPreview);
-    connect(m_applicationStyleComboBox, &QComboBox::currentTextChanged, this, &PreferenceDialog::updateJsonPreview);
+    connect(m_colorSchemeComboBox, &QComboBox::currentTextChanged, this, &PreferenceDialog::updateJsonPreview);
     connect(m_applicationLanguageComboBox, &QComboBox::currentIndexChanged, this, &PreferenceDialog::updateJsonPreview);
     connect(m_textDiffCleanupComboBox, &QComboBox::currentIndexChanged, this, &PreferenceDialog::updateJsonPreview);
     connect(m_automationPythonCommandEdit, &QLineEdit::textChanged, this, &PreferenceDialog::updateJsonPreview);
@@ -625,8 +624,8 @@ void PreferenceDialog::loadPreferences(const labelqt::core::AppPreferences& pref
     m_loadingPreferences = true;
     m_markerDiameterSpinBox->setValue(preferences.labelMarkerDiameterPixels());
     m_markerFontSpinBox->setValue(preferences.labelMarkerFontPointSize());
-    m_applicationStyleComboBox->setCurrentIndex(
-        m_applicationStyleComboBox->findData(QVariant::fromValue(preferences.applicationStyle())));
+    m_colorSchemeComboBox->setCurrentIndex(
+        m_colorSchemeComboBox->findData(QVariant::fromValue(preferences.colorScheme())));
     const QString applicationLanguage = preferences.applicationLanguage();
     const int languageIndex = m_applicationLanguageComboBox->findData(applicationLanguage);
     m_applicationLanguageComboBox->setCurrentIndex(languageIndex >= 0 ? languageIndex : 0);
@@ -742,7 +741,7 @@ labelqt::core::AppPreferences PreferenceDialog::preferencesFromUi() const
     values.markerTextBubbleMaxLineCharacters = m_markerTextBubbleMaxLineCharactersSpinBox->value();
     values.markerTextBubbleOpacity = m_markerTextBubbleOpacitySlider->value() / 100.0;
     values.canvasLabelTextEditorOpacity = m_canvasLabelTextEditorOpacitySlider->value() / 100.0;
-    values.applicationStyle = m_applicationStyleComboBox->currentData().value<labelqt::core::ApplicationStyle>();
+    values.colorScheme = m_colorSchemeComboBox->currentData().value<labelqt::core::ColorScheme>();
     values.applicationLanguage = m_applicationLanguageComboBox->currentData().toString();
     const QString cleanup = m_textDiffCleanupComboBox->currentData().toString();
     values.textDiffCleanupMode = cleanup == QStringLiteral("semantic") ? labelqt::core::TextDiffCleanupMode::Semantic

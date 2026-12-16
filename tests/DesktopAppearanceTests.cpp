@@ -8,18 +8,19 @@
 
 #include <QApplication>
 #include <QDir>
+#include <QFontDatabase>
 #include <QListWidget>
 #include <QMenu>
 #include <QMenuBar>
 #include <QPainter>
 #include <QPlainTextEdit>
 #include <QPushButton>
-#include <QScreen>
 #include <QScrollBar>
 #include <QSignalSpy>
 #include <QSlider>
 #include <QSpinBox>
 #include <QStandardItemModel>
+#include <QStyleHints>
 #include <QStyleOptionViewItem>
 #include <QTableView>
 #include <QTest>
@@ -29,21 +30,21 @@
 #include <QWheelEvent>
 
 using namespace labelqt::ui;
-using labelqt::core::ApplicationStyle;
+using labelqt::core::ColorScheme;
 
 class DesktopAppearanceTests final : public QObject {
     Q_OBJECT
 
-    ApplicationStyle style{ApplicationStyle::System};
+    ColorScheme scheme{ColorScheme::FollowSystem};
 
 private slots:
     void initTestCase()
     {
-        style = desktoptest::initializeTheme();
-        if (style == ApplicationStyle::System)
-            return;
-        const bool dark = style == ApplicationStyle::QlementineDark;
+        const bool systemDark = qApp->styleHints()->colorScheme() == Qt::ColorScheme::Dark;
+        scheme = desktoptest::initializeTheme();
+        const bool dark = scheme == ColorScheme::FollowSystem ? systemDark : scheme == ColorScheme::Dark;
         QVERIFY(qApp->styleSheet().isEmpty());
+        QVERIFY(QFontDatabase::hasFamily(QStringLiteral("Inter")));
         const auto palette = qApp->palette();
         QCOMPARE(palette.window().color().lightness() < 128, dark);
         QCOMPARE(palette.buttonText(), palette.windowText());
@@ -158,16 +159,9 @@ private slots:
             QStyleOptionComboBox option;
             option.initFrom(combo);
             option.editable = combo->isEditable();
-            const bool menu = combo->style()->styleHint(QStyle::SH_ComboBox_Popup, &option, combo);
-            if (menu) {
-                // Native menu styles (including Fusion) use arrows instead of a scrollbar.
-                QCOMPARE(style, ApplicationStyle::System);
-                QVERIFY(view->window()->height() <= combo->screen()->availableGeometry().height());
-            }
-            else {
-                QVERIFY(view->viewport()->height() <= combo->maxVisibleItems() * view->visualRect(current).height());
-                QVERIFY(view->verticalScrollBar()->isVisible());
-            }
+            QVERIFY(!combo->style()->styleHint(QStyle::SH_ComboBox_Popup, &option, combo));
+            QVERIFY(view->viewport()->height() <= combo->maxVisibleItems() * view->visualRect(current).height());
+            QVERIFY(view->verticalScrollBar()->isVisible());
             // Sample the popup itself, including the panel behind unselected rows.
             auto* popup = view->window();
             const auto image = popup->grab().toImage();
@@ -345,7 +339,7 @@ private slots:
         QCOMPARE(popup->selectedItems(), QList<QListWidgetItem*>{popup->item(2)});
         if (!output.isEmpty()) {
             QVERIFY(QDir().mkpath(output));
-            const auto suffix = style == ApplicationStyle::QlementineDark ? "-dark.png" : "-light.png";
+            const auto suffix = qApp->palette().window().color().lightness() < 128 ? "-dark.png" : "-light.png";
             QVERIFY(host.grab().save(QDir(output).filePath(QStringLiteral("symbols") + suffix)));
         }
         QTest::keyClick(editor, Qt::Key_Return);
@@ -375,13 +369,20 @@ private slots:
     void appearanceChoices()
     {
         labelqt::core::AppPreferencesValues values;
-        values.applicationStyle = style;
+        values.colorScheme = scheme;
         PreferenceDialog dialog({}, labelqt::core::AppPreferences::fromValues(values), {});
-        auto* styles = dialog.findChild<QComboBox*>("applicationStyle");
-        QVERIFY(styles);
-        QCOMPARE(styles->count(), 4);
-        QCOMPARE(styles->currentData().value<ApplicationStyle>(), style);
-        QCOMPARE(styles->itemData(0).value<ApplicationStyle>(), ApplicationStyle::System);
+        auto* schemes = dialog.findChild<QComboBox*>("colorScheme");
+        QVERIFY(schemes);
+        QCOMPARE(schemes->count(), 3);
+        QCOMPARE(schemes->currentData().value<ColorScheme>(), scheme);
+        QCOMPARE(schemes->itemData(0).value<ColorScheme>(), ColorScheme::FollowSystem);
+        QCOMPARE(schemes->itemData(1).value<ColorScheme>(), ColorScheme::Light);
+        QCOMPARE(schemes->itemData(2).value<ColorScheme>(), ColorScheme::Dark);
+        QVERIFY(!dialog.hasUnsavedChanges());
+        const int initialIndex = schemes->currentIndex();
+        schemes->setCurrentIndex((initialIndex + 1) % schemes->count());
+        QVERIFY(dialog.hasUnsavedChanges());
+        schemes->setCurrentIndex(initialIndex);
         QVERIFY(!dialog.hasUnsavedChanges());
     }
 };

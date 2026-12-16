@@ -107,27 +107,24 @@ foreach(test_name IN ITEMS DesktopAppearanceTests PreferenceStoreTests RecordSto
     set_tests_properties(${test_name} PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen" TIMEOUT 120)
 endforeach()
 
-# The unprefixed suites use the platform style, except for the historical
-# DesktopAppearanceTests target which defaults to light in CTest.
-set_tests_properties(DesktopAppearanceTests PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen;LABELQT_TEST_THEME=Light")
-function(add_theme_test name target theme)
-    add_test(NAME ${name} COMMAND $<TARGET_FILE:${target}>)
-    set_tests_properties(${target} ${name} PROPERTIES LABELS desktop-theme)
-    set_tests_properties(${name} PROPERTIES
-        ENVIRONMENT "QT_QPA_PLATFORM=offscreen;LABELQT_TEST_THEME=${theme}" TIMEOUT 120)
-endfunction()
-
-add_theme_test(DesktopSystemAppearanceTests DesktopAppearanceTests System)
-add_theme_test(DesktopDarkAppearanceTests DesktopAppearanceTests Dark)
-foreach(suite IN ITEMS UiInteractionTests ImageReviewTests ProductWorkflowTests AutomationCommandTests ResourceUiTests ReviewRoundTests)
-    foreach(theme IN ITEMS Light Dark)
-        add_theme_test(Desktop${theme}${suite} ${suite} ${theme})
-    endforeach()
+# Run each suite in a fresh process for each desktop palette.
+foreach(suite IN ITEMS DesktopAppearanceTests UiInteractionTests ImageReviewTests ProductWorkflowTests
+                       AutomationCommandTests ResourceUiTests ReviewRoundTests)
+    string(REGEX REPLACE "^Desktop" "" suite_name "${suite}")
+    set(dark_test DesktopDark${suite_name})
+    add_test(NAME ${dark_test} COMMAND $<TARGET_FILE:${suite}>)
+    set_tests_properties(${suite} ${dark_test} PROPERTIES LABELS desktop-theme TIMEOUT 120)
+    set_tests_properties(${suite} PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen;LABELQT_TEST_THEME=Light")
+    set_tests_properties(${dark_test} PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen;LABELQT_TEST_THEME=Dark")
 endforeach()
 
+add_test(NAME DesktopFollowSystemAppearanceTests COMMAND $<TARGET_FILE:DesktopAppearanceTests> appearanceChoices)
+set_tests_properties(DesktopFollowSystemAppearanceTests PROPERTIES
+    ENVIRONMENT "QT_QPA_PLATFORM=offscreen;LABELQT_TEST_THEME=FollowSystem" LABELS desktop-theme TIMEOUT 120)
+
 # These suites temporarily register scripts under the same executable directory.
-set_tests_properties(RiskRegressionTests AutomationCommandTests DesktopLightAutomationCommandTests
-    DesktopDarkAutomationCommandTests PROPERTIES RESOURCE_LOCK labelqt_custom_scripts)
+set_tests_properties(RiskRegressionTests AutomationCommandTests DesktopDarkAutomationCommandTests
+    PROPERTIES RESOURCE_LOCK labelqt_custom_scripts)
 
 add_test(NAME LabelQtTests COMMAND $<TARGET_FILE:LabelQtTests>)
 set_tests_properties(LabelQtTests PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")

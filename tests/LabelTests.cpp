@@ -2166,6 +2166,28 @@ private slots:
         QVERIFY(!metadataObject.contains(QStringLiteral("labelIds")));
     }
 
+    void desktopColorSchemeMigration()
+    {
+        using labelqt::core::AppPreferences;
+        using labelqt::core::ColorScheme;
+        QCOMPARE(AppPreferences::loadFromJson("{}").preferences.colorScheme(), ColorScheme::FollowSystem);
+        const auto load = [](const QString& style) {
+            const QJsonObject appearance{{"style", style}};
+            return AppPreferences::loadFromJson(QJsonDocument(QJsonObject{{"appearance", appearance}}).toJson());
+        };
+        for (const auto* legacy : {"system", "", "Fusion", "Qlementine"}) {
+            const auto result = load(QString::fromLatin1(legacy));
+            QVERIFY(result.warnings.isEmpty());
+            QCOMPARE(result.preferences.colorScheme(), ColorScheme::FollowSystem);
+            const auto appearance = result.preferences.toJsonDocument().object().value("appearance").toObject();
+            QCOMPARE(appearance.value("style").toString(), QStringLiteral("Qlementine"));
+        }
+        const auto light = load(QStringLiteral("Qlementine Light"));
+        QCOMPARE(light.preferences.colorScheme(), ColorScheme::Light);
+        QCOMPARE(AppPreferences::loadFromJson(light.preferences.toJsonDocument().toJson()).preferences.colorScheme(),
+                 ColorScheme::Light);
+    }
+
     void preferencesReadMarkerFloatingPointSizes()
     {
         const QString dirPath = QDir::temp().filePath("labelqt_preferences_test");
@@ -2260,8 +2282,8 @@ private slots:
         QCOMPARE(serializedResult.preferences.canvasLabelTextEditorOpacity(), 0.6);
         QCOMPARE(serializedResult.preferences.alternateNextLabelShortcut().toString(QKeySequence::PortableText),
                  QStringLiteral("Ctrl+Down"));
-        QCOMPARE(result.preferences.applicationStyle(), labelqt::core::ApplicationStyle::QlementineDark);
-        QCOMPARE(serializedResult.preferences.applicationStyle(), result.preferences.applicationStyle());
+        QCOMPARE(result.preferences.colorScheme(), labelqt::core::ColorScheme::Dark);
+        QCOMPARE(serializedResult.preferences.colorScheme(), result.preferences.colorScheme());
         QVERIFY(!result.preferences.toJsonDocument().object().value("appearance").toObject().contains("theme"));
         QVERIFY(result.preferences.textDiffCleanupMode() == labelqt::core::TextDiffCleanupMode::Semantic);
         QCOMPARE(result.preferences.moveLabelModifiers(), Qt::ControlModifier | Qt::ShiftModifier);
@@ -2342,7 +2364,7 @@ private slots:
         QCOMPARE(result.preferences.markerTextBubbleFontPointSize(), 0.0);
         QCOMPARE(result.preferences.markerTextBubbleMaxLineCharacters(),
                  labelqt::core::defaultMarkerTextBubbleMaxLineCharacters);
-        QCOMPARE(result.preferences.applicationStyle(), labelqt::core::defaultApplicationStyle);
+        QCOMPARE(result.preferences.colorScheme(), labelqt::core::ColorScheme::FollowSystem);
         QCOMPARE(result.preferences.moveLabelModifiers(), Qt::ControlModifier);
         QCOMPARE(result.preferences.previousLabelModifiers(), Qt::ControlModifier);
         QCOMPARE(result.preferences.undoShortcut().toString(QKeySequence::PortableText), QStringLiteral("Ctrl+Z"));

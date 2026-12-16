@@ -32,6 +32,7 @@
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QListView>
+#include <QMessageBox>
 #include <QPlainTextEdit>
 #include <QPushButton>
 #include <QSettings>
@@ -69,6 +70,22 @@ Project fixture(const QTemporaryDir& dir)
     LabelPlusDocument::saveToFile(project, project.filePath());
     return project;
 }
+void answerJumpPrompt(PageOrderDialog& dialog, QMessageBox::ButtonRole role)
+{
+    QTimer::singleShot(0, &dialog, [&dialog, role] {
+        auto* prompt = dialog.findChild<QMessageBox*>();
+        QVERIFY(prompt);
+        for (auto* button : prompt->buttons()) {
+            if (prompt->buttonRole(button) == role) {
+                button->click();
+                return;
+            }
+        }
+        prompt->reject();
+        QFAIL("Missing jump prompt action");
+    });
+}
+
 bool captureWidget(QWidget& widget, const QString& name)
 {
     const auto path = qEnvironmentVariable("LABELQT_TEST_SCREENSHOTS");
@@ -560,6 +577,64 @@ private slots:
         QVERIFY(QFileInfo::exists(path));
     }
 
+    void jumpUsesOnlyOneVisiblePageSelection()
+    {
+        QTemporaryDir dir;
+        const auto project = fixture(dir);
+        PageOrderDialog merge(project, AppPreferences{});
+        QVERIFY(!merge.findChild<QPushButton*>("jumpToPage"));
+
+        PageOrderDialog dialog(project, AppPreferences{}, nullptr, true, 1);
+        auto* jump = dialog.findChild<QPushButton*>("jumpToPage");
+        auto* grid = dialog.findChild<QListView*>("pageThumbnailView");
+        auto* tabs = dialog.findChild<QTabWidget*>("pageInspector");
+        QVERIFY(jump && jump->isEnabled() && grid && tabs);
+        grid->clearSelection();
+        QVERIFY(!jump->isEnabled());
+        grid->selectAll();
+        QVERIFY(!jump->isEnabled());
+        grid->setCurrentIndex(grid->model()->index(2, 0));
+        QVERIFY(jump->isEnabled());
+        tabs->setCurrentIndex(2);
+        QVERIFY(!jump->isEnabled());
+        tabs->setCurrentIndex(1);
+        QVERIFY(jump->isEnabled());
+        jump->click();
+        QCOMPARE(dialog.result(), QDialog::Accepted);
+        QCOMPARE(dialog.jumpTarget().value_or(-1), 2);
+    }
+
+    void jumpTracksPageAcrossDraftDecisions()
+    {
+        QTemporaryDir dir;
+        const auto project = fixture(dir);
+        for (auto role : {QMessageBox::AcceptRole, QMessageBox::DestructiveRole}) {
+            PageOrderDialog dialog(project, AppPreferences{}, nullptr, true);
+            auto* jump = dialog.findChild<QPushButton*>("jumpToPage");
+            auto* table = dialog.findChild<QTableView*>();
+            QVERIFY(jump && table);
+            auto* model = dynamic_cast<PageOrderListModel*>(table->model());
+            QVERIFY(model);
+            model->removeSourceIndexes({2});
+            QVERIFY(dialog.hasPageOrderChanges());
+            model->undoStack().undo();
+            QVERIFY(!dialog.hasPageOrderChanges());
+            QVERIFY(model->moveToRow({2}, 0));
+            table->selectRow(0);
+            dialog.show();
+            answerJumpPrompt(dialog, QMessageBox::RejectRole);
+            jump->click();
+            QVERIFY(dialog.isVisible());
+            QVERIFY(!dialog.jumpTarget());
+            QCOMPARE(dialog.pageOrder(), QVector<int>({2, 0, 1}));
+            answerJumpPrompt(dialog, role);
+            jump->click();
+            QVERIFY(!dialog.isVisible());
+            QCOMPARE(dialog.result(), role == QMessageBox::AcceptRole ? QDialog::Accepted : QDialog::Rejected);
+            QCOMPARE(dialog.jumpTarget().value_or(-1), role == QMessageBox::AcceptRole ? 0 : 2);
+        }
+    }
+
     void pageViewsShareSelectionAndDraftShortcuts()
     {
         QTemporaryDir dir;
@@ -669,6 +744,12 @@ private slots:
         dialog.findChild<QDialogButtonBox*>()->button(QDialogButtonBox::Ok)->click();
         QCOMPARE(commits, 1);
         QVERIFY(hasOrder);
+        auto* jump = dialog.findChild<QPushButton*>("jumpToPage");
+        QVERIFY(jump && jump->isEnabled());
+        answerJumpPrompt(dialog, QMessageBox::AcceptRole);
+        jump->click();
+        QCOMPARE(commits, 2);
+        QVERIFY(!dialog.jumpTarget());
         QVERIFY(dialog.isVisible());
         QVERIFY(dialog.hasPendingImageRenamePlan());
         QVERIFY(QFileInfo::exists(project.images()[0].path));

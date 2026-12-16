@@ -1983,6 +1983,22 @@ Last error: %1</source>
 <context>
     <name>PageOrderDialog</name>
     <message>
+        <source>Go to page</source>
+        <translation>このページへ移動</translation>
+    </message>
+    <message>
+        <source>Apply page changes before going to the selected page?</source>
+        <translation>選択したページに移動する前に、ページ管理の変更を適用しますか？</translation>
+    </message>
+    <message>
+        <source>Apply and go</source>
+        <translation>適用して移動</translation>
+    </message>
+    <message>
+        <source>Discard and go</source>
+        <translation>破棄して移動</translation>
+    </message>
+    <message>
         <source>Some image choices have not been added to pending. Discard these choices?</source>
         <translation>保留に追加されていない画像の選択を破棄しますか？</translation>
     </message>
@@ -2337,29 +2353,24 @@ Labels: %4</source>
         <translation>デフォルトのマーカーフォントサイズ</translation>
     </message>
     <message>
-        <source>Qlementine (system colors)</source>
-        <translation>Qlementine（システムの配色に従う）</translation>
+        <source>Follow system</source>
+        <translation>システムに従う</translation>
     </message>
     <message>
-        <source>Qlementine Light</source>
-        <translation>Qlementine ライト</translation>
+        <source>Light</source>
+        <translation>ライト</translation>
     </message>
     <message>
-        <source>Qlementine Dark</source>
-        <translation>Qlementine ダーク</translation>
+        <source>Dark</source>
+        <translation>ダーク</translation>
     </message>
     <message>
-        <source>Style changes take effect after restarting LabelQt.</source>
-        <translation>スタイルの変更は LabelQt の再起動後に反映されます。</translation>
+        <source>Color scheme changes take effect after restarting LabelQt.</source>
+        <translation>配色の変更は LabelQt の再起動後に反映されます。</translation>
     </message>
     <message>
-        <location filename="../src/ui/preferences/PreferenceDialog.cpp" line="277"/>
-        <source>Use system default</source>
-        <translation>システム既定値を使用</translation>
-    </message>
-    <message>
-        <source>Interface style</source>
-        <translation>表示スタイル</translation>
+        <source>Color scheme</source>
+        <translation>配色</translation>
     </message>
     <message>
         <location filename="../src/ui/preferences/PreferenceDialog.cpp" line="254"/>

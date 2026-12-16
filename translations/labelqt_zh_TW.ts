@@ -1983,6 +1983,22 @@ Last error: %1</source>
 <context>
     <name>PageOrderDialog</name>
     <message>
+        <source>Go to page</source>
+        <translation>跳到此頁</translation>
+    </message>
+    <message>
+        <source>Apply page changes before going to the selected page?</source>
+        <translation>跳到所選頁面前，是否套用頁面管理中的變更？</translation>
+    </message>
+    <message>
+        <source>Apply and go</source>
+        <translation>套用並跳轉</translation>
+    </message>
+    <message>
+        <source>Discard and go</source>
+        <translation>捨棄並跳轉</translation>
+    </message>
+    <message>
         <source>Some image choices have not been added to pending. Discard these choices?</source>
         <translation>還有選取的圖片未加入待處理。要放棄這些選擇嗎？</translation>
     </message>
@@ -2337,29 +2353,24 @@ Labels: %4</source>
         <translation>預設標記字型大小</translation>
     </message>
     <message>
-        <source>Qlementine (system colors)</source>
-        <translation>Qlementine（跟隨系統明暗）</translation>
+        <source>Follow system</source>
+        <translation>跟隨系統</translation>
     </message>
     <message>
-        <source>Qlementine Light</source>
-        <translation>Qlementine 淺色</translation>
+        <source>Light</source>
+        <translation>淺色</translation>
     </message>
     <message>
-        <source>Qlementine Dark</source>
-        <translation>Qlementine 深色</translation>
+        <source>Dark</source>
+        <translation>深色</translation>
     </message>
     <message>
-        <source>Style changes take effect after restarting LabelQt.</source>
-        <translation>重新啟動 LabelQt 後，介面風格的變更才會生效。</translation>
+        <source>Color scheme changes take effect after restarting LabelQt.</source>
+        <translation>重新啟動 LabelQt 後，配色變更才會生效。</translation>
     </message>
     <message>
-        <location filename="../src/ui/preferences/PreferenceDialog.cpp" line="277"/>
-        <source>Use system default</source>
-        <translation>使用系統預設值</translation>
-    </message>
-    <message>
-        <source>Interface style</source>
-        <translation>介面風格</translation>
+        <source>Color scheme</source>
+        <translation>配色模式</translation>
     </message>
     <message>
         <location filename="../src/ui/preferences/PreferenceDialog.cpp" line="254"/>

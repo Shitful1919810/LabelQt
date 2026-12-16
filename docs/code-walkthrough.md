@@ -8,7 +8,7 @@
 
 1. 创建 `QApplication`。
 2. 读取 `AppPreferences`。
-3. 根据偏好设置保留系统风格或启用 Qlementine。
+3. 安装 Qlementine 桌面样式，根据偏好设置和系统明暗选择配色。
 4. 设置应用名、组织名和版本。
 5. 通过 `TranslationManager` 安装界面翻译。
 6. 用 `QCommandLineParser` 解析可选工程路径。

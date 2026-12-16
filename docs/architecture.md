@@ -143,7 +143,7 @@ src/ui/widgets            可复用小控件、主题、对话框窗口标志等
 - `MainWindow`：菜单、主布局、信号连接、状态栏提示和控制器编排。它可以调用服务，但不应该新增文件格式、脚本解析、标签编辑规则或图片加载状态机。
 - `ImageCanvas`：左侧图像预览、标签标记绘制、悬停气泡、选区模式、缩放/拖动视图，以及点击/拖动标签标记时发出的用户意图信号。它不直接修改 `Project`。悬停气泡使用鼠标透明的顶层 tooltip 窗口显示，允许跨过画布边界但不能拦截右侧标签表格或滚动条的鼠标事件。手动缩放后窗口尺寸变化时，应以当前视口中心对应的 scene 点作为锚点，resize 后把它恢复到新的视口中心，避免布局变化造成视觉焦点跳动。
 - `WorkspaceShell`：无工程时显示首页，有工程时显示桌面命令栏和原有分割器。脚本按钮和自动化菜单共用命令，分别持有弹窗；查找面板与工具栏通过同一个可勾选 QAction 同步。复用最近工程打开流程；失效记录仅在用户明确移出或成功重新定位后清理；编辑与校对入口只切换展示，不创建、完成或修改轮次。
-- `WorkspaceTools`：桌面共用的主题图标、按钮、分隔线和省略标题。结果表通过 `bindRowNavigation()` 声明单击或双击定位，回车仅对焦点表格生效。避免把 `clicked` 和随系统风格变化的 `activated` 同时连接到定位操作。
+- `WorkspaceTools`：桌面共用的主题图标、按钮、分隔线和省略标题。结果表通过 `bindRowNavigation()` 声明单击或双击定位，回车仅对焦点表格生效。避免把 `clicked` 和受平台激活策略影响的 `activated` 同时连接到定位操作。
 - `CanvasBottomBar`：提供画布上方的模式和分组控件，以及底部的翻页、文件名与缩放控件。每个值只有一个控件，宽度由布局和最小内容尺寸推导。
 - `PageThumbnailView` 与表格共用 `PageOrderListModel` 和选择模型。视图只负责将指针位置换算成插入行；模型校验拖动所属的页序版本，统一处理联动选区、移动与移除。缩略图按可见需求串行解码，复用受限预览加载器；排序、待应用目标及撤销仍只有一份草稿。
 - `CanvasLabelItems`：标签标记与气泡等 `QGraphicsItem` 绘制细节。
@@ -181,7 +181,7 @@ src/ui/widgets            可复用小控件、主题、对话框窗口标志等
 源尺寸未知或超限只拒绝预览，不删除候选或禁止选择来源。主界面仍使用默认全分辨率加载，两种策略共用解码和文件版本验证，UI 不自行读取 / 解码图片。
 - `GroupFilterComboBox`：右上角分组多选筛选。
 - `PreferenceDialog`：偏好设置窗口，负责左侧分类导航、右侧页面栈和偏好 JSON 读写协调。复杂子页的表格逻辑应放到 `GroupStyleEditorWidget`、`AutomationShortcutEditorWidget` 或 `PreferenceDialogWidgets`。
-- `ThemeManager`：在创建窗口前选择桌面控件风格，选择系统默认时保留平台样式。特殊符号选择器优先使用 Inter，正文保留用户字体并追加回退。
+- `ThemeManager`：在创建窗口前安装统一的 Qlementine 桌面样式，按 `ColorScheme` 选择浅色或深色。特殊符号选择器优先使用 Inter，正文保留用户字体并追加回退。
 - `DesktopStyle`：集中适配 Qlementine。菜单、组合框、标签栏、滑块和数值框保留 Qt 的输入处理；窗口与委托无需识别主题。列表项的测量、子区域与绘制共同使用 Qt 的多行布局。组合框保留自己的委托和宽度约束，主题负责列表弹窗的底色与阴影。
 - `ViewportFittedTableColumns`：让表格列宽跟随 viewport，并避免水平滚动条和末列拖动抖动。
 - `DialogWindowUtils`：跨平台统一处理可最大化对话框的窗口标志。
@@ -338,7 +338,7 @@ LabelQt 会把自身需要随工程流转的内部元数据写入 LabelPlus comm
 
 当前主要偏好：
 
-- `appearance.style`：`system` 为系统风格，`Qlementine` 在启动时读取系统明暗，也可指定 `Qlementine Light` 或 `Qlementine Dark`。空值和旧插件名使用平台默认值（Windows 为 Qlementine，其他平台为系统风格）。旧 `appearance.theme` 的深浅色在读取时迁移，保存时只写新字段。更改界面风格需重启。
+- `appearance.style`：`Qlementine` 表示启动时跟随系统明暗（默认），`Qlementine Light` 和 `Qlementine Dark` 固定配色。读取旧配置时保留 `appearance.theme` 中明确指定的深浅色，其余旧值（含 `system`、空值和插件名）按跟随系统处理。保存时只写 `appearance.style`。更改配色需重启。
 - `appearance.language`：界面语言。空值表示跟随系统；语言变更需要重启生效。
 - `automation.showRunLog`：是否显示自动化 stdout/stderr 日志窗口。
 - `automation.python.command` / `arguments` / `autoInstallRequirements` / `pipIndexUrl`：自动化 Python 解释器和依赖安装设置。

@@ -5,20 +5,20 @@
 
 namespace desktoptest {
 
-// Each CTest process installs one style before constructing the first widget.
-inline labelqt::core::ApplicationStyle initializeTheme()
+// Each CTest process installs one palette before constructing the first widget.
+inline labelqt::core::ColorScheme initializeTheme()
 {
-    using labelqt::core::ApplicationStyle;
+    using labelqt::core::ColorScheme;
     const auto name = qEnvironmentVariable("LABELQT_TEST_THEME");
-    auto style = ApplicationStyle::System;
+    auto scheme = ColorScheme::FollowSystem;
     if (name == "Light")
-        style = ApplicationStyle::QlementineLight;
+        scheme = ColorScheme::Light;
     else if (name == "Dark")
-        style = ApplicationStyle::QlementineDark;
-    else if (!name.isEmpty() && name != "System")
+        scheme = ColorScheme::Dark;
+    else if (!name.isEmpty() && name != "FollowSystem")
         qFatal("Unknown desktop test theme: %s", qPrintable(name));
-    labelqt::ui::initializeAppearance(style);
-    return style;
+    labelqt::ui::initializeAppearance(scheme);
+    return scheme;
 }
 
 } // namespace desktoptest
