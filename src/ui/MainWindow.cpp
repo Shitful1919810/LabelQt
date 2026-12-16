@@ -61,6 +61,7 @@
 #include <QMenuBar>
 #include <QMessageBox>
 #include <QPixmap>
+#include <QPalette>
 #include <QPlainTextEdit>
 #include <QPushButton>
 #include <QScopedValueRollback>
@@ -3450,8 +3451,15 @@ void MainWindow::applyGroupStylesToCombo(QComboBox* comboBox)
 void MainWindow::updateInsertGroupTextColor()
 {
     const QColor color = colorForGroup(m_insertGroupComboBox->currentText());
-    m_insertGroupComboBox->setStyleSheet(color.isValid() ? QStringLiteral("QComboBox { color: %1; }").arg(color.name())
-                                                         : QString());
+    // Updating the active group should not repolish the combo or its popup.
+    QPalette palette;
+    if (color.isValid()) {
+        for (auto state : {QPalette::Active, QPalette::Inactive}) {
+            palette.setColor(state, QPalette::Text, color);
+            palette.setColor(state, QPalette::ButtonText, color);
+        }
+    }
+    m_insertGroupComboBox->setPalette(palette);
 }
 
 QColor MainWindow::colorForGroup(const QString& group) const

@@ -107,6 +107,12 @@ foreach(test_name IN ITEMS DesktopAppearanceTests PreferenceStoreTests RecordSto
     set_tests_properties(${test_name} PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen" TIMEOUT 120)
 endforeach()
 
+foreach(theme IN ITEMS Light Dark)
+    add_test(NAME Desktop${theme}UiInteractionTests COMMAND $<TARGET_FILE:UiInteractionTests>)
+    set_tests_properties(Desktop${theme}UiInteractionTests PROPERTIES
+        ENVIRONMENT "QT_QPA_PLATFORM=offscreen;LABELQT_TEST_THEME=${theme}" TIMEOUT 120)
+endforeach()
+
 add_test(NAME DesktopDarkAppearanceTests COMMAND $<TARGET_FILE:DesktopAppearanceTests>)
 set_tests_properties(DesktopDarkAppearanceTests PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen;LABELQT_TEST_DARK=1" TIMEOUT 120)
 

@@ -1,6 +1,8 @@
 #include "WorkspaceTools.h"
 #include <QImageReader>
 #include <QPainter>
+#include <QShortcut>
+#include <QTableView>
 #include <QToolButton>
 
 namespace workspaceui {
@@ -40,6 +42,22 @@ QToolButton* tool(QWidget* parent, const QString& name, const QString& text, boo
                                : caption               ? Qt::ToolButtonTextBesideIcon
                                                        : Qt::ToolButtonIconOnly);
     return button;
+}
+
+// Mouse activation depends on the platform style. Bind Return separately so
+// each table can choose clicked or doubleClicked without also handling activated.
+void onTableReturn(QTableView* table, std::function<void(const QModelIndex&)> open)
+{
+    for (const auto key : {Qt::Key_Return, Qt::Key_Enter}) {
+        new QShortcut(
+            key, table,
+            [table, open] {
+                const auto index = table->currentIndex();
+                if (index.isValid() && index.flags().testFlag(Qt::ItemIsEnabled))
+                    open(index);
+            },
+            Qt::WidgetShortcut);
+    }
 }
 
 QFrame* divider(QWidget* parent, Qt::Orientation orientation)

@@ -6,6 +6,7 @@
 #include "ui/MainWindow.h"
 #include "ui/MainWindowShortcutController.h"
 #include "ui/WorkspaceShell.h"
+#include "ui/automation/AutomationReviewPanel.h"
 #include "ui/canvas/CanvasBottomBar.h"
 #include "ui/canvas/CanvasLabelItems.h"
 #include "ui/canvas/ImagePageViewController.h"
@@ -14,15 +15,17 @@
 #include "ui/labeltable/LabelSelectionController.h"
 #include "ui/labeltable/LabelTableView.h"
 #include "ui/labeltable/ViewportFittedTableColumns.h"
+#include "ui/preferences/PreferenceDialog.h"
 #include "ui/project/PageSelectorComboBox.h"
 #include "ui/proofread/ProofreadChangeTableModel.h"
 #include "ui/proofread/ProofreadingController.h"
 #include "ui/proofread/ReviewStatusDelegate.h"
 #include "ui/search/ProjectSearchPanel.h"
-#include "ui/preferences/PreferenceDialog.h"
+#include "ui/search/ProjectTextSearchModel.h"
 #include "ui/widgets/GroupFilterComboBox.h"
 #include "ui/widgets/LicenseDialog.h"
 #include "ui/widgets/SpecialSymbolController.h"
+#include "ui/widgets/ThemeManager.h"
 #include <QAbstractItemModelTester>
 #include <QAction>
 #include <QCheckBox>
@@ -54,8 +57,8 @@
 #include <QTest>
 #include <QThreadPool>
 #include <QTimer>
-#include <QWheelEvent>
 #include <QToolButton>
+#include <QWheelEvent>
 #include <QWidget>
 
 #include <memory>
@@ -126,6 +129,10 @@ class UiInteractionTests : public QObject {
 private slots:
     void initTestCase()
     {
+        const auto theme = qEnvironmentVariable("LABELQT_TEST_THEME");
+        if (!theme.isEmpty())
+            labelqt::ui::initializeAppearance(theme == "Dark" ? labelqt::core::ApplicationStyle::QlementineDark
+                                                              : labelqt::core::ApplicationStyle::QlementineLight);
         QVERIFY(m_settings.isValid());
         QCoreApplication::setOrganizationName("LabelQtUiTests");
         QSettings::setDefaultFormat(QSettings::IniFormat);
@@ -136,6 +143,58 @@ private slots:
     void init()
     {
         QSettings().clear();
+    }
+
+    void searchNavigatesOncePerGesture()
+    {
+        QTemporaryDir dir;
+        const auto project = labelqt::core::LabelPlusDocument::loadFromFile(createProject(dir));
+        QWidget owner;
+        int jumps = 0;
+        ProjectSearchPanel panel({[&]() -> const labelqt::core::Project& { return project; },
+                                  [] { return 0; },
+                                  [] { return false; },
+                                  [] {},
+                                  [&](const auto&) { ++jumps; },
+                                  [] {},
+                                  {}},
+                                 &owner);
+        panel.findAction()->trigger();
+        panel.findChild<QPlainTextEdit*>()->setPlainText("page-");
+        auto* table = panel.findChild<QTableView*>();
+        QTRY_COMPARE(table->model()->rowCount(), 2);
+        const auto match = table->model()->index(0, ProjectTextSearchModel::MatchColumn);
+        QTest::mouseClick(table->viewport(), Qt::LeftButton, Qt::NoModifier, table->visualRect(match).center());
+        QCOMPARE(jumps, 1);
+        table->setFocus();
+        QTRY_VERIFY(table->hasFocus());
+        QTest::keyClick(table, Qt::Key_Return);
+        QCOMPARE(jumps, 2);
+    }
+
+    void automationSelectionDoesNotLocate()
+    {
+        AutomationReviewPanel panel(nullptr);
+        labelqt::services::AutomationReview review;
+        review.rows.resize(1);
+        review.rows.first().candidate.emplace();
+        review.candidateCount = 1;
+        panel.present("test", std::move(review));
+        auto* table = panel.findChild<QTableView*>();
+        QSignalSpy locate(&panel, &AutomationReviewPanel::locateRequested);
+        table->setFocus();
+        QTRY_VERIFY(table->hasFocus());
+        const auto index = table->model()->index(0, 0);
+        const auto point = table->visualRect(index).center();
+        QTest::mouseClick(table->viewport(), Qt::LeftButton, Qt::NoModifier, point);
+        const auto checked = index.data(Qt::CheckStateRole);
+        QTest::keyClick(table, Qt::Key_Space);
+        QVERIFY(index.data(Qt::CheckStateRole) != checked);
+        QCOMPARE(locate.count(), 0);
+        QTest::keyClick(table, Qt::Key_Return);
+        QCOMPARE(locate.count(), 1);
+        QTest::mouseDClick(table->viewport(), Qt::LeftButton, Qt::NoModifier, point);
+        QCOMPARE(locate.count(), 2);
     }
 
     void openSourceLicensesAreAvailableOffline()

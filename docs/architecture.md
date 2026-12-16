@@ -180,7 +180,7 @@ src/ui/widgets            可复用小控件、主题、对话框窗口标志等
 源尺寸未知或超限只拒绝预览，不删除候选或禁止选择来源。主界面仍使用默认全分辨率加载，两种策略共用解码和文件版本验证，UI 不自行读取 / 解码图片。
 - `GroupFilterComboBox`：右上角分组多选筛选。
 - `PreferenceDialog`：偏好设置窗口，负责左侧分类导航、右侧页面栈和偏好 JSON 读写协调。复杂子页的表格逻辑应放到 `GroupStyleEditorWidget`、`AutomationShortcutEditorWidget` 或 `PreferenceDialogWidgets`。
-- `ThemeManager`：在创建窗口前选择桌面控件风格，选择系统默认时保留平台样式。Qlementine 适配层保留 Qt 的多行列表布局和模型颜色。
+- `ThemeManager`：在创建窗口前选择桌面控件风格，选择系统默认时保留平台样式。Qlementine 适配层保留 Qt 的多行列表布局、模型颜色、焦点策略和滚轮处理。组合框使用 Qt 的列表布局、委托及宽度约束，弹窗底色与阴影由主题绘制。
 - `ViewportFittedTableColumns`：让表格列宽跟随 viewport，并避免水平滚动条和末列拖动抖动。
 - `DialogWindowUtils`：跨平台统一处理可最大化对话框的窗口标志。
 

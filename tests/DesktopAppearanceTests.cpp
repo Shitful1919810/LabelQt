@@ -11,7 +11,11 @@
 #include <QMenuBar>
 #include <QPainter>
 #include <QPlainTextEdit>
+#include <QPushButton>
+#include <QScrollBar>
 #include <QSignalSpy>
+#include <QSlider>
+#include <QSpinBox>
 #include <QStandardItemModel>
 #include <QStyleOptionViewItem>
 #include <QTableView>
@@ -19,6 +23,7 @@
 #include <QToolButton>
 #include <QTranslator>
 #include <QVBoxLayout>
+#include <QWheelEvent>
 
 using namespace labelqt::ui;
 using labelqt::core::ApplicationStyle;
@@ -90,6 +95,100 @@ private slots:
         QCOMPARE(model.index(0, 0).data().toString(), QStringLiteral("old\ntext"));
     }
 
+    void longComboPopupsRespectVisibleRows()
+    {
+        PageSelectorComboBox pages;
+        QComboBox groups;
+        for (int i = 0; i < 150; ++i) {
+            pages.addPage(QStringLiteral("p%1.png").arg(i), i);
+            groups.addItem(QString::number(i));
+        }
+        QComboBox* combos[] = {&pages, &groups};
+        for (auto* combo : combos) {
+            combo->setMaxVisibleItems(6);
+            combo->setCurrentIndex(100);
+            combo->show();
+            combo->showPopup();
+            auto* view = combo->view();
+            QTRY_VERIFY(view->isVisible());
+            const auto current = view->currentIndex();
+            QCOMPARE(current.row(), 100);
+            QTRY_VERIFY(view->viewport()->rect().intersects(view->visualRect(current)));
+            QVERIFY(view->viewport()->height() <= 6 * view->visualRect(current).height());
+            QVERIFY(view->verticalScrollBar()->isVisible());
+            // Sample the popup itself, including the panel behind unselected rows.
+            auto* popup = view->window();
+            const auto image = popup->grab().toImage();
+            const auto* viewport = view->viewport();
+            const int x = viewport->width() - 8;
+            for (int y = 6; y < viewport->height() - 6; ++y) {
+                const auto point = viewport->mapTo(popup, QPoint(x, y));
+                QCOMPARE(image.pixelColor(point * image.devicePixelRatio()).alpha(), 255);
+            }
+            QTest::keyClick(view, Qt::Key_End);
+            QTest::keyClick(view, Qt::Key_Return);
+            QCOMPARE(combo->currentIndex(), 149);
+        }
+    }
+
+    void selectedGroupUsesHighlightedText()
+    {
+        QComboBox combo;
+        combo.addItems({"MMMMMM", "Other"});
+        combo.setItemData(0, combo.palette().highlight().color(), Qt::ForegroundRole);
+        combo.resize(180, combo.sizeHint().height());
+        combo.show();
+        combo.showPopup();
+        auto* view = combo.view();
+        QTRY_VERIFY(view->isVisible());
+        const auto bounds = view->visualRect(view->currentIndex());
+        const auto image = view->viewport()->grab(bounds).toImage();
+        // The selected row should render identically with or without a custom
+        // group color, even if that color matches the selection background.
+        combo.setItemData(0, QVariant(), Qt::ForegroundRole);
+        QCOMPARE(view->viewport()->grab(bounds).toImage(), image);
+        combo.hidePopup();
+    }
+
+    void wheelReachesUnfocusedControls()
+    {
+        QSlider slider;
+        QSpinBox spin;
+        QWidget* controls[] = {&slider, &spin};
+        for (auto* control : controls) {
+            control->ensurePolished();
+            QVERIFY(!control->hasFocus());
+            const auto point = control->rect().center();
+            QWheelEvent wheel(point, control->mapToGlobal(point), {}, {0, 120}, Qt::NoButton, Qt::NoModifier,
+                              Qt::NoScrollPhase, false);
+            QCoreApplication::sendEvent(control, &wheel);
+            QVERIFY(control->property("value").toInt() > 0);
+        }
+    }
+
+    void preservesComboSizing()
+    {
+        QComboBox combo;
+        combo.setSizeAdjustPolicy(QComboBox::AdjustToMinimumContentsLengthWithIcon);
+        combo.setMinimumContentsLength(8);
+        combo.addItem(QString(200, 'W'));
+        combo.ensurePolished();
+        QCOMPARE(combo.sizeAdjustPolicy(), QComboBox::AdjustToMinimumContentsLengthWithIcon);
+        QVERIFY(combo.sizeHint().width() < combo.fontMetrics().horizontalAdvance(QString(40, 'W')));
+    }
+
+    void preservesButtonFocus()
+    {
+        QToolButton tool;
+        QPushButton button;
+        QAbstractButton* controls[] = {&tool, &button};
+        for (auto* control : controls) {
+            control->setFocusPolicy(Qt::StrongFocus);
+            control->ensurePolished();
+            QCOMPARE(control->focusPolicy(), Qt::StrongFocus);
+        }
+    }
+
     void pageSelectorKeepsDelegate()
     {
         PageSelectorComboBox pages;
@@ -97,6 +196,10 @@ private slots:
         auto* delegate = pages.itemDelegate();
         pages.ensurePolished();
         QCOMPARE(pages.itemDelegate(), delegate);
+        pages.show();
+        pages.showPopup();
+        QVERIFY(pages.view()->width() >= 280);
+        pages.hidePopup();
         QVERIFY(!pages.grab().isNull());
     }
 

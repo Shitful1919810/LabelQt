@@ -231,7 +231,7 @@ ProjectSearchPanel::ProjectSearchPanel(Callbacks callbacks, QWidget* shortcutOwn
             navigate(index.row());
     };
     connect(m_table, &QTableView::clicked, this, openMatch);
-    connect(m_table, &QTableView::activated, this, openMatch);
+    workspaceui::onTableReturn(m_table, openMatch);
     connect(previous, &QToolButton::clicked, this, [this] { step(-1); });
     connect(next, &QToolButton::clicked, this, [this] { step(1); });
     connect(close, &QToolButton::clicked, this, &ProjectSearchPanel::closeSearch);
