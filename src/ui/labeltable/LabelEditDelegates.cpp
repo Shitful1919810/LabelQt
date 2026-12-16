@@ -30,10 +30,6 @@ bool markEditorCommitted(QPlainTextEdit* editor)
     return true;
 }
 
-int textRowHeight(const QFontMetrics& metrics, int rows)
-{
-    return metrics.lineSpacing() * rows + textCellVerticalPadding;
-}
 } // namespace
 
 void LabelNumberDelegate::paint(QPainter* painter, const QStyleOptionViewItem& option, const QModelIndex& index) const
@@ -82,6 +78,11 @@ void LabelTextDelegate::setMaximumTextRows(int rows)
     m_maximumTextRows = std::max(1, rows);
 }
 
+int LabelTextDelegate::maximumTextHeight(const QFontMetrics& metrics) const
+{
+    return metrics.lineSpacing() * m_maximumTextRows + textCellVerticalPadding;
+}
+
 QWidget* LabelTextDelegate::createEditor(QWidget* parent, const QStyleOptionViewItem&, const QModelIndex& index) const
 {
     auto* editor = new QPlainTextEdit(parent);
@@ -97,7 +98,7 @@ QWidget* LabelTextDelegate::createEditor(QWidget* parent, const QStyleOptionView
     });
     QTimer::singleShot(0, this, [this, active = m_editor] {
         if (active && active == m_editor && m_editingIndex.isValid())
-            emit editorHeightHintChanged(m_editingIndex, textRowHeight(active->fontMetrics(), m_maximumTextRows));
+            emit editorHeightHintChanged(m_editingIndex, maximumTextHeight(active->fontMetrics()));
     });
     return editor;
 }
@@ -157,7 +158,7 @@ void LabelTextDelegate::setModelData(QWidget* editor, QAbstractItemModel* model,
 QSize LabelTextDelegate::sizeHint(const QStyleOptionViewItem& option, const QModelIndex& index) const
 {
     QSize size = QStyledItemDelegate::sizeHint(option, index);
-    const int maximumHeight = textRowHeight(option.fontMetrics, m_maximumTextRows);
+    const int maximumHeight = maximumTextHeight(option.fontMetrics);
     size.setHeight(index == m_editingIndex ? maximumHeight : std::min(size.height(), maximumHeight));
     return size;
 }

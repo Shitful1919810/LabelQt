@@ -11,7 +11,11 @@ namespace workspaceui {
 
 QIcon icon(const QString& name, const QPalette& palette);
 QToolButton* tool(QWidget* parent, const QString& name, const QString& text, bool caption = false);
-void onTableReturn(QTableView* table, std::function<void(const QModelIndex&)> open);
+
+enum class RowActivation { SingleClick, DoubleClick };
+void bindRowNavigation(QTableView* table, RowActivation gesture, QObject* receiver,
+                       std::function<void(const QModelIndex&)> navigate);
+
 QFrame* divider(QWidget* parent, Qt::Orientation orientation = Qt::Vertical);
 
 class Caption final : public QLabel {

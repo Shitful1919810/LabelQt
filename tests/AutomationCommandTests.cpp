@@ -1,3 +1,4 @@
+#include "DesktopTestTheme.h"
 #include "core/AtomicFileWriter.h"
 #include "core/LabelPlusDocument.h"
 #include "core/UndoStack.h"
@@ -58,6 +59,11 @@ struct Workspace {
 class AutomationCommandTests : public QObject {
     Q_OBJECT
 private slots:
+    void initTestCase()
+    {
+        desktoptest::initializeTheme();
+    }
+
     void explicitScopeAndCreation()
     {
         Workspace w;

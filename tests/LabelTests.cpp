@@ -746,7 +746,7 @@ private slots:
                 }
                 return valid;
             },
-            []() {}, {}, {});
+            []() {}, {});
 
         QVERIFY(controller.selectIndexes({0, 1}, 1));
         QCOMPARE(controller.selectedLabelIndexes(), QVector<int>({0, 1}));

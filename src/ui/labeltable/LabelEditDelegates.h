@@ -26,6 +26,7 @@ public:
 
     void setCommitShortcut(QKeySequence shortcut);
     void setMaximumTextRows(int rows);
+    int maximumTextHeight(const QFontMetrics& metrics) const;
     void destroyEditor(QWidget* editor, const QModelIndex& index) const override;
     void updateEditorGeometry(QWidget* editor, const QStyleOptionViewItem& option,
                               const QModelIndex& index) const override;

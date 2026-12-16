@@ -44,19 +44,21 @@ QToolButton* tool(QWidget* parent, const QString& name, const QString& text, boo
     return button;
 }
 
-// Mouse activation depends on the platform style. Bind Return separately so
-// each table can choose clicked or doubleClicked without also handling activated.
-void onTableReturn(QTableView* table, std::function<void(const QModelIndex&)> open)
+void bindRowNavigation(QTableView* table, RowActivation gesture, QObject* receiver,
+                       std::function<void(const QModelIndex&)> navigate)
 {
+    // Qt's activated may coincide with clicked. Give each table one explicit
+    // mouse gesture and keep Enter local to the focused table.
+    const auto signal = gesture == RowActivation::SingleClick ? &QTableView::clicked : &QTableView::doubleClicked;
+    QObject::connect(table, signal, receiver, navigate);
     for (const auto key : {Qt::Key_Return, Qt::Key_Enter}) {
-        new QShortcut(
-            key, table,
-            [table, open] {
-                const auto index = table->currentIndex();
-                if (index.isValid() && index.flags().testFlag(Qt::ItemIsEnabled))
-                    open(index);
-            },
-            Qt::WidgetShortcut);
+        auto* shortcut = new QShortcut(key, table);
+        shortcut->setContext(Qt::WidgetShortcut);
+        QObject::connect(shortcut, &QShortcut::activated, receiver, [table, navigate] {
+            const auto index = table->currentIndex();
+            if (index.isValid() && index.flags().testFlag(Qt::ItemIsEnabled))
+                navigate(index);
+        });
     }
 }
 

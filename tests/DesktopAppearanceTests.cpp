@@ -1,8 +1,10 @@
+#include "DesktopTestTheme.h"
 #include "ui/labeltable/LabelEditDelegates.h"
+#include "ui/labeltable/LabelTableModel.h"
+#include "ui/labeltable/LabelTableView.h"
 #include "ui/preferences/PreferenceDialog.h"
 #include "ui/project/PageSelectorComboBox.h"
 #include "ui/widgets/SpecialSymbolController.h"
-#include "ui/widgets/ThemeManager.h"
 
 #include <QApplication>
 #include <QDir>
@@ -12,6 +14,7 @@
 #include <QPainter>
 #include <QPlainTextEdit>
 #include <QPushButton>
+#include <QScreen>
 #include <QScrollBar>
 #include <QSignalSpy>
 #include <QSlider>
@@ -31,13 +34,15 @@ using labelqt::core::ApplicationStyle;
 class DesktopAppearanceTests final : public QObject {
     Q_OBJECT
 
-    const bool dark = qEnvironmentVariableIsSet("LABELQT_TEST_DARK");
-    const ApplicationStyle style = dark ? ApplicationStyle::QlementineDark : ApplicationStyle::QlementineLight;
+    ApplicationStyle style{ApplicationStyle::System};
 
 private slots:
     void initTestCase()
     {
-        initializeAppearance(style);
+        style = desktoptest::initializeTheme();
+        if (style == ApplicationStyle::System)
+            return;
+        const bool dark = style == ApplicationStyle::QlementineDark;
         QVERIFY(qApp->styleSheet().isEmpty());
         const auto palette = qApp->palette();
         QCOMPARE(palette.window().color().lightness() < 128, dark);
@@ -79,6 +84,42 @@ private slots:
         QVERIFY(view.rowHeight(1) > view.rowHeight(0));
     }
 
+    void labelRowLimitSurvivesSingleAndBulkResize()
+    {
+        QStandardItemModel model(1, LabelTableModel::ColumnCount);
+        model.setData(model.index(0, LabelTableModel::GroupColumn), QString("group\n").repeated(20));
+        LabelTableView table;
+        table.setModel(&model);
+        auto* text = new LabelTextDelegate(&table);
+        table.setItemDelegateForColumn(LabelTableModel::TextColumn, text);
+        text->setMaximumTextRows(3);
+        table.resizeRowsToContents();
+        const int limit = 3 * table.fontMetrics().lineSpacing() + 10;
+        QCOMPARE(table.rowHeight(0), limit);
+        table.setRowHeight(0, 200);
+        table.resizeRowToContents(0);
+        QCOMPARE(table.rowHeight(0), limit);
+    }
+
+    void staleEditorCannotCollapseReopenedRow()
+    {
+        QStandardItemModel model(1, 1);
+        QWidget host;
+        LabelTextDelegate delegate;
+        QSignalSpy heights(&delegate, &LabelTextDelegate::editorHeightHintChanged);
+        const auto index = model.index(0, 0);
+        auto* first = delegate.createEditor(&host, {}, index);
+        delegate.destroyEditor(first, index);
+        auto* second = delegate.createEditor(&host, {}, index);
+        QCoreApplication::processEvents();
+        QCOMPARE(heights.count(), 1);
+        QVERIFY(heights.first().at(1).toInt() > 0);
+        delegate.destroyEditor(second, index);
+        model.clear();
+        QCoreApplication::processEvents();
+        QCOMPARE(heights.count(), 1);
+    }
+
     void inlineEditorCoversSavedText()
     {
         QStandardItemModel model(1, 1);
@@ -114,8 +155,19 @@ private slots:
             const auto current = view->currentIndex();
             QCOMPARE(current.row(), 100);
             QTRY_VERIFY(view->viewport()->rect().intersects(view->visualRect(current)));
-            QVERIFY(view->viewport()->height() <= 6 * view->visualRect(current).height());
-            QVERIFY(view->verticalScrollBar()->isVisible());
+            QStyleOptionComboBox option;
+            option.initFrom(combo);
+            option.editable = combo->isEditable();
+            const bool menu = combo->style()->styleHint(QStyle::SH_ComboBox_Popup, &option, combo);
+            if (menu) {
+                // Native menu styles (including Fusion) use arrows instead of a scrollbar.
+                QCOMPARE(style, ApplicationStyle::System);
+                QVERIFY(view->window()->height() <= combo->screen()->availableGeometry().height());
+            }
+            else {
+                QVERIFY(view->viewport()->height() <= combo->maxVisibleItems() * view->visualRect(current).height());
+                QVERIFY(view->verticalScrollBar()->isVisible());
+            }
             // Sample the popup itself, including the panel behind unselected rows.
             auto* popup = view->window();
             const auto image = popup->grab().toImage();
@@ -187,6 +239,17 @@ private slots:
             control->ensurePolished();
             QCOMPARE(control->focusPolicy(), Qt::StrongFocus);
         }
+    }
+
+    void buttonPolishPreservesProxyFocus()
+    {
+        QPlainTextEdit editor;
+        QToolButton button;
+        button.setFocusPolicy(Qt::NoFocus);
+        button.setFocusProxy(&editor);
+        const auto policy = editor.focusPolicy();
+        button.ensurePolished();
+        QCOMPARE(editor.focusPolicy(), policy);
     }
 
     void pageSelectorKeepsDelegate()
@@ -282,7 +345,7 @@ private slots:
         QCOMPARE(popup->selectedItems(), QList<QListWidgetItem*>{popup->item(2)});
         if (!output.isEmpty()) {
             QVERIFY(QDir().mkpath(output));
-            const auto suffix = dark ? "-dark.png" : "-light.png";
+            const auto suffix = style == ApplicationStyle::QlementineDark ? "-dark.png" : "-light.png";
             QVERIFY(host.grab().save(QDir(output).filePath(QStringLiteral("symbols") + suffix)));
         }
         QTest::keyClick(editor, Qt::Key_Return);

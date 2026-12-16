@@ -1,3 +1,4 @@
+#include "DesktopTestTheme.h"
 #include "core/AtomicFileWriter.h"
 #include "core/LabelPlusDocument.h"
 #include "services/io/FileRenameTransaction.h"
@@ -14,7 +15,6 @@
 #include "ui/project/PageOrderDialog.h"
 #include "ui/project/PageOrderListModel.h"
 #include "ui/project/PageRepairPanel.h"
-#include <QTabWidget>
 #include "ui/project/ProjectRecoveryDialog.h"
 #include "ui/proofread/ProofreadChangeTableModel.h"
 #include "ui/proofread/ProofreadChangesDialog.h"
@@ -36,6 +36,7 @@
 #include <QPushButton>
 #include <QSettings>
 #include <QStandardPaths>
+#include <QTabWidget>
 #include <QTableView>
 #include <QTemporaryDir>
 #include <QTest>
@@ -747,6 +748,7 @@ private slots:
 int main(int argc, char** argv)
 {
     QApplication app(argc, argv);
+    desktoptest::initializeTheme();
     QStandardPaths::setTestModeEnabled(true);
     QTemporaryDir settings;
     QSettings::setDefaultFormat(QSettings::IniFormat);

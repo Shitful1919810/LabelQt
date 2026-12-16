@@ -20,11 +20,10 @@ void LabelSelectionController::setWidgets(LabelTableModel* model, QTableView* ta
 }
 
 void LabelSelectionController::setCallbacks(UpdateDetailsCallback updateDetails, SimpleCallback clearDetails,
-                                            RowCallback capRowHeight, SimpleCallback focusTable)
+                                            SimpleCallback focusTable)
 {
     m_updateDetails = std::move(updateDetails);
     m_clearDetails = std::move(clearDetails);
-    m_capRowHeight = std::move(capRowHeight);
     m_focusTable = std::move(focusTable);
 }
 
@@ -100,9 +99,6 @@ bool LabelSelectionController::selectSingle(int sourceIndex, SelectionOptions op
         }
         m_tableView->scrollTo(rowIndex, QAbstractItemView::EnsureVisible);
         m_tableView->resizeRowToContents(visibleRow);
-        if (m_capRowHeight) {
-            m_capRowHeight(visibleRow);
-        }
         if (options.focusTable && m_focusTable) {
             m_focusTable();
         }
@@ -189,9 +185,6 @@ void LabelSelectionController::selectTableRows(const QVector<int>& sourceIndexes
         selection.select(m_model->index(visibleRow, LabelTableModel::NumberColumn),
                          m_model->index(visibleRow, m_model->columnCount() - 1));
         m_tableView->resizeRowToContents(visibleRow);
-        if (m_capRowHeight) {
-            m_capRowHeight(visibleRow);
-        }
     }
 
     m_tableView->selectionModel()->select(selection, QItemSelectionModel::ClearAndSelect | QItemSelectionModel::Rows);

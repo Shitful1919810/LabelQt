@@ -240,6 +240,7 @@ set(LABELQT_UI_SOURCES
     ui/widgets/BusyTaskDialog.cpp
     ui/widgets/BackgroundTask.h
     ui/widgets/BusyTaskDialog.h
+    ui/widgets/DesktopStyle.cpp
     ui/widgets/DialogWindowUtils.cpp
     ui/widgets/DialogWindowUtils.h
     ui/widgets/GroupFilterComboBox.cpp

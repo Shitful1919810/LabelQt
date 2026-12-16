@@ -1,3 +1,4 @@
+#include "DesktopTestTheme.h"
 #include "core/AppPreferences.h"
 #include "core/LabelPlusDocument.h"
 #include "services/io/ProjectFileTransaction.h"
@@ -25,7 +26,6 @@
 #include "ui/widgets/GroupFilterComboBox.h"
 #include "ui/widgets/LicenseDialog.h"
 #include "ui/widgets/SpecialSymbolController.h"
-#include "ui/widgets/ThemeManager.h"
 #include <QAbstractItemModelTester>
 #include <QAction>
 #include <QCheckBox>
@@ -129,10 +129,7 @@ class UiInteractionTests : public QObject {
 private slots:
     void initTestCase()
     {
-        const auto theme = qEnvironmentVariable("LABELQT_TEST_THEME");
-        if (!theme.isEmpty())
-            labelqt::ui::initializeAppearance(theme == "Dark" ? labelqt::core::ApplicationStyle::QlementineDark
-                                                              : labelqt::core::ApplicationStyle::QlementineLight);
+        desktoptest::initializeTheme();
         QVERIFY(m_settings.isValid());
         QCoreApplication::setOrganizationName("LabelQtUiTests");
         QSettings::setDefaultFormat(QSettings::IniFormat);
@@ -927,7 +924,12 @@ private slots:
         LabelSelectionController selection;
         selection.setWidgets(&model, &table, &canvas);
         int current = -1;
-        selection.setCallbacks([&](int row) { current = row; return true; }, [&] { current = -1; }, {}, {});
+        selection.setCallbacks(
+            [&](int row) {
+                current = row;
+                return true;
+            },
+            [&] { current = -1; }, {});
         labels.swapItemsAt(0, 2);
         model.refresh();
         selection.restoreAfterBatch(before, labels, {0, 2}, 0);
@@ -958,7 +960,7 @@ private slots:
                 ++details;
                 return true;
             },
-            [&] { ++clears; }, {}, {});
+            [&] { ++clears; }, {});
         QVERIFY(!selection.selectSingle(0));
         QCOMPARE(details, 0);
         QCOMPARE(clears, 1);

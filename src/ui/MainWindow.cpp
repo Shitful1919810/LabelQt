@@ -246,9 +246,8 @@ MainWindow::MainWindow(QWidget* parent)
                     }
                 }
             });
-    m_labelTableMaxTextRows = m_preferences.labelTableMaxTextRows();
     m_labelTextDelegate->setCommitShortcut(m_preferences.commitLabelTextShortcut());
-    m_labelTextDelegate->setMaximumTextRows(m_labelTableMaxTextRows);
+    m_labelTextDelegate->setMaximumTextRows(m_preferences.labelTableMaxTextRows());
     m_undoStack.setChangedCallback([this]() { updateUndoRedoActions(); });
     m_projectWorkflowController = std::make_unique<labelqt::services::ProjectWorkflowController>(
         m_projectController, m_undoStack, tr("Reorder pages"));
@@ -665,7 +664,7 @@ void MainWindow::createCentralWidget()
             {LabelTableModel::GroupColumn, defaultLabelGroupColumnWidth, minimumLabelGroupColumnWidth, false},
         },
         this);
-    m_labelTableColumns->setColumnsChangedCallback([this]() { resizeLabelRowsToContents(); });
+    m_labelTableColumns->setColumnsChangedCallback([this]() { m_labelView->resizeRowsToContents(); });
     m_labelTableColumns->fitToViewport();
     m_labelView->setAlternatingRowColors(true);
     m_labelView->setShowGrid(false);
@@ -678,12 +677,6 @@ void MainWindow::createCentralWidget()
             [this, batch] { showSelectionMenu(batch->mapToGlobal(batch->rect().bottomLeft())); });
     m_labelView->installEventFilter(this);
     m_labelView->viewport()->installEventFilter(this);
-    auto* labelRowsResizeTimer = new QTimer(m_labelView);
-    labelRowsResizeTimer->setSingleShot(true);
-    labelRowsResizeTimer->setInterval(0);
-    connect(labelRowsResizeTimer, &QTimer::timeout, this, &MainWindow::resizeLabelRowsToContents);
-    connect(m_labelView->horizontalHeader(), &QHeaderView::sectionResized, labelRowsResizeTimer,
-            [labelRowsResizeTimer]() { labelRowsResizeTimer->start(); });
     connect(m_labelView->horizontalHeader(), &QHeaderView::sectionResized, m_labelTableColumns,
             &ViewportFittedTableColumns::rebalanceFromSectionResize);
 
@@ -835,7 +828,6 @@ void MainWindow::createCentralWidget()
                                                  resetPendingTextEdit();
                                                  setEditorEnabled(false);
                                              },
-                                             [this](int row) { capLabelRowHeight(row); },
                                              [this]() { focusLabelTableSelection(); });
 
     connect(m_canvas, &ImageCanvas::labelCreateRequested, this, &MainWindow::addLabel);
@@ -880,25 +872,8 @@ void MainWindow::createCentralWidget()
     connect(m_textEdit, &QPlainTextEdit::textChanged, this, &MainWindow::updateCurrentLabelText);
     connect(m_labelModel, &LabelTableModel::labelEditRequested, this, &MainWindow::updateLabelFromTable);
     connect(m_labelModel, &LabelTableModel::labelsReorderRequested, this, &MainWindow::reorderLabels);
-    connect(m_labelTextDelegate, &LabelTextDelegate::editorHeightHintChanged, this,
-            [this](const QPersistentModelIndex& index, int height) {
-                if (!index.isValid() || m_labelView == nullptr || index.model() != m_labelModel ||
-                    index.column() != LabelTableModel::TextColumn) {
-                    return;
-                }
-
-                const int row = index.row();
-                if (height <= 0) {
-                    m_labelView->resizeRowToContents(row);
-                    capLabelRowHeight(row);
-                    return;
-                }
-
-                const int minimumHeight = m_labelView->verticalHeader()->minimumSectionSize();
-                const int target = std::max(minimumHeight, height);
-                if (m_labelView->rowHeight(row) != target)
-                    m_labelView->setRowHeight(row, target);
-            });
+    connect(m_labelTextDelegate, &LabelTextDelegate::editorHeightHintChanged, m_labelView,
+            &LabelTableView::applyEditorHeight);
     connect(m_labelTextDelegate, &LabelTextDelegate::editorTextChanged, this,
             &MainWindow::previewLabelTextFromTableEditor);
     connect(m_labelTextDelegate, &LabelTextDelegate::editorTextPreviewFinished, this,
@@ -1528,7 +1503,7 @@ void MainWindow::updateGroupFilter(const QStringList& groups)
     const QVector<int> previousSelectedIndexes = selectedLabelIndexes();
     m_labelModel->setGroupFilter(groups);
     m_canvas->setVisibleGroups(groups);
-    resizeLabelRowsToContents();
+    m_labelView->resizeRowsToContents();
 
     if (!previousSelectedIndexes.isEmpty()) {
         selectLabelIndexes(previousSelectedIndexes, m_currentLabelIndex);
@@ -1958,10 +1933,8 @@ void MainWindow::updateCurrentLabelText()
     refreshCanvasLabels();
     m_labelModel->labelChanged(m_currentLabelIndex);
     const int visibleRow = m_labelModel->rowForSourceIndex(m_currentLabelIndex);
-    if (visibleRow >= 0) {
+    if (visibleRow >= 0)
         m_labelView->resizeRowToContents(visibleRow);
-        capLabelRowHeight(visibleRow);
-    }
 }
 
 bool MainWindow::updateCurrentLabelDetails(int index)
@@ -2035,7 +2008,7 @@ void MainWindow::resetPendingTextEdit()
 void MainWindow::refreshLabelTableView()
 {
     m_labelModel->refresh();
-    resizeLabelRowsToContents();
+    m_labelView->resizeRowsToContents();
 }
 
 void MainWindow::refreshLabelViews()
@@ -2746,7 +2719,7 @@ void MainWindow::refreshImageUi()
         const auto* page = std::as_const(*this).currentImage();
         return page ? &page->labels : nullptr;
     });
-    resizeLabelRowsToContents();
+    m_labelView->resizeRowsToContents();
     m_textEdit->clear();
     resetPendingTextEdit();
     setEditorEnabled(false);
@@ -2854,7 +2827,7 @@ void MainWindow::refreshBatch(const labelqt::core::Project& previous)
             m_groupFilterComboBox->setSelectedGroups(filter);
         m_labelModel->setGroupFilter(m_groupFilterComboBox->selectedGroups());
         m_canvas->setVisibleGroups(m_groupFilterComboBox->selectedGroups());
-        resizeLabelRowsToContents();
+        m_labelView->resizeRowsToContents();
         refreshCanvasLabels();
     }
     else {
@@ -2891,34 +2864,6 @@ void MainWindow::refreshGroupStyles()
     m_labelGroupDelegate->setGroups(project().groups(), m_preferences.groupStyles());
     applyGroupStylesToCombo(m_insertGroupComboBox);
     updateInsertGroupTextColor();
-}
-
-void MainWindow::resizeLabelRowsToContents()
-{
-    if (m_labelView == nullptr) {
-        return;
-    }
-
-    m_labelView->resizeRowsToContents();
-    for (int row = 0; row < m_labelModel->rowCount(); ++row) {
-        capLabelRowHeight(row);
-    }
-}
-
-void MainWindow::capLabelRowHeight(int row)
-{
-    if (m_labelView == nullptr || row < 0 || row >= m_labelModel->rowCount()) {
-        return;
-    }
-
-    const QFontMetrics metrics(m_labelView->font());
-    const int contentHeight = metrics.lineSpacing() * std::max(1, m_labelTableMaxTextRows);
-    const int verticalMargin = 10;
-    const int maximumHeight =
-        std::max(m_labelView->verticalHeader()->minimumSectionSize(), contentHeight + verticalMargin);
-    if (m_labelView->rowHeight(row) > maximumHeight) {
-        m_labelView->setRowHeight(row, maximumHeight);
-    }
 }
 
 void MainWindow::focusLabelTableSelection()
@@ -3095,7 +3040,7 @@ void MainWindow::applyLabelTableFont()
     font = labelqt::ui::withSymbolFont(font);
     m_labelView->setFont(font);
     m_labelView->viewport()->setFont(font);
-    resizeLabelRowsToContents();
+    m_labelView->resizeRowsToContents();
 }
 
 void MainWindow::applyTextEditorFont()
@@ -3150,9 +3095,8 @@ void MainWindow::applyPreferences(labelqt::core::AppPreferencesLoadResult result
         m_imageReview->applyShortcuts(m_preferences);
     m_preferenceWarnings = std::move(result.warnings);
     labelqt::services::TextDiffService::setCleanupMode(m_preferences.textDiffCleanupMode());
-    m_labelTableMaxTextRows = m_preferences.labelTableMaxTextRows();
     m_labelTextDelegate->setCommitShortcut(m_preferences.commitLabelTextShortcut());
-    m_labelTextDelegate->setMaximumTextRows(m_labelTableMaxTextRows);
+    m_labelTextDelegate->setMaximumTextRows(m_preferences.labelTableMaxTextRows());
     if (m_shortcutController != nullptr) {
         m_shortcutController->setPreferences(m_preferences);
     }

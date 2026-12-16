@@ -10,6 +10,24 @@
 namespace pairingui {
 using labelqt::core::MatchBasis;
 namespace {
+// The table requests large page thumbnails. Limit only status decorations in
+// logical pixels, letting QIcon select the mode and screen resolution at paint time.
+constexpr int statusRole = Qt::UserRole + 1;
+constexpr QSize statusSize(18, 18);
+
+class PairingCell final : public QStyledItemDelegate {
+public:
+    using QStyledItemDelegate::QStyledItemDelegate;
+
+protected:
+    void initStyleOption(QStyleOptionViewItem* option, const QModelIndex& index) const override
+    {
+        if (index.data(statusRole).toBool())
+            option->decorationSize = statusSize;
+        QStyledItemDelegate::initStyleOption(option, index);
+    }
+};
+
 class PageTile final : public QStyledItemDelegate {
 public:
     using QStyledItemDelegate::QStyledItemDelegate;
@@ -27,7 +45,10 @@ public:
             painter->fillRect(bounds, selected ? opt.palette.highlight() : opt.palette.alternateBase());
         const auto textHeight = opt.fontMetrics.height() + 4;
         const auto photo = bounds.adjusted(2, 2, -2, -textHeight);
-        idx.data(Qt::DecorationRole).value<QIcon>().paint(painter, photo);
+        const auto icon = idx.data(Qt::DecorationRole).value<QIcon>();
+        const bool status = idx.data(statusRole).toBool();
+        const auto target = status ? QStyle::alignedRect(opt.direction, Qt::AlignCenter, statusSize, photo) : photo;
+        icon.paint(painter, target, Qt::AlignCenter, selected && status ? QIcon::Selected : QIcon::Normal);
         painter->setPen(selected ? opt.palette.highlightedText().color() : opt.palette.text().color());
         painter->drawText(bounds.adjusted(2, bounds.height() - textHeight, -2, 0), Qt::AlignCenter,
                           opt.fontMetrics.elidedText(idx.data().toString(), Qt::ElideMiddle, bounds.width() - 4));
@@ -41,19 +62,11 @@ Pages::Pages(Draft& draft, Mode mode, QWidget* parent) : QAbstractTableModel(par
         view->setItemDelegate(new PageTile(view));
     auto palette = parent->palette();
     palette.setColor(QPalette::ButtonText, palette.highlight().color());
-    // Keep status glyphs small even when the table requests large thumbnails.
-    const auto statusIcon = [&palette](const QString& name) {
-        const auto source = workspaceui::icon(name, palette);
-        QIcon icon;
-        for (auto mode : {QIcon::Normal, QIcon::Selected})
-            icon.addPixmap(source.pixmap(18, mode), mode);
-        return icon;
-    };
-    m_link = statusIcon("link-2");
-    m_fixed = statusIcon("map-pin");
+    m_link = workspaceui::icon("link-2", palette);
+    m_fixed = workspaceui::icon("map-pin", palette);
     palette.setColor(QPalette::ButtonText,
                      palette.window().color().lightness() < 128 ? QColor("#ffc857") : QColor("#a96200"));
-    m_warning = statusIcon("triangle-alert");
+    m_warning = workspaceui::icon("triangle-alert", palette);
 }
 
 void Pages::showRows(QList<int> indexes)
@@ -126,6 +139,8 @@ QVariant Pages::data(const QModelIndex& index, int role) const
         return static_cast<QWidget*>(parent())->palette().window().color().lightness() < 128 ? QColor("#ffc857")
                                                                                              : QColor("#995800");
     if (m_mode == Pairs && col == 1) {
+        if (role == statusRole)
+            return paired;
         if (role == Qt::DecorationRole && paired)
             return pinned ? m_fixed : m_link;
         return {};
@@ -145,6 +160,8 @@ QVariant Pages::data(const QModelIndex& index, int role) const
     const bool original = m_mode == Originals || (m_mode == Pairs && col == 0);
     const int page = m_mode == Pairs ? (original ? row.a : row.b) : id;
     const auto* p = m_draft.page(original, page);
+    if (role == statusRole)
+        return p && p->size.isEmpty();
     if (role == Qt::ToolTipRole || role == Qt::DisplayRole) {
         if (!p)
             return original ? QCoreApplication::translate("Pairing", "+ Choose original")
@@ -181,6 +198,7 @@ Qt::ItemFlags Pages::flags(const QModelIndex& index) const
 Table::Table(Pages& pages, QWidget* parent) : QTableView(parent), m_pages(pages)
 {
     setModel(&pages);
+    setItemDelegate(new PairingCell(this));
     setEditTriggers(NoEditTriggers);
     setSelectionBehavior(SelectRows);
     setSelectionMode(ExtendedSelection);

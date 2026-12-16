@@ -1,3 +1,4 @@
+#include "DesktopTestTheme.h"
 #include "core/LabelPlusDocument.h"
 #include "core/ProjectMetadataService.h"
 #include "services/automation/ProjectTaskService.h"
@@ -97,6 +98,11 @@ struct Host {
 class ReviewRoundTests final : public QObject {
     Q_OBJECT
 private slots:
+    void initTestCase()
+    {
+        desktoptest::initializeTheme();
+    }
+
     void sharedNoteCommandsPreserveFrozenAuthorship()
     {
         Host host;

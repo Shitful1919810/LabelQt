@@ -18,6 +18,12 @@
 | 自动化协议、范围、审核与提交 | `Automation`；Python SDK 另由快速检查覆盖 |
 | 移动端页面、手势、工作区、归档 | `Mobile\|ProjectTransfer`，使用 [mobile-host-debug](../docs/android-build.md#开发验证) |
 
+## 桌面跨主题回归
+
+运行 `ctest --preset linux-debug -L desktop-theme --output-on-failure`。系统样式、Qlementine 浅色和深色分别在独立进程中运行外观、编辑、图校、校对、资源、工作流和自动化测试。高 DPI 可追加运行 `QT_SCALE_FACTOR=1.5 ctest --preset linux-debug -R AppearanceTests --output-on-failure`。
+
+直接运行测试程序时，`LABELQT_TEST_THEME` 可选 `System`、`Light` 或 `Dark`。离屏系统样式由 Qt 平台插件决定，Windows 输入法和真实窗口管理器的行为仍需单独复核。
+
 ## 交互和样本
 
 - 模型优先使用 `QAbstractItemModelTester`，配合离屏 QTest 验证选择、筛选、编辑、删除、拖放与撤销。失败分支断言错误和原数据，尤其是过期回调与磁盘写失败。

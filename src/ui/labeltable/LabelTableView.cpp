@@ -1,5 +1,8 @@
 #include "ui/labeltable/LabelTableView.h"
 
+#include "LabelEditDelegates.h"
+#include "LabelTableModel.h"
+
 #include <QAbstractItemModel>
 #include <QCursor>
 #include <QDrag>
@@ -14,10 +17,43 @@
 #include <QPainter>
 #include <QPen>
 #include <QPixmap>
+#include <QTimer>
 
 #include <algorithm>
 
-LabelTableView::LabelTableView(QWidget* parent) : QTableView(parent) {}
+LabelTableView::LabelTableView(QWidget* parent) : QTableView(parent)
+{
+    // Coalesce section changes before measuring wrapped text at its final width.
+    auto* resize = new QTimer(this);
+    resize->setSingleShot(true);
+    connect(resize, &QTimer::timeout, this, &QTableView::resizeRowsToContents);
+    connect(horizontalHeader(), &QHeaderView::sectionResized, resize, [resize] { resize->start(); });
+}
+
+int LabelTableView::sizeHintForRow(int row) const
+{
+    const int measured = QTableView::sizeHintForRow(row);
+    const auto* text = qobject_cast<LabelTextDelegate*>(itemDelegateForColumn(LabelTableModel::TextColumn));
+    if (!text)
+        return measured;
+
+    // A tall group or number cell must not expand the row beyond the text limit.
+    constexpr int rowInsets = 2;
+    return std::min(measured, text->maximumTextHeight(fontMetrics()) + rowInsets);
+}
+
+void LabelTableView::applyEditorHeight(const QPersistentModelIndex& index, int height)
+{
+    if (!index.isValid() || index.model() != model() || index.column() != LabelTableModel::TextColumn)
+        return;
+    if (height <= 0) {
+        resizeRowToContents(index.row());
+        return;
+    }
+    const int target = std::max(verticalHeader()->minimumSectionSize(), height);
+    if (rowHeight(index.row()) != target)
+        setRowHeight(index.row(), target);
+}
 
 void LabelTableView::initViewItemOption(QStyleOptionViewItem* option) const
 {

@@ -1,3 +1,4 @@
+#include "DesktopTestTheme.h"
 #include "ui/imagereview/ImageReviewWindow.h"
 #include "ui/imagereview/ReviewCanvas.h"
 #include "ui/imagereview/ReviewIssuePanel.h"
@@ -28,6 +29,7 @@
 #include <QPlainTextEdit>
 #include <QPushButton>
 #include <QScopeGuard>
+#include <QScreen>
 #include <QSettings>
 #include <QSignalSpy>
 #include <QTemporaryDir>
@@ -46,6 +48,7 @@ class ImageReviewTests final : public QObject {
 private slots:
     void initTestCase()
     {
+        desktoptest::initializeTheme();
         QCoreApplication::setOrganizationName("LabelQtReviewTests");
         QSettings::setDefaultFormat(QSettings::IniFormat);
         QSettings::setPath(QSettings::IniFormat, QSettings::UserScope, m_settings.path());
@@ -95,6 +98,17 @@ private slots:
             auto* table = dialog->findChild<QTableView*>("pairingTable");
             QVERIFY(table);
             QCOMPARE(table->currentIndex().row(), 8);
+            // Status glyphs share the thumbnail view but must stay small and
+            // retain their selected mode against the highlight background.
+            const auto status = table->model()->index(8, 1).data(Qt::DecorationRole).value<QIcon>();
+            QVERIFY(!status.isNull());
+            QStyleOptionViewItem option;
+            option.initFrom(table);
+            option.decorationSize = {70, 88};
+            const auto link = table->model()->index(8, 1);
+            const auto hint = table->itemDelegateForIndex(link)->sizeHint(option, link);
+            QVERIFY(hint.width() <= table->columnWidth(1));
+            QVERIFY(status.pixmap(18, QIcon::Normal).toImage() != status.pixmap(18, QIcon::Selected).toImage());
             QVERIFY(draft->pair(8, 9, 1, false));
             table->scrollTo(table->currentIndex(), QAbstractItemView::PositionAtCenter);
             if (!shots.isEmpty()) {
@@ -1144,8 +1158,10 @@ private slots:
         QVERIFY(a->isVisible());
         QMenu menu(&window);
         menu.addAction("item");
-        menu.popup(swap->mapToGlobal(QPoint{}));
-        QTRY_VERIFY(menu.isVisible());
+        // On small offscreen displays the toolbar can extend past the screen.
+        // A zero-height menu can report visible without ever taking popup focus.
+        menu.popup(window.screen()->availableGeometry().center());
+        QTRY_COMPARE(QApplication::activePopupWidget(), &menu);
         QTest::keyRelease(&menu, Qt::Key_Space);
         menu.hide();
         QVERIFY(!a->isVisible() && b->isVisible());

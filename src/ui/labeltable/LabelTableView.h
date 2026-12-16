@@ -14,7 +14,10 @@ class LabelTableView final : public QTableView {
 public:
     explicit LabelTableView(QWidget* parent = nullptr);
 
+    void applyEditorHeight(const QPersistentModelIndex& index, int height);
+
 protected:
+    int sizeHintForRow(int row) const override;
     void initViewItemOption(QStyleOptionViewItem* option) const override;
     void dragMoveEvent(QDragMoveEvent* event) override;
     void dragLeaveEvent(QDragLeaveEvent* event) override;

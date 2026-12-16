@@ -174,8 +174,6 @@ private:
     void refreshGroupUi();
     void refreshGroupStyles();
     void refreshBatch(const labelqt::core::Project& previous);
-    void resizeLabelRowsToContents();
-    void capLabelRowHeight(int row);
     void focusLabelTableSelection();
     void restoreLayoutState();
     void saveLayoutState() const;
@@ -286,7 +284,6 @@ private:
     int m_pendingTextEditImageIndex{-1};
     int m_pendingTextEditLabelIndex{-1};
     QString m_pendingTextEditOldText;
-    int m_labelTableMaxTextRows{3};
     QFont m_defaultLabelTableFont;
     QFont m_defaultTextEditFont;
     labelqt::services::SessionStateStore m_sessionStateStore;

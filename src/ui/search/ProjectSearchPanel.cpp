@@ -226,12 +226,11 @@ ProjectSearchPanel::ProjectSearchPanel(Callbacks callbacks, QWidget* shortcutOwn
         m_last->setVisible(index == 2);
         invalidate();
     });
-    auto openMatch = [this](const QModelIndex& index) {
-        if (index.column() == ProjectTextSearchModel::MatchColumn)
-            navigate(index.row());
-    };
-    connect(m_table, &QTableView::clicked, this, openMatch);
-    workspaceui::onTableReturn(m_table, openMatch);
+    workspaceui::bindRowNavigation(m_table, workspaceui::RowActivation::SingleClick, this,
+                                   [this](const QModelIndex& index) {
+                                       if (index.column() == ProjectTextSearchModel::MatchColumn)
+                                           navigate(index.row());
+                                   });
     connect(previous, &QToolButton::clicked, this, [this] { step(-1); });
     connect(next, &QToolButton::clicked, this, [this] { step(1); });
     connect(close, &QToolButton::clicked, this, &ProjectSearchPanel::closeSearch);

@@ -1,3 +1,4 @@
+#include "DesktopTestTheme.h"
 #include "services/io/ImagePageCache.h"
 #include "ui/automation/AutomationRunDialog.h"
 #include "ui/canvas/ImageCanvas.h"
@@ -92,6 +93,11 @@ class ResourceUiTests final : public QObject {
     Q_OBJECT
 
 private slots:
+    void initTestCase()
+    {
+        desktoptest::initializeTheme();
+    }
+
     void imageCompletionStopsAfterReceiverInvalidatesCache_data()
     {
         QTest::addColumn<bool>("destroy");

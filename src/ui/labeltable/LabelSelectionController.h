@@ -25,11 +25,9 @@ public:
 
     using UpdateDetailsCallback = std::function<bool(int labelIndex)>;
     using SimpleCallback = std::function<void()>;
-    using RowCallback = std::function<void(int row)>;
 
     void setWidgets(LabelTableModel* model, QTableView* tableView, ImageCanvas* canvas);
-    void setCallbacks(UpdateDetailsCallback updateDetails, SimpleCallback clearDetails, RowCallback capRowHeight,
-                      SimpleCallback focusTable);
+    void setCallbacks(UpdateDetailsCallback updateDetails, SimpleCallback clearDetails, SimpleCallback focusTable);
 
     QVector<int> selectedLabelIndexes() const;
     void restoreAfterBatch(const QVector<labelqt::core::Label>& before, const QVector<labelqt::core::Label>& after,
@@ -49,7 +47,6 @@ private:
     ImageCanvas* m_canvas{nullptr};
     UpdateDetailsCallback m_updateDetails;
     SimpleCallback m_clearDetails;
-    RowCallback m_capRowHeight;
     SimpleCallback m_focusTable;
     SelectionOrigin m_activeSelectionOrigin{SelectionOrigin::TableUser};
 };

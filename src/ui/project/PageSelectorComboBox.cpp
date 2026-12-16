@@ -71,8 +71,6 @@ void drawPageText(QPainter* painter, const QRect& rect, const QString& text, con
 }
 
 class PageSelectorItemDelegate final : public QStyledItemDelegate {
-    Q_OBJECT
-
 public:
     explicit PageSelectorItemDelegate(QObject* parent = nullptr) : QStyledItemDelegate(parent) {}
 
@@ -149,5 +147,3 @@ void PageSelectorComboBox::paintEvent(QPaintEvent* event)
     else
         painter.drawItemText(field, Qt::AlignCenter, palette(), isEnabled(), option.currentText, QPalette::ButtonText);
 }
-
-#include "PageSelectorComboBox.moc"

@@ -259,9 +259,8 @@ AutomationReviewPanel::AutomationReviewPanel(QWidget* parent)
     connect(&m_model, &QAbstractItemModel::dataChanged, this, &AutomationReviewPanel::updateActions);
     connect(m_table->selectionModel(), &QItemSelectionModel::currentRowChanged, this,
             [this](const QModelIndex& current) { m_detail->setHtml(m_model.detail(current.row())); });
-    const auto locate = [this](const QModelIndex& current) { emit locateRequested(current.row()); };
-    connect(m_table, &QTableView::doubleClicked, this, locate);
-    workspaceui::onTableReturn(m_table, locate);
+    workspaceui::bindRowNavigation(m_table, workspaceui::RowActivation::DoubleClick, this,
+                                   [this](const QModelIndex& current) { emit locateRequested(current.row()); });
 }
 
 AutomationReviewPanel::~AutomationReviewPanel()
