@@ -22,10 +22,11 @@ sha256sum -c "$1.sha256"
 [[ $2 == --install-test ]] || exit 0
 if [[ $ext == rpm ]]; then
   rpm -K --nosignature "$1"
-  dnf install -y "./$1"
+  dnf --setopt=tsflags= install -y "./$1"
 else
   dpkg-deb --info "$1"
-  apt-get install -y "./$1"
+  # Minimal Ubuntu images exclude /usr/share/doc by default.
+  dpkg --path-include="/usr/share/doc/labelqt/*" -i "./$1"
 fi
 labelqt --version | grep -Fx "LabelQt ${VERSION:?}"
 for notice in NOTICE.txt GPL-3.0-only.txt LGPL-3.0-only.txt; do
