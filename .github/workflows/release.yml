@@ -2,7 +2,6 @@ name: LabelQt Release
 on:
   workflow_dispatch:
   push:
-    branches: [feat/release-automation]
     tags: ['v*']
 concurrency:
   group: release-${{ github.ref }}

@@ -93,7 +93,9 @@ cmake --build --preset linux-release
 cpack --config build/linux/release/CPackConfig.cmake -G RPM -B dist
 ```
 
-RPM 应在目标发行版上构建。Linux 静态构建和 DEB 包为实验性目标。
+正式 Linux 附件包括 Fedora 45 x86_64 RPM 和 Ubuntu 26.04 amd64 DEB。请分别在目标系统上构建，Ubuntu 使用 `cpack --config build/linux/release/CPackConfig.cmake -G DEB`。Linux 静态构建仍为实验性目标。
+
+[自动发布流程](docs/release-checklist.md)从 `version.json` 读取版本号。GitHub Actions 中手动运行 LabelQt Release 可并行测试所有平台并下载 `verified-bundle`。其中 Android APK 未签名，需自行签名才能安装。
 
 ### Windows
 

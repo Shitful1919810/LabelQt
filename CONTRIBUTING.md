@@ -51,6 +51,6 @@ for individual owners. Do not introduce WPF, .NET or Windows-only dependencies.
 - Review new dependencies and bundled assets, scripts or integrations. Update [README](README.md),
   [dependencies](docs/porting-dependencies.md), local licenses and [notices](THIRD_PARTY_NOTICES.md).
   GPL-only Qt modules require explicit approval. Never commit Qt SDKs, Qt sources, runtime binaries or signing keys.
-- Follow the [release checklist](docs/release-checklist.md) for Windows dynamic/static and Linux RPM.
+- Follow the [release checklist](docs/release-checklist.md) for Windows dynamic/static and Linux RPM/DEB.
   Windows static requires [license, source and relinking review](docs/windows-static-relinking.md).
-  Linux static and DEB remain experimental.
+  Linux static remains experimental.

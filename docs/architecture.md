@@ -438,4 +438,4 @@ LabelQt 会把自身需要随工程流转的内部元数据写入 LabelPlus comm
 
 项目应保持在 LGPL 兼容的 Qt 模块范围内，除非明确决定改变发布策略。不要引入 Qt GPL-only 模块，除非已经记录许可影响并获得项目决策。
 
-发布源码仓库时不要提交 Qt SDK、Qt 源码或 Qt 运行时二进制文件。发布二进制包时，需要提供 Qt、QtKeychain、Qlementine 以及随包脚本/资源的第三方声明。正式二进制发布矩阵为 Windows 动态版、通过专项许可与重链接审查的 Windows 静态版，以及 Linux RPM。Linux 静态构建和 DEB 包仅为实验性方向，不作为受支持的正式发行产物。
+发布源码仓库时不要提交 Qt SDK、Qt 源码或 Qt 运行时二进制文件。发布二进制包时，需要提供 Qt、QtKeychain、Qlementine 以及随包脚本/资源的第三方声明。正式二进制发布矩阵为 Windows 动态版、通过专项许可与重链接审查的 Windows 静态版，以及 Fedora RPM 和 Ubuntu DEB。Linux 静态构建仍为实验性方向。

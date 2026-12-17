@@ -53,6 +53,11 @@ class ManifestTests(unittest.TestCase):
             self.assertEqual(len((root / "bundle/SHA256SUMS").read_text().splitlines()), 9)
             with self.assertRaisesRegex(ValueError, "apk"):
                 stage(source, root / "public", version, "abc", True)
+            # Model the signed job output separately; the signing job checks the real certificate.
+            signed_apk = next(n for n in asset_names(version, True) if n.endswith(".apk"))
+            (source / signed_apk).write_bytes(next(source.glob("*-unsigned.apk")).read_bytes())
+            stage(source, root / "draft", version, "abc", True)
+            self.assertEqual(list((root / "draft").glob("*.apk")), [root / "draft" / signed_apk])
             with self.assertRaisesRegex(ValueError, "metadata"):
                 stage(source, root / "bad", version, "other", False)
             (source / "labelqt_1.2.0-1_amd64.deb").unlink()

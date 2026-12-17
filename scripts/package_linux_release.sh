@@ -16,17 +16,21 @@ cmake --build --preset linux-release --parallel "${CMAKE_BUILD_PARALLEL_LEVEL:-3
 ctest --test-dir "$build" --output-on-failure --timeout 180
 cpack --config "$build/CPackConfig.cmake" -G "$generator" -B "$out"
 cd "$out"
-set -- *."$ext" "${2:-}"
-[[ $# == 2 && -f $1 ]]
-sha256sum -c "$1.sha256"
-[[ $2 == --install-test ]] || exit 0
+packages=(*."$ext")
+if [[ ${#packages[@]} != 1 || ! -f ${packages[0]} ]]; then
+  echo "Expected exactly one $generator package in $out" >&2
+  exit 1
+fi
+package=${packages[0]}
+sha256sum -c "$package.sha256"
+[[ ${2:-} == --install-test ]] || exit 0
 if [[ $ext == rpm ]]; then
-  rpm -K --nosignature "$1"
-  dnf --setopt=tsflags= install -y "./$1"
+  rpm -K --nosignature "$package"
+  dnf --setopt=tsflags= install -y "./$package"
 else
-  dpkg-deb --info "$1"
+  dpkg-deb --info "$package"
   # Minimal Ubuntu images exclude /usr/share/doc by default.
-  dpkg --path-include="/usr/share/doc/labelqt/*" -i "./$1"
+  dpkg --path-include="/usr/share/doc/labelqt/*" -i "./$package"
 fi
 labelqt --version | grep -Fx "LabelQt ${VERSION:?}"
 for notice in NOTICE.txt GPL-3.0-only.txt LGPL-3.0-only.txt; do

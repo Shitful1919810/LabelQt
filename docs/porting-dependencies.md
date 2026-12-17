@@ -130,23 +130,22 @@ python scripts/package_windows_release.py --source /path/to/deployed/Release --v
 完整重链接流程见 `docs/windows-static-relinking.md`。动态 ZIP 和 MSI 同样要求传入对应 vcpkg triplet 的
 `share` 目录、Qt 精确版本和项目控制的对应源码 URL，确保随包 DLL 的许可证与源码义务不会遗漏。
 
-## Linux RPM 与实验性 DEB 打包
+## Linux RPM 与 DEB 打包
 
-普通 Linux release 构建生成的是动态链接可执行文件。正式 Linux 二进制发布物为 RPM，应在目标
-Fedora/openSUSE 系环境中生成：
+普通 Linux release 构建生成的是动态链接可执行文件。正式 Linux 包包括 Fedora 45 RPM 和 Ubuntu 26.04 DEB。在 Fedora 45 上生成 RPM：
 
 ```bash
-cmake --preset linux-release -DLABELQT_PRERELEASE=alpha.4 -DLABELQT_RPM_DIST_TAG=fc44
+cmake --preset linux-release -DLABELQT_RPM_DIST_TAG=fc45 -DLABELQT_INSTALL_OFFICIAL_AUTOMATION_SCRIPTS=OFF
 cmake --build --preset linux-release
 cpack --config build/linux/release/CPackConfig.cmake -G RPM
 ```
 
-`LABELQT_PRERELEASE` 支持 `alpha.N`、`beta.N` 和 `rc.N`，正式版留空；`LABELQT_RPM_DIST_TAG` 应对应实际
+`version.json` 的版本后缀支持 `alpha.N`、`beta.N` 和 `rc.N`，正式版留空；`LABELQT_RPM_DIST_TAG` 应对应实际
 构建和验证环境，不要把在较新 Fedora 上构建的 RPM 标成通用 Linux 包。
 
-仓库保留 DEB 生成器用于实验和社区验证，但它不属于受支持的正式发布矩阵。DEB 必须在 Debian/Ubuntu
+DEB 必须在对应的 Ubuntu 26.04
 环境中生成，不能使用 Fedora 上缺少 Debian 包数据库的构建结果作为发行物。默认 `package` 目标只生成
-RPM；配置时开启 `-DLABELQT_ENABLE_EXPERIMENTAL_DEB_PACKAGE=ON` 才会把 DEB 加入默认生成器，也可以单独运行：
+RPM；配置时开启 `-DLABELQT_ENABLE_DEB_PACKAGE=ON` 才会把 DEB 加入默认生成器，也可以单独运行：
 
 ```bash
 cpack --config build/linux/release/CPackConfig.cmake -G DEB
@@ -154,7 +153,7 @@ cpack --config build/linux/release/CPackConfig.cmake -G DEB
 
 打包工具要求：
 
-- 实验性 `.deb`：通常需要 `dpkg-dev`、`fakeroot`，并依赖 `dpkg-shlibdeps` 自动分析动态库依赖。
+- `.deb`：需要 `dpkg-dev`、`file`、`fakeroot`、`qt6-svg-plugins` 和 `qt6-qpa-plugins`，并依赖 `dpkg-shlibdeps` 自动分析动态库依赖。
 - 正式 `.rpm`：通常需要 `rpm-build`，发布前应检查自动生成的 SONAME 依赖并在目标系统安装测试。
 
 安装包内容：
@@ -166,11 +165,11 @@ cpack --config build/linux/release/CPackConfig.cmake -G DEB
 - `/usr/share/doc/labelqt/THIRD_PARTY_NOTICES.md`
 - `/usr/share/doc/labelqt/licenses/` 下的内置第三方资源许可证
 
-RPM 和实验性 DEB 不会把默认 `preference.json`、Python 解释器、OCR 模型或自动化脚本依赖打包进去。
+RPM 和 DEB 不会把默认 `preference.json`、Python 解释器、OCR 模型或自动化脚本依赖打包进去。
 `LABELQT_INSTALL_OFFICIAL_AUTOMATION_SCRIPTS` 决定是否把官方脚本作为只读资源安装到
 `/usr/share/labelqt/scripts/official`；关闭时原生包不包含任何自动化脚本。自动化脚本依赖仍由用户按脚本目录
 中的 `requirements.txt` 安装。Linux 原生包也不会捆绑整套 Qt 运行库，实际依赖由目标发行版的包管理器解析和安装。
-开发用 `scripts/official/test` 在任何发行模式下都不应进入正式 RPM 或实验性 DEB。
+开发用 `scripts/official/test` 在任何发行模式下都不应进入正式 RPM 或 DEB。
 
 Linux 静态构建目前不在正式发布矩阵中。若后续加入，仅作为实验性便携构建；它不应替代动态链接 RPM，
 也不能在未验证 glibc、XCB/Wayland、OpenGL、QtKeychain 和静态插件依赖的情况下宣称为完全静态或跨发行版通用。

@@ -92,7 +92,9 @@ def collect_sources(folder, qt, cache):
         with tarfile.open(path) as tar:
             for entry in tar:
                 rel = Path(*Path(entry.name).parts[1:])
-                if not entry.isfile() or ".." in rel.parts or not re.match(
+                if not entry.isfile() or ".." in rel.parts:
+                    continue
+                if "LICENSES" not in rel.parts and not re.match(
                         r"(?i)^(copying|licen[cs]e|notice|copyright)", rel.name):
                     continue
                 target = folder / "licenses" / module / rel

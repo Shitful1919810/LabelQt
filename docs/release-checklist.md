@@ -2,6 +2,18 @@
 
 这份清单用于发布 LabelQt 的预览版或正式版。目标是让每次发布都能复用同一套步骤，减少遗漏运行时文件、许可证文件或测试验证的风险。
 
+## 自动发布
+
+1. 在 `version.json` 中设置 `version`（如 `1.3.0-beta.1` 或 `1.3.0`）并递增 `androidVersionCode`。预发布和正式版也要分别递增。新增同名更新说明 `releases/v1.3.0.md`，预发布文件名包含后缀。CMake、Android、Windows 打包和 Typst 共用此配置。
+2. 合入 main，手动运行 **Actions → LabelQt Release → Run workflow**。此模式只构建，不取签名密钥，不创建 Release。Windows、Linux、Android、手册也可独立运行。核对测试产物和下文检查项。无签名 APK 仅供自行签名测试。
+3. 配置 GitHub 的标签规则，限制 `v*` 的创建、更新和删除权限。创建 `android-release` 环境，仅允许受信任的 `v*` 标签部署。建议启用人工审批，并审查标签提交上的工作流。不要给分支或 PR 提供签名权限。
+4. 将现有正式 PKCS#12 密钥的 Base64、密码和别名分别放入该环境的 `ANDROID_KEYSTORE_BASE64`、`ANDROID_KEYSTORE_PASSWORD` 和 `ANDROID_KEY_ALIAS`。保留独立离线备份，避免打印或提交密钥。签名任务使用临时文件，并按历史签名证书 SHA-256 校验。未配置时标签流程会停止，不能用调试密钥替代。
+5. 在通过验收的 main 提交上创建并推送对应标签，例如 `git tag v1.3.0` 后执行 `git push origin v1.3.0`。流水线检查标签与版本匹配、提交属于 main 历史、更新说明存在。支持 `-alpha.N`、`-beta.N` 和 `-rc.N` 预发布。
+6. 所有任务成功后核对 `verified-bundle` 中的九个附件和 `SHA256SUMS`。发布任务先建草稿，再下载并校验附件。**默认保留草稿**，验收后在 GitHub 发布。若已完成发布演练，可提前设置仓库 Actions 变量 `LABELQT_AUTO_PUBLISH=true`，让后续标签通过校验后直接公开。预发布会标记为 Pre-release。
+7. 任一构建、签名或校验失败都不会自动公开。修复环境后可重跑失败任务。若已创建草稿，请先人工核对并处理残留草稿。不要移动已发布的标签或覆盖已有公开版本。
+
+构建矩阵见 [release.yml](../.github/workflows/release.yml)。Linux 在一次性容器中执行 `bash scripts/package_linux_release.sh RPM` 或 `DEB`，仅 CI 传入 `--install-test` 在容器内安装和卸载。Android 构建后运行 `python scripts/package_android_release.py` 生成未签名 APK 和含校验过的第三方源码、许可证及重建说明的 ZIP。Android 仍为技术预览，发布前需在真机验收。手册截图和第三方许可仍需人工复核。
+
 ## 发布前确认
 
 - 确认 `main` 分支干净，目标提交已经通过必要审查。
@@ -10,7 +22,7 @@
   - 标题：`LabelQt v0.1.0-alpha.2`
 - 更新并检查 release note。
 - 确认 `README.md`、`THIRD_PARTY_NOTICES.md` 和 `docs/porting-dependencies.md` 没有与当前构建方式矛盾。
-- 核对 `manual/style.typ` 中的手册版本、两端界面及示例图片和译文的使用授权。
+- 核对 `version.json` 及两本手册的版本、两端界面及示例图片和译文的使用授权。
 
 ## 本地检查
 
@@ -160,12 +172,12 @@ python scripts/package_windows_release.py `
 许可证、Qt 对应模块源码、构建所用 vcpkg commit/port 补丁与 triplet、构建信息、项目许可证、第三方声明和
 重链接说明。单 exe 不是省略 LGPL 合规材料的理由。
 
-## Linux RPM
+## Linux RPM 和 DEB
 
 Linux release 构建：
 
 ```bash
-cmake --preset linux-release -DLABELQT_PRERELEASE=alpha.2 -DLABELQT_RPM_DIST_TAG=fc44
+cmake --preset linux-release -DLABELQT_RPM_DIST_TAG=fc45 -DLABELQT_INSTALL_OFFICIAL_AUTOMATION_SCRIPTS=OFF
 cmake --build --preset linux-release
 ```
 
@@ -175,8 +187,7 @@ cmake --build --preset linux-release
 cpack --config build/linux/release/CPackConfig.cmake -G RPM
 ```
 
-RPM 必须在目标 Fedora/openSUSE 系构建环境中生成，并检查依赖、包内容和安装/卸载行为。仓库保留以下
-DEB 命令用于实验和社区验证，但 DEB 不上传为正式 release 产物：
+在 Fedora 45 生成 RPM，在 Ubuntu 26.04 的独立构建目录生成 DEB。两者均检查包依赖、内容和安装卸载。Ubuntu 使用下面的命令：
 
 ```bash
 cpack --config build/linux/release/CPackConfig.cmake -G DEB
@@ -198,7 +209,7 @@ RPM 元数据应显示 `Shitful <shitful233@gmail.com>`、项目主页、完整�
 正式包不应包含 `scripts/official/test`。运行 `rpm -qpi`、`rpm -qpR`、`rpm -qpl` 和 `rpmlint` 检查后，
 再对 RPM 及其 CPack 生成的 SHA-256 文件签名或发布校验信息。
 
-Linux 静态构建和 DEB 包均为实验性产物，不进入正式发布附件，也不应在 release note 中标记为受支持平台包。
+Linux 静态构建为实验性产物，不进入正式发布附件，也不应在 release note 中标记为受支持平台包。
 
 ## 发布到 GitHub
 
@@ -206,7 +217,7 @@ Linux 静态构建和 DEB 包均为实验性产物，不进入正式发布附件
 - 核对 Windows 的 `licenses/Qt/`、RPM 的 `/usr/share/doc/labelqt/licenses/Qt/`、APK 的
   `assets/licenses/Qt/` 均包含 `NOTICE.txt`、`LGPL-3.0-only.txt`、`GPL-3.0-only.txt`。
 - 按该版本发布矩阵上传 Windows 动态 ZIP（如提供）、Windows 静态 EXE、便携 ZIP 及配套材料包，以及
-  Linux RPM；如已生成用户手册 PDF，也作为独立附件上传。DEB 与 Linux 静态实验产物不上传为受支持附件。
+  Linux RPM、DEB、签名的 Android 技术预览 APK、对应源码材料及两本手册。
 - 发布说明明确注明使用 Qt 6（LGPLv3），列出许可位置，并直接链接本版 Windows 和 Android（如提供）的对应源码及重建材料。
 - 标记 alpha/beta/pre-release 状态。
 - 发布后下载 GitHub 页面上的附件，再做一次解压运行检查。
