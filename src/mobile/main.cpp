@@ -1,11 +1,11 @@
-#include "core/AppPreferences.h"
 #include "core/TranslationManager.h"
 #include "mobile/MobileDocument.h"
 #include "mobile/MobileImageReview.h"
-#include "mobile/MobileSearchController.h"
 #include "mobile/MobileReviewController.h"
+#include "mobile/MobileSearchController.h"
 #include "mobile/MobileWorkspaceController.h"
 #include "platform/android/AndroidFileBridge.h"
+#include "services/preferences/PreferenceStore.h"
 #include "services/proofread/TextDiffService.h"
 
 #include <QDir>
@@ -27,7 +27,7 @@ int main(int argc, char* argv[])
     app.setApplicationVersion(QStringLiteral(LABELQT_MOBILE_VERSION));
     QQuickStyle::setStyle("Material");
     QImageReader::setAllocationLimit(128);
-    const auto preferences = labelqt::core::AppPreferences::loadWithDiagnostics().preferences;
+    const auto preferences = labelqt::services::PreferenceStore::loadForStartup().preferences;
     labelqt::services::TextDiffService::setCleanupMode(preferences.textDiffCleanupMode());
     QTranslator translator;
     if (labelqt::core::loadApplicationTranslator(translator, preferences.applicationLanguage()))

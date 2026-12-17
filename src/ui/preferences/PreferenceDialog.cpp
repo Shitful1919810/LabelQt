@@ -641,7 +641,7 @@ void PreferenceDialog::readDraftFromDisk()
         updateJsonPreview();
         return;
     }
-    const auto result = snapshot->exists ? labelqt::core::AppPreferences::loadFromJson(snapshot->document.toJson())
+    const auto result = snapshot->exists ? labelqt::core::AppPreferences::loadFromDocument(snapshot->document)
                                          : labelqt::core::AppPreferencesLoadResult{m_draftBasePreferences, {}};
     m_draftBasePreferences = result.preferences;
     loadPreferences(m_draftBasePreferences);
@@ -1015,8 +1015,7 @@ bool PreferenceDialog::savePreferences()
         return false;
     }
 
-    labelqt::core::AppPreferencesLoadResult result =
-        labelqt::core::AppPreferences::loadFromJson(document.toJson(QJsonDocument::Compact));
+    labelqt::core::AppPreferencesLoadResult result = labelqt::core::AppPreferences::loadFromDocument(document);
     m_draftBasePreferences = result.preferences;
     m_cleanDiskDocument = document;
     m_appliedDocument = result.preferences.toJsonDocument();

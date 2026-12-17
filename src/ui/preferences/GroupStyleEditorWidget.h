@@ -4,6 +4,7 @@
 
 #include <QWidget>
 
+class QPushButton;
 class QTableWidget;
 
 class GroupStyleEditorWidget final : public QWidget {
@@ -23,7 +24,7 @@ private:
     void addStyleRow();
     void addStyleRow(const labelqt::core::LabelGroupStyle& style);
     void removeSelectedRows();
-    void chooseColor(int row);
+    void chooseColor(QPushButton* colorButton);
 
     QTableWidget* m_table{nullptr};
     double m_defaultMarkerDiameter{20.0};

@@ -68,7 +68,8 @@ inline bool checkValue(const QJsonValue& value, Limits limits, qsizetype& remain
     return true;
 }
 
-inline std::expected<QJsonObject, QString> parse(const QByteArray& bytes, Limits limits, const QString& error)
+inline std::expected<QJsonObject, QString> parse(const QByteArray& bytes, Limits limits, const QString& error,
+                                                 bool includeParseError = false)
 {
     if (!validLimits(limits) || bytes.size() > limits.bytes)
         return std::unexpected(error);
@@ -99,6 +100,8 @@ inline std::expected<QJsonObject, QString> parse(const QByteArray& bytes, Limits
     QJsonParseError parseError;
     const auto document = QJsonDocument::fromJson(bytes, &parseError);
     auto remaining = limits.items;
+    if (includeParseError && parseError.error != QJsonParseError::NoError)
+        return std::unexpected(parseError.errorString());
     if (parseError.error != QJsonParseError::NoError || !document.isObject() ||
         !checkValue(document.object(), limits, remaining, 1))
         return std::unexpected(error);

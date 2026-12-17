@@ -323,8 +323,7 @@ void ProjectSearchPanel::search()
     query.text = m_query->toPlainText();
     query.caseSensitive = m_caseSensitive->isChecked();
     query.allGroups = m_groups->isAllSelected();
-    const auto selected = m_groups->selectedGroups();
-    query.groups = QSet<QString>(selected.cbegin(), selected.cend());
+    query.groups = m_groups->selectedKeys();
     m_searchPage = m_callbacks.currentPage();
     if (m_scope->currentIndex() == 1) {
         query.firstPage = query.lastPage = m_searchPage;

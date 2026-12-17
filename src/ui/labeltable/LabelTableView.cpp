@@ -2,6 +2,10 @@
 
 #include "LabelEditDelegates.h"
 #include "LabelTableModel.h"
+#include "ViewportFittedTableColumns.h"
+#include "services/project/SessionStateStore.h"
+#include "ui/widgets/ThemeManager.h"
+#include "ui/widgets/WorkspaceTools.h"
 
 #include <QAbstractItemModel>
 #include <QCursor>
@@ -21,13 +25,84 @@
 
 #include <algorithm>
 
-LabelTableView::LabelTableView(QWidget* parent) : QTableView(parent)
+namespace {
+constexpr int defaultLabelNumberColumnWidth = 72;
+constexpr int defaultLabelTextColumnWidth = 560;
+constexpr int defaultLabelGroupColumnWidth = 120;
+constexpr int minimumLabelNumberColumnWidth = 40;
+constexpr int minimumLabelTextColumnWidth = 120;
+constexpr int minimumLabelGroupColumnWidth = 60;
+} // namespace
+
+LabelTableView::LabelTableView(QWidget* parent)
+    : QTableView(parent), m_defaultFont(font()), m_resizeRows(new QTimer(this))
 {
-    // Coalesce section changes before measuring wrapped text at its final width.
-    auto* resize = new QTimer(this);
-    resize->setSingleShot(true);
-    connect(resize, &QTimer::timeout, this, &QTableView::resizeRowsToContents);
-    connect(horizontalHeader(), &QHeaderView::sectionResized, resize, [resize] { resize->start(); });
+    setEditTriggers(QAbstractItemView::DoubleClicked | QAbstractItemView::EditKeyPressed);
+    setSelectionBehavior(QAbstractItemView::SelectRows);
+    setSelectionMode(QAbstractItemView::ExtendedSelection);
+    setDragEnabled(true);
+    setAcceptDrops(true);
+    setDropIndicatorShown(true);
+    setDragDropMode(QAbstractItemView::InternalMove);
+    setDragDropOverwriteMode(false);
+    setDefaultDropAction(Qt::MoveAction);
+    setContextMenuPolicy(Qt::CustomContextMenu);
+    setWordWrap(true);
+    verticalHeader()->setVisible(false);
+    workspaceui::styleTable(this);
+    // Header drags and viewport fitting may both change column widths in one event loop turn.
+    m_resizeRows->setSingleShot(true);
+    connect(m_resizeRows, &QTimer::timeout, this, &QTableView::resizeRowsToContents);
+    connect(horizontalHeader(), &QHeaderView::sectionResized, m_resizeRows, [this] { m_resizeRows->start(); });
+}
+
+void LabelTableView::configureColumns(const labelqt::services::SessionStateStore& store)
+{
+    setColumnWidth(
+        LabelTableModel::NumberColumn,
+        std::max(minimumLabelNumberColumnWidth, store.labelTableNumberColumnWidth(defaultLabelNumberColumnWidth)));
+    setColumnWidth(
+        LabelTableModel::GroupColumn,
+        std::max(minimumLabelGroupColumnWidth, store.labelTableGroupColumnWidth(defaultLabelGroupColumnWidth)));
+    setColumnWidth(LabelTableModel::TextColumn, defaultLabelTextColumnWidth);
+    auto* columns = new ViewportFittedTableColumns(
+        this,
+        {
+            {LabelTableModel::NumberColumn, defaultLabelNumberColumnWidth, minimumLabelNumberColumnWidth, false},
+            {LabelTableModel::TextColumn, defaultLabelTextColumnWidth, minimumLabelTextColumnWidth, true},
+            {LabelTableModel::GroupColumn, defaultLabelGroupColumnWidth, minimumLabelGroupColumnWidth, false},
+        },
+        this);
+    columns->setColumnsChangedCallback([this] { m_resizeRows->start(); });
+    columns->fitToViewport();
+    connect(horizontalHeader(), &QHeaderView::sectionResized, columns,
+            &ViewportFittedTableColumns::rebalanceFromSectionResize);
+}
+
+void LabelTableView::saveColumnWidths(const labelqt::services::SessionStateStore& store) const
+{
+    store.saveLabelTableColumnWidths(columnWidth(LabelTableModel::NumberColumn),
+                                     columnWidth(LabelTableModel::GroupColumn));
+}
+
+void LabelTableView::applyPreferences(const labelqt::core::AppPreferences& preferences)
+{
+    if (auto* text = qobject_cast<LabelTextDelegate*>(itemDelegateForColumn(LabelTableModel::TextColumn))) {
+        text->setCommitShortcut(preferences.commitLabelTextShortcut());
+        text->setMaximumTextRows(preferences.labelTableMaxTextRows());
+        text->setPreserveLineBreaks(preferences.labelTablePreserveLineBreaks());
+    }
+    auto tableFont = m_defaultFont;
+    if (!preferences.labelTableFontFamily().isEmpty())
+        tableFont.setFamily(preferences.labelTableFontFamily());
+    if (preferences.labelTableFontPointSize() > 0.0)
+        tableFont.setPointSizeF(preferences.labelTableFontPointSize());
+    tableFont = labelqt::ui::withSymbolFont(tableFont);
+    verticalHeader()->setMinimumSectionSize(std::max(26, QFontMetrics(tableFont).height() + 6));
+    setFont(tableFont);
+    viewport()->setFont(tableFont);
+    m_resizeRows->stop();
+    resizeRowsToContents();
 }
 
 int LabelTableView::sizeHintForRow(int row) const

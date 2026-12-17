@@ -2,14 +2,9 @@
 
 #include "core/AppPreferences.h"
 
-#include <QColor>
-#include <QMenu>
-#include <QSet>
-#include <QStringList>
-#include <QToolButton>
-#include <QVector>
+#include "ui/widgets/CheckableFilterButton.h"
 
-class GroupFilterComboBox final : public QToolButton {
+class GroupFilterComboBox final : public CheckableFilterButton {
     Q_OBJECT
 
 public:
@@ -20,21 +15,12 @@ public:
     void setGroupStyles(QVector<labelqt::core::LabelGroupStyle> styles);
     QStringList selectedGroups() const;
     void setSelectedGroups(const QStringList& groups);
-    bool isAllSelected() const;
 
 signals:
     void selectedGroupsChanged(const QStringList& groups);
 
 private:
-    void rebuildMenu();
-    void refreshMenuChecks();
-    void selectAll();
-    void clearSelection();
-    void emitSelectionChanged();
-    void updateButtonText();
-
-    QStringList m_groups;
+    QString selectionCountText(int count) const override;
     QVector<labelqt::core::LabelGroupStyle> m_groupStyles;
-    QSet<QString> m_selectedGroups;
-    QMenu m_menu;
+    QStringList m_groups;
 };

@@ -1,6 +1,7 @@
 #include "services/preferences/PreferenceStore.h"
 
 #include "core/AtomicFileWriter.h"
+#include "core/RuntimePaths.h"
 
 #include <QCryptographicHash>
 #include <QDir>
@@ -8,6 +9,24 @@
 #include <QLockFile>
 
 namespace labelqt::services {
+
+core::AppPreferencesLoadResult PreferenceStore::loadForStartup()
+{
+    return readPreferences(core::preferenceFilePathForReading());
+}
+
+core::AppPreferencesLoadResult PreferenceStore::readPreferences(const QString& path)
+{
+    const auto snapshot = PreferenceStore(path).load();
+    if (!snapshot) {
+        const auto& error = snapshot.error();
+        const auto type = error.code == ErrorCode::InvalidDocument ? core::AppPreferenceWarningType::InvalidJson
+                                                                   : core::AppPreferenceWarningType::FileNotReadable;
+        return {{}, {{type, {}, error.detail.isEmpty() ? path : error.detail}}};
+    }
+    return snapshot->exists ? core::AppPreferences::loadFromDocument(snapshot->document)
+                            : core::AppPreferencesLoadResult{};
+}
 
 PreferenceStore::PreferenceStore(QString path)
 {
@@ -48,9 +67,9 @@ std::expected<PreferenceStore::Snapshot, PreferenceStore::Error> PreferenceStore
     const auto bytes = BoundedJsonIo::readBytes(m_path, StorageLimits.bytes, m_path);
     if (!bytes)
         return std::unexpected(Error{ErrorCode::ReadFailed, bytes.error()});
-    const auto object = BoundedJsonIo::parse(*bytes, StorageLimits, {});
+    const auto object = BoundedJsonIo::parse(*bytes, StorageLimits, {}, true);
     if (!object)
-        return std::unexpected(Error{ErrorCode::InvalidDocument, {}});
+        return std::unexpected(Error{ErrorCode::InvalidDocument, object.error()});
 
     // Hash the very bytes parsed, not a second read that might observe a newer file.
     m_baseline = FileRevision{true, QCryptographicHash::hash(*bytes, QCryptographicHash::Sha256), info.lastModified()};

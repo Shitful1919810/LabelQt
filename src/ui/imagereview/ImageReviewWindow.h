@@ -29,7 +29,7 @@ public:
 #endif
     void begin(const labelqt::core::Project& project, int index);
     void setProjectAvailable(bool available);
-    void applyShortcuts(const labelqt::core::AppPreferences& preferences);
+    void applyPreferences(const labelqt::core::AppPreferences& preferences);
     void setProject(const labelqt::core::Project& project, int index);
 
 protected:
@@ -54,7 +54,7 @@ private:
     void chooseImage(bool original, Input input, bool revision = false);
     void updateMarkCaption();
     void setupToolbar(QVBoxLayout* layout);
-    void setupPane(QHBoxLayout* panes, Pane& pane, const labelqt::core::AppPreferences& preferences);
+    void setupPane(QHBoxLayout* panes, Pane& pane);
     void setupNavigation(QVBoxLayout* layout);
     void updatePanes();
     bool showingOriginal() const;
@@ -69,7 +69,6 @@ private:
 
     labelqt::services::ImageReviewSession m_session;
     labelqt::services::ImageReviewPair& m_pair;
-    const QVector<labelqt::core::LabelGroupStyle> m_styles;
     bool m_remember{};
     ReviewPanGesture m_pan;
     Pane m_a, m_b;

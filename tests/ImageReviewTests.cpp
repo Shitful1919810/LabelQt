@@ -986,7 +986,7 @@ private slots:
         values.imageReviewMarkShortcut = QKeySequence("Ctrl+J");
         values.imageReviewNextPageShortcut = QKeySequence("N");
         values.imageReviewPreviousPageShortcut = QKeySequence("P");
-        window.applyShortcuts(labelqt::core::AppPreferences::fromValues(values));
+        window.applyPreferences(labelqt::core::AppPreferences::fromValues(values));
         QTest::keyClick(b, Qt::Key_M);
         QVERIFY(!mark->isChecked());
         QTest::keyClick(b, Qt::Key_J, Qt::ControlModifier);
@@ -1183,7 +1183,7 @@ private slots:
 
         auto bindings = labelqt::core::AppPreferences{}.values();
         bindings.imageReviewHoldShortcut = QKeySequence("Ctrl+J");
-        window.applyShortcuts(labelqt::core::AppPreferences::fromValues(bindings));
+        window.applyPreferences(labelqt::core::AppPreferences::fromValues(bindings));
         QTest::keyPress(&window, Qt::Key_Space);
         QVERIFY(a->isVisible());
         QTest::keyRelease(&window, Qt::Key_Space);
@@ -1205,7 +1205,7 @@ private slots:
         QVERIFY(a->isVisible() && !b->isVisible());
         QTest::keyRelease(&window, Qt::Key_J, Qt::ControlModifier);
         bindings.imageReviewHoldShortcut = {};
-        window.applyShortcuts(labelqt::core::AppPreferences::fromValues(bindings));
+        window.applyPreferences(labelqt::core::AppPreferences::fromValues(bindings));
         QTest::keyPress(&window, Qt::Key_Space);
         QVERIFY(a->isVisible() && !b->isVisible());
         QTest::keyRelease(&window, Qt::Key_Space);

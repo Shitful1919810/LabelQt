@@ -8,9 +8,10 @@
 struct CheckableFilterOption {
     QString key;
     QString text;
+    QIcon icon{};
 };
 
-class CheckableFilterButton final : public QToolButton {
+class CheckableFilterButton : public QToolButton {
     Q_OBJECT
 
 public:
@@ -26,9 +27,14 @@ public:
 signals:
     void selectionChanged();
 
+protected:
+    void setSelectedKeys(QSet<QString> keys);
+    virtual QString selectionCountText(int count) const;
+
 private:
     void rebuildMenu();
     void refreshMenuChecks();
+    void notifySelectionChanged();
     void clearSelection();
     void updateButtonText();
 

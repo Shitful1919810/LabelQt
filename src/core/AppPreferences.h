@@ -10,7 +10,6 @@
 #include <Qt>
 
 class QJsonDocument;
-class QJsonParseError;
 
 namespace labelqt::core {
 
@@ -191,10 +190,7 @@ struct AppPreferencesValues {
 
 class AppPreferences {
 public:
-    static QString defaultFilePath();
-    static AppPreferences load();
-    static AppPreferencesLoadResult loadWithDiagnostics();
-    static AppPreferencesLoadResult loadFromFile(const QString& path);
+    static AppPreferencesLoadResult loadFromDocument(const QJsonDocument& document);
     static AppPreferencesLoadResult loadFromJson(const QByteArray& json);
     static AppPreferences fromValues(AppPreferencesValues values);
 
@@ -256,8 +252,6 @@ public:
     const QVector<LabelGroupStyle>& groupStyles() const noexcept;
 
 private:
-    static AppPreferencesLoadResult loadFromDocument(const QJsonDocument& document, const QJsonParseError* parseError);
-
     AppPreferencesValues m_values;
 };
 

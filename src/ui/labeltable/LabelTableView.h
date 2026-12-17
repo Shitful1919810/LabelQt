@@ -2,6 +2,13 @@
 
 #include <QTableView>
 
+namespace labelqt::core {
+class AppPreferences;
+}
+namespace labelqt::services {
+class SessionStateStore;
+}
+
 class QDragMoveEvent;
 class QDropEvent;
 class QDragLeaveEvent;
@@ -14,6 +21,9 @@ class LabelTableView final : public QTableView {
 public:
     explicit LabelTableView(QWidget* parent = nullptr);
 
+    void configureColumns(const labelqt::services::SessionStateStore& store);
+    void saveColumnWidths(const labelqt::services::SessionStateStore& store) const;
+    void applyPreferences(const labelqt::core::AppPreferences& preferences);
     void applyEditorHeight(const QPersistentModelIndex& index, int height);
 
 protected:
@@ -35,5 +45,7 @@ private:
     void setDropIndicatorRow(int row);
     void clearDropIndicator();
 
+    const QFont m_defaultFont;
+    QTimer* m_resizeRows;
     int m_dropIndicatorRow{-1};
 };

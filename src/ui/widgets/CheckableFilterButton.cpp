@@ -7,6 +7,7 @@
 #include <QSignalBlocker>
 #include <QToolButton>
 #include <QWidgetAction>
+#include <oclero/qlementine/style/QlementineStyle.hpp>
 
 #include <algorithm>
 #include <utility>
@@ -96,19 +97,23 @@ void CheckableFilterButton::rebuildMenu()
     for (const CheckableFilterOption& option : m_options) {
         auto* action = new QWidgetAction(currentMenu);
         auto* checkBox = new QCheckBox(option.text, currentMenu);
+        if (!option.icon.isNull()) {
+            // Option colors carry meaning even when the parent tool icon follows the theme.
+            oclero::qlementine::QlementineStyle::setAutoIconColor(checkBox, oclero::qlementine::AutoIconColor::None);
+            checkBox->setIcon(option.icon);
+            checkBox->setIconSize({16, 16});
+        }
         checkBox->setProperty("filterKey", option.key);
         checkBox->setChecked(m_selectedKeys.contains(option.key));
         action->setDefaultWidget(checkBox);
         currentMenu->addAction(action);
 
         connect(checkBox, &QCheckBox::toggled, this, [this, key = option.key](bool checked) {
-            if (checked) {
+            if (checked)
                 m_selectedKeys.insert(key);
-            } else {
+            else
                 m_selectedKeys.remove(key);
-            }
-            updateButtonText();
-            emit selectionChanged();
+            notifySelectionChanged();
         });
     }
 }
@@ -137,19 +142,33 @@ void CheckableFilterButton::refreshMenuChecks()
 
 void CheckableFilterButton::selectAll()
 {
-    m_selectedKeys.clear();
-    for (const CheckableFilterOption& option : m_options) {
-        m_selectedKeys.insert(option.key);
-    }
-    refreshMenuChecks();
-    updateButtonText();
-    emit selectionChanged();
+    QSet<QString> keys;
+    for (const auto& option : m_options)
+        keys.insert(option.key);
+    setSelectedKeys(std::move(keys));
 }
 
 void CheckableFilterButton::clearSelection()
 {
-    m_selectedKeys.clear();
+    setSelectedKeys({});
+}
+
+QString CheckableFilterButton::selectionCountText(int count) const
+{
+    return m_countText.arg(count);
+}
+
+void CheckableFilterButton::setSelectedKeys(QSet<QString> keys)
+{
+    if (m_selectedKeys == keys)
+        return;
+    m_selectedKeys = std::move(keys);
     refreshMenuChecks();
+    notifySelectionChanged();
+}
+
+void CheckableFilterButton::notifySelectionChanged()
+{
     updateButtonText();
     emit selectionChanged();
 }
@@ -166,6 +185,6 @@ void CheckableFilterButton::updateButtonText()
         });
         setText(it == m_options.cend() ? m_noneText : it->text);
     } else {
-        setText(m_countText.arg(m_selectedKeys.size()));
+        setText(selectionCountText(static_cast<int>(m_selectedKeys.size())));
     }
 }

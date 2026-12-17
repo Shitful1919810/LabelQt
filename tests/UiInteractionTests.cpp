@@ -25,6 +25,7 @@
 #include "ui/search/ProjectTextSearchModel.h"
 #include "ui/widgets/GroupFilterComboBox.h"
 #include "ui/widgets/LicenseDialog.h"
+#include "ui/widgets/OperationMessageLabel.h"
 #include "ui/widgets/SpecialSymbolController.h"
 #include <QAbstractItemModelTester>
 #include <QAction>
@@ -55,6 +56,7 @@
 #include <QTableView>
 #include <QTemporaryDir>
 #include <QTest>
+#include <QTextDocument>
 #include <QThreadPool>
 #include <QTimer>
 #include <QToolButton>
@@ -821,6 +823,37 @@ private slots:
         QCOMPARE(editor->toPlainText(), "draft after group change");
         state->commitActive();
         QCOMPARE(model->index(0, LabelTableModel::TextColumn).data().toString(), "draft after group change");
+    }
+
+    void operationMessagesHighlightOnlyOriginalGroupNames()
+    {
+        OperationMessageLabel label;
+        const QString message = "AB & <span> A";
+        label.showMessage("Undo:", message, {"A", "AB", "span"}, labelqt::core::defaultLabelGroupStyles());
+        QCOMPARE(label.text().count("<span "), 3);
+        QTextDocument doc;
+        doc.setHtml(label.text());
+        QCOMPARE(doc.toPlainText(), "Undo: " + message);
+    }
+
+    void groupFilterSynchronizesProgrammaticChanges()
+    {
+        GroupFilterComboBox filter;
+        filter.setGroups({"A", "B", "C"});
+        QSignalSpy changes(&filter, &GroupFilterComboBox::selectedGroupsChanged);
+        filter.setSelectedGroups({"B", "missing"});
+        QCOMPARE(filter.text(), "B");
+        QCOMPARE(filter.selectedGroups(), QStringList{"B"});
+        QCOMPARE(changes.count(), 1);
+        filter.setGroupStyles(labelqt::core::defaultLabelGroupStyles());
+        QCOMPARE(filter.text(), "B");
+        QCOMPARE(filter.selectedGroups(), QStringList{"B"});
+        QCOMPARE(changes.count(), 1);
+        for (auto* box : filter.menu()->findChildren<QCheckBox*>())
+            QCOMPARE(box->isChecked(), box->text() == "B");
+        filter.selectAll();
+        QVERIFY(filter.isAllSelected());
+        QCOMPARE(changes.count(), 2);
     }
 
     void groupFilterPreservesMarkerColor()

@@ -1,5 +1,7 @@
 set(LABELQT_CORE_SOURCES
     core/AppPreferences.cpp
+    core/PreferenceJson.cpp
+    core/ShortcutSettings.h
     core/AtomicFileWriter.cpp
     core/CommandLineUtils.cpp
     core/CommandLineUtils.h
@@ -214,6 +216,7 @@ set(LABELQT_UI_SOURCES
     ui/EditorStateController.cpp
     ui/preferences/GroupStyleEditorWidget.cpp
     ui/preferences/PreferenceDialog.cpp
+    ui/preferences/PreferenceWarningLabel.cpp
     ui/preferences/PreferenceDialogWidgets.cpp
     ui/preferences/SpecialSymbolEditorWidget.cpp
     ui/project/ImageRenamePreviewWidget.cpp
@@ -248,6 +251,7 @@ set(LABELQT_UI_SOURCES
     ui/widgets/SpecialSymbolController.cpp
     ui/widgets/ThemeManager.cpp
     ui/widgets/WorkspaceTools.cpp
+    ui/widgets/OperationMessageLabel.cpp
     ui/WorkspaceShell.cpp
     ui/labeltable/ViewportFittedTableColumns.cpp
     ui/MainWindow.cpp

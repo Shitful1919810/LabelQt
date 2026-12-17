@@ -1,14 +1,18 @@
 #include "ui/MainWindow.h"
 #include "ui/WorkspaceShell.h"
+#include "ui/preferences/PreferenceWarningLabel.h"
+#include "ui/widgets/OperationMessageLabel.h"
 #include "ui/widgets/SpecialSymbolController.h"
 #include "ui/widgets/ThemeManager.h"
 #include "ui/widgets/WorkspaceTools.h"
 
 #include "core/LabelPlusDocument.h"
+#include "core/RuntimePaths.h"
 #include "services/automation/ProjectTaskService.h"
 #include "services/label/LabelClipboardService.h"
 #include "services/label/LabelNavigator.h"
 #include "services/label/LabelPastePlanner.h"
+#include "services/preferences/PreferenceStore.h"
 #include "services/project/ProjectCreationService.h"
 #include "services/project/ProjectImageValidator.h"
 #include "services/project/SaveChangesDecision.h"
@@ -25,7 +29,6 @@
 #include "ui/labeltable/LabelEditDelegates.h"
 #include "ui/labeltable/LabelSelectionController.h"
 #include "ui/labeltable/LabelTableView.h"
-#include "ui/labeltable/ViewportFittedTableColumns.h"
 #include "ui/preferences/PreferenceDialog.h"
 #include "ui/project/PageOrderDialog.h"
 #include "ui/project/PageSelectorComboBox.h"
@@ -52,7 +55,6 @@
 #include <QFontInfo>
 #include <QFontMetrics>
 #include <QHBoxLayout>
-#include <QHeaderView>
 #include <QInputDialog>
 #include <QItemSelectionModel>
 #include <QKeySequence>
@@ -88,12 +90,6 @@
 #include <utility>
 
 namespace {
-constexpr int defaultLabelNumberColumnWidth = 72;
-constexpr int defaultLabelTextColumnWidth = 560;
-constexpr int defaultLabelGroupColumnWidth = 120;
-constexpr int minimumLabelNumberColumnWidth = 40;
-constexpr int minimumLabelTextColumnWidth = 120;
-constexpr int minimumLabelGroupColumnWidth = 60;
 
 QMessageBox::StandardButton showMainWindowMessageBox(QWidget* parent, QMessageBox::Icon icon, const QString& title,
                                                      const QString& text,
@@ -129,13 +125,13 @@ void showMainWindowCritical(QWidget* parent, const QString& title, const QString
 
 } // namespace
 
-MainWindow::MainWindow(QWidget* parent)
+MainWindow::MainWindow(QWidget* parent) : MainWindow(labelqt::services::PreferenceStore::loadForStartup(), parent) {}
+
+MainWindow::MainWindow(const labelqt::core::AppPreferencesLoadResult& preferences, QWidget* parent)
     : QMainWindow(parent), m_labelModel(new LabelTableModel(this)), m_labelTextDelegate(new LabelTextDelegate(this)),
       m_labelGroupDelegate(new LabelGroupDelegate(this))
 {
-    const labelqt::core::AppPreferencesLoadResult preferences = labelqt::core::AppPreferences::loadWithDiagnostics();
     m_preferences = preferences.preferences;
-    m_preferenceWarnings = preferences.warnings;
     qApp->installEventFilter(this);
     m_shortcutController = new MainWindowShortcutController(this, this);
     m_shortcutController->setPreferences(m_preferences);
@@ -247,9 +243,6 @@ MainWindow::MainWindow(QWidget* parent)
                     }
                 }
             });
-    m_labelTextDelegate->setCommitShortcut(m_preferences.commitLabelTextShortcut());
-    m_labelTextDelegate->setMaximumTextRows(m_preferences.labelTableMaxTextRows());
-    m_labelTextDelegate->setPreserveLineBreaks(m_preferences.labelTablePreserveLineBreaks());
     m_undoStack.setChangedCallback([this]() { updateUndoRedoActions(); });
     m_projectWorkflowController = std::make_unique<labelqt::services::ProjectWorkflowController>(
         m_projectController, m_undoStack, tr("Reorder pages"));
@@ -323,21 +316,16 @@ MainWindow::MainWindow(QWidget* parent)
         this);
     createMenus();
     createCentralWidget();
-    applyLabelTableFont();
+    m_labelView->applyPreferences(m_preferences);
     applyTextEditorFont();
     setEditorEnabled(false);
     statusBar()->setContentsMargins(12, 0, 8, 0);
     m_projectCaption = new workspaceui::Caption(this);
     m_projectCaption->setObjectName("projectCaption");
     statusBar()->addWidget(m_projectCaption, 1);
-    m_operationMessageLabel = new QLabel(this);
-    m_operationMessageLabel->setTextFormat(Qt::RichText);
-    m_operationMessageLabel->setVisible(false);
+    m_operationMessageLabel = new OperationMessageLabel(this);
     statusBar()->addWidget(m_operationMessageLabel, 1);
-    m_warningLabel = new QLabel(this);
-    m_warningLabel->setTextFormat(Qt::PlainText);
-    m_warningLabel->setStyleSheet(QStringLiteral("QLabel { color: #b26a00; font-weight: 600; }"));
-    m_warningLabel->setVisible(false);
+    m_warningLabel = new PreferenceWarningLabel(this);
     statusBar()->addPermanentWidget(m_warningLabel);
     m_proofreadingStatusLabel = new QLabel(tr("Revision mode"), this);
     m_proofreadingStatusLabel->setStyleSheet(QStringLiteral(
@@ -399,7 +387,7 @@ MainWindow::MainWindow(QWidget* parent)
          }},
         this);
     statusBar()->addPermanentWidget(m_externalChangeController->notice());
-    showPreferenceWarnings();
+    m_warningLabel->setWarnings(preferences.warnings);
     restoreLayoutState();
     m_backupTimer = new QTimer(this);
     connect(m_backupTimer, &QTimer::timeout, this, &MainWindow::performAutoBackup);
@@ -442,7 +430,7 @@ void MainWindow::closeEvent(QCloseEvent* event)
 
     saveProjectSessionState();
     saveLayoutState();
-    saveLabelTableColumnWidths();
+    m_labelView->saveColumnWidths(m_sessionStateStore);
     event->accept();
 }
 
@@ -570,6 +558,16 @@ void MainWindow::createCentralWidget()
     m_rootSplitter = new QSplitter(Qt::Horizontal, this);
     m_rootSplitter->setChildrenCollapsible(false);
 
+    m_rootSplitter->addWidget(createCanvasPanel());
+    m_rootSplitter->addWidget(createLabelPanel());
+    m_rootSplitter->setStretchFactor(0, 1);
+    m_rootSplitter->setStretchFactor(1, 1);
+    m_rootSplitter->setSizes({810, 540});
+    bindWorkspaceEditors();
+}
+
+QWidget* MainWindow::createCanvasPanel()
+{
     auto* leftPanel = new QWidget(m_rootSplitter);
     auto* leftLayout = new QVBoxLayout(leftPanel);
     leftLayout->setContentsMargins(0, 0, 0, 0);
@@ -600,7 +598,13 @@ void MainWindow::createCentralWidget()
     m_projectViewController->setWidgets(m_imageComboBox, m_previousButton, m_nextButton, m_pageSourceLabel);
     leftLayout->insertWidget(0, bottomBar->modeBar());
     leftLayout->addWidget(bottomBar);
+    connect(bottomBar, &CanvasBottomBar::addGroupRequested, this, &MainWindow::addGroup);
+    connect(bottomBar, &CanvasBottomBar::removeGroupRequested, this, &MainWindow::removeGroup);
+    return leftPanel;
+}
 
+QWidget* MainWindow::createLabelPanel()
+{
     auto* rightPanel = new QWidget(m_rootSplitter);
     auto* rightLayout = new QVBoxLayout(rightPanel);
     rightLayout->setContentsMargins(0, 0, 0, 0);
@@ -636,37 +640,10 @@ void MainWindow::createCentralWidget()
     m_rightSplitter->setChildrenCollapsible(false);
 
     m_labelView = new LabelTableView(m_rightSplitter);
-    m_defaultLabelTableFont = m_labelView->font();
     m_labelView->setModel(m_labelModel);
     m_labelView->setItemDelegateForColumn(LabelTableModel::TextColumn, m_labelTextDelegate);
     m_labelView->setItemDelegateForColumn(LabelTableModel::GroupColumn, m_labelGroupDelegate);
-    m_labelView->setEditTriggers(QAbstractItemView::DoubleClicked | QAbstractItemView::EditKeyPressed);
-    m_labelView->setSelectionBehavior(QAbstractItemView::SelectRows);
-    m_labelView->setSelectionMode(QAbstractItemView::ExtendedSelection);
-    m_labelView->setDragEnabled(true);
-    m_labelView->setAcceptDrops(true);
-    m_labelView->setDropIndicatorShown(true);
-    m_labelView->setDragDropMode(QAbstractItemView::InternalMove);
-    m_labelView->setDragDropOverwriteMode(false);
-    m_labelView->setDefaultDropAction(Qt::MoveAction);
-    m_labelView->setContextMenuPolicy(Qt::CustomContextMenu);
-    m_labelView->setWordWrap(true);
-    m_labelView->verticalHeader()->setVisible(false);
-    m_labelView->setColumnWidth(LabelTableModel::NumberColumn, defaultLabelNumberColumnWidth);
-    m_labelView->setColumnWidth(LabelTableModel::TextColumn, defaultLabelTextColumnWidth);
-    m_labelView->setColumnWidth(LabelTableModel::GroupColumn, defaultLabelGroupColumnWidth);
-    restoreLabelTableColumnWidths();
-    m_labelTableColumns = new ViewportFittedTableColumns(
-        m_labelView,
-        {
-            {LabelTableModel::NumberColumn, defaultLabelNumberColumnWidth, minimumLabelNumberColumnWidth, false},
-            {LabelTableModel::TextColumn, defaultLabelTextColumnWidth, minimumLabelTextColumnWidth, true},
-            {LabelTableModel::GroupColumn, defaultLabelGroupColumnWidth, minimumLabelGroupColumnWidth, false},
-        },
-        this);
-    m_labelTableColumns->setColumnsChangedCallback([this]() { m_labelView->resizeRowsToContents(); });
-    m_labelTableColumns->fitToViewport();
-    workspaceui::styleTable(m_labelView);
+    m_labelView->configureColumns(m_sessionStateStore);
     auto* selection = new QLabel(groupBar);
     groupLayout->insertWidget(1, selection);
     auto* batch = workspaceui::tool(groupBar, "ellipsis", tr("Selection actions"));
@@ -675,8 +652,6 @@ void MainWindow::createCentralWidget()
             [this, batch] { showSelectionMenu(batch->mapToGlobal(batch->rect().bottomLeft())); });
     m_labelView->installEventFilter(this);
     m_labelView->viewport()->installEventFilter(this);
-    connect(m_labelView->horizontalHeader(), &QHeaderView::sectionResized, m_labelTableColumns,
-            &ViewportFittedTableColumns::rebalanceFromSectionResize);
 
     auto* detailsPanel = new QWidget(m_rightSplitter);
     auto* detailsLayout = new QVBoxLayout(detailsPanel);
@@ -747,6 +722,33 @@ void MainWindow::createCentralWidget()
         textSize->setText(tr("%1 characters").arg(m_textEdit->document()->characterCount()-1));
     });
     editorLayout->addWidget(footer);
+    auto* batchBar = createBatchBar(detailsPanel);
+    editors->addWidget(batchBar);
+    auto switchEditor = [this, selection, batch, editors, editorPanel, batchBar, labelCount, locate] {
+        const auto count = m_labelView->selectionModel()->selectedRows().size();
+        labelCount->setText(tr("Page labels: %1").arg(m_labelModel->rowCount()));
+        locate->setEnabled(count == 1);
+        selection->setText(count > 1 ? tr("%1 selected").arg(count) : QString());
+        batch->setEnabled(count > 0);
+        editors->setCurrentWidget(count > 1 ? batchBar : editorPanel);
+    };
+    connect(m_labelView->selectionModel(), &QItemSelectionModel::selectionChanged, groupBar, switchEditor);
+    connect(m_labelModel, &QAbstractItemModel::modelReset, groupBar, switchEditor);
+    switchEditor();
+    m_proofreadNotes = new ProofreadNotesWidget(detailsPanel);
+    m_proofreadNotes->hide();
+    detailsLayout->addWidget(m_proofreadNotes);
+    m_rightSplitter->setSizes({530, 210});
+    m_rightSplitter->setStretchFactor(0, 1);
+    m_rightSplitter->setStretchFactor(1, 0);
+    rightLayout->addWidget(m_rightSplitter, 1);
+    createSearchPanel(rightPanel, groupBar);
+    rightLayout->addWidget(m_searchPanel, 1);
+    return rightPanel;
+}
+
+QWidget* MainWindow::createBatchBar(QWidget* detailsPanel)
+{
     auto* batchBar = new QWidget(detailsPanel);
     batchBar->setObjectName("batchLabels");
     auto* batchLayout = new QHBoxLayout(batchBar);
@@ -768,25 +770,11 @@ void MainWindow::createCentralWidget()
     batchLayout->addWidget(assign);
     connect(assign, &QToolButton::clicked, this,
             [this, assign] { showSelectionMenu(assign->mapToGlobal(assign->rect().bottomLeft()), true); });
-    editors->addWidget(batchBar);
-    auto switchEditor = [this, selection, batch, editors, editorPanel, batchBar, labelCount, locate] {
-        const auto count = m_labelView->selectionModel()->selectedRows().size();
-        labelCount->setText(tr("Page labels: %1").arg(m_labelModel->rowCount()));
-        locate->setEnabled(count == 1);
-        selection->setText(count > 1 ? tr("%1 selected").arg(count) : QString());
-        batch->setEnabled(count > 0);
-        editors->setCurrentWidget(count > 1 ? batchBar : editorPanel);
-    };
-    connect(m_labelView->selectionModel(), &QItemSelectionModel::selectionChanged, groupBar, switchEditor);
-    connect(m_labelModel, &QAbstractItemModel::modelReset, groupBar, switchEditor);
-    switchEditor();
-    m_proofreadNotes = new ProofreadNotesWidget(detailsPanel);
-    m_proofreadNotes->hide();
-    detailsLayout->addWidget(m_proofreadNotes);
-    m_rightSplitter->setSizes({530, 210});
-    m_rightSplitter->setStretchFactor(0, 1);
-    m_rightSplitter->setStretchFactor(1, 0);
-    rightLayout->addWidget(m_rightSplitter, 1);
+    return batchBar;
+}
+
+void MainWindow::createSearchPanel(QWidget* rightPanel, QWidget* groupBar)
+{
     m_searchPanel = new ProjectSearchPanel(
         {[this]() -> const labelqt::core::Project& { return project(); }, [this] { return m_currentImageIndex; },
          [this] { return isProjectEditingBlocked(); }, [this] { commitActiveTextInput(); },
@@ -808,7 +796,6 @@ void MainWindow::createCentralWidget()
                 const QString& text) { return m_labelEditController->replaceTexts(revision, std::move(edits), text); }},
         this, rightPanel);
     m_searchPanel->setPreferences(m_preferences);
-    rightLayout->addWidget(m_searchPanel, 1);
     connect(m_searchPanel, &ProjectSearchPanel::searchModeChanged, rightPanel,
             [this, groupBar](bool searching) {
         groupBar->setVisible(!searching);
@@ -818,13 +805,10 @@ void MainWindow::createCentralWidget()
     });
     m_editMenu->addSeparator();
     m_editMenu->addActions(m_searchPanel->actions());
+}
 
-    m_rootSplitter->addWidget(leftPanel);
-    m_rootSplitter->addWidget(rightPanel);
-    m_rootSplitter->setStretchFactor(0, 1);
-    m_rootSplitter->setStretchFactor(1, 1);
-    m_rootSplitter->setSizes({810, 540});
-
+void MainWindow::bindWorkspaceEditors()
+{
     m_editorStateController->setWidgets(m_textEdit, m_labelView, m_canvasTextEditController);
     m_shortcutController->setLabelWorkspaceWidgets({m_canvas, m_labelView, m_textEdit});
     m_labelSelectionController->setWidgets(m_labelModel, m_labelView, m_canvas);
@@ -898,8 +882,6 @@ void MainWindow::createCentralWidget()
     connect(m_groupFilterComboBox, &GroupFilterComboBox::selectedGroupsChanged, this, &MainWindow::updateGroupFilter);
     connect(m_labelGroupComboBox, &QComboBox::currentIndexChanged, this, &MainWindow::updateCurrentLabelGroup);
     connect(m_insertGroupComboBox, &QComboBox::currentIndexChanged, this, &MainWindow::updateInsertGroupTextColor);
-    connect(bottomBar, &CanvasBottomBar::addGroupRequested, this, &MainWindow::addGroup);
-    connect(bottomBar, &CanvasBottomBar::removeGroupRequested, this, &MainWindow::removeGroup);
 }
 
 void MainWindow::newProject()
@@ -1328,7 +1310,7 @@ void MainWindow::openPreferences()
     }
 
     auto* dialog =
-        new PreferenceDialog(labelqt::core::AppPreferences::defaultFilePath(), m_preferences,
+        new PreferenceDialog(labelqt::core::preferenceFilePathForWriting(), m_preferences,
                              m_automationController == nullptr ? QVector<labelqt::services::AutomationScript>{}
                                                                : m_automationController->scripts(),
                              this);
@@ -2209,13 +2191,6 @@ void MainWindow::commitCanvasLabelTextEditor()
     }
 }
 
-void MainWindow::cancelCanvasLabelTextEditor()
-{
-    if (m_canvasTextEditController != nullptr) {
-        m_canvasTextEditController->cancel();
-    }
-}
-
 void MainWindow::closeCanvasLabelTextEditor()
 {
     if (m_canvasTextEditController != nullptr) {
@@ -2349,35 +2324,7 @@ void MainWindow::showUndoRedoMessage(const QString& prefix, const QString& messa
     }
 
     statusBar()->clearMessage();
-    m_operationMessageLabel->setText(QStringLiteral("%1 %2").arg(prefix.toHtmlEscaped(), richUndoRedoMessage(message)));
-    m_operationMessageLabel->setVisible(true);
-    const int messageSerial = ++m_operationMessageSerial;
-    QTimer::singleShot(5000, m_operationMessageLabel, [this, label = m_operationMessageLabel, messageSerial]() {
-        if (label != nullptr && messageSerial == m_operationMessageSerial) {
-            label->clear();
-            label->setVisible(false);
-        }
-    });
-}
-
-QString MainWindow::richUndoRedoMessage(QString message) const
-{
-    QString richText = message.toHtmlEscaped();
-    QStringList groups = project().groups();
-    std::sort(groups.begin(), groups.end(),
-              [](const QString& lhs, const QString& rhs) { return lhs.size() > rhs.size(); });
-
-    for (const QString& group : groups) {
-        const QColor color = colorForGroup(group);
-        if (!color.isValid()) {
-            continue;
-        }
-
-        const QString escapedGroup = group.toHtmlEscaped();
-        richText.replace(escapedGroup, QStringLiteral("<span style=\"color:%1; font-weight:600;\">%2</span>")
-                                           .arg(color.name(QColor::HexRgb), escapedGroup));
-    }
-    return richText;
+    m_operationMessageLabel->showMessage(prefix, message, project().groups(), m_preferences.groupStyles());
 }
 
 void MainWindow::selectPreviousPage()
@@ -2925,30 +2872,6 @@ void MainWindow::saveLayoutState() const
     m_sessionStateStore.saveWindowLayout(state);
 }
 
-void MainWindow::restoreLabelTableColumnWidths()
-{
-    if (m_labelView == nullptr || m_labelView->horizontalHeader() == nullptr) {
-        return;
-    }
-
-    QHeaderView* header = m_labelView->horizontalHeader();
-    const QSignalBlocker blocker(header);
-    header->resizeSection(LabelTableModel::NumberColumn,
-                          std::max(minimumLabelNumberColumnWidth,
-                                   m_sessionStateStore.labelTableNumberColumnWidth(defaultLabelNumberColumnWidth)));
-    header->resizeSection(LabelTableModel::GroupColumn,
-                          std::max(minimumLabelGroupColumnWidth,
-                                   m_sessionStateStore.labelTableGroupColumnWidth(defaultLabelGroupColumnWidth)));
-}
-
-void MainWindow::saveLabelTableColumnWidths() const
-{
-    if (m_labelView != nullptr && m_labelView->horizontalHeader() != nullptr) {
-        m_sessionStateStore.saveLabelTableColumnWidths(m_labelView->columnWidth(LabelTableModel::NumberColumn),
-                                                       m_labelView->columnWidth(LabelTableModel::GroupColumn));
-    }
-}
-
 void MainWindow::restoreProjectSessionState()
 {
     if (project().isEmpty() || project().filePath().isEmpty() || project().images().isEmpty()) {
@@ -3040,27 +2963,6 @@ void MainWindow::performAutoBackup()
     }
 }
 
-void MainWindow::applyLabelTableFont()
-{
-    if (m_labelView == nullptr) {
-        return;
-    }
-
-    QFont font = m_defaultLabelTableFont;
-    if (!m_preferences.labelTableFontFamily().isEmpty()) {
-        font.setFamily(m_preferences.labelTableFontFamily());
-    }
-    if (m_preferences.labelTableFontPointSize() > 0.0) {
-        font.setPointSizeF(m_preferences.labelTableFontPointSize());
-    }
-
-    font = labelqt::ui::withSymbolFont(font);
-    m_labelView->verticalHeader()->setMinimumSectionSize(std::max(26, QFontMetrics(font).height() + 6));
-    m_labelView->setFont(font);
-    m_labelView->viewport()->setFont(font);
-    m_labelView->resizeRowsToContents();
-}
-
 void MainWindow::applyTextEditorFont()
 {
     if (m_textEdit == nullptr) {
@@ -3077,30 +2979,6 @@ void MainWindow::applyTextEditorFont()
     m_textEdit->setFont(labelqt::ui::withSymbolFont(font));
 }
 
-void MainWindow::showPreferenceWarnings()
-{
-    if (m_warningLabel == nullptr) {
-        return;
-    }
-
-    if (m_preferenceWarnings.isEmpty()) {
-        m_warningLabel->clear();
-        m_warningLabel->setToolTip({});
-        m_warningLabel->setVisible(false);
-        return;
-    }
-
-    QStringList messages;
-    messages.reserve(m_preferenceWarnings.size());
-    for (const labelqt::core::AppPreferenceWarning& warning : m_preferenceWarnings) {
-        messages.append(preferenceWarningText(warning));
-    }
-
-    m_warningLabel->setText(tr("Preference warnings"));
-    m_warningLabel->setToolTip(messages.join(QStringLiteral("\n")));
-    m_warningLabel->setVisible(true);
-}
-
 void MainWindow::applyPreferences(labelqt::core::AppPreferencesLoadResult result)
 {
     const bool languageChanged = m_preferences.applicationLanguage() != result.preferences.applicationLanguage();
@@ -3110,12 +2988,8 @@ void MainWindow::applyPreferences(labelqt::core::AppPreferencesLoadResult result
     if (m_searchPanel)
         m_searchPanel->setPreferences(m_preferences);
     if (m_imageReview)
-        m_imageReview->applyShortcuts(m_preferences);
-    m_preferenceWarnings = std::move(result.warnings);
+        m_imageReview->applyPreferences(m_preferences);
     labelqt::services::TextDiffService::setCleanupMode(m_preferences.textDiffCleanupMode());
-    m_labelTextDelegate->setCommitShortcut(m_preferences.commitLabelTextShortcut());
-    m_labelTextDelegate->setMaximumTextRows(m_preferences.labelTableMaxTextRows());
-    m_labelTextDelegate->setPreserveLineBreaks(m_preferences.labelTablePreserveLineBreaks());
     if (m_shortcutController != nullptr) {
         m_shortcutController->setPreferences(m_preferences);
     }
@@ -3136,166 +3010,16 @@ void MainWindow::applyPreferences(labelqt::core::AppPreferencesLoadResult result
     // Preferences change presentation, not the project groups or label indexes.
     m_groupFilterComboBox->setGroupStyles(m_preferences.groupStyles());
     refreshGroupStyles();
-    applyLabelTableFont();
+    m_labelView->applyPreferences(m_preferences);
     applyTextEditorFont();
     updateEditShortcuts();
     configureBackupTimer();
-    showPreferenceWarnings();
+    m_warningLabel->setWarnings(result.warnings);
     if (languageChanged) {
         showMainWindowInformation(this, tr("Language Changed"),
                                   tr("The language change will take effect after restarting the application."));
     }
     statusBar()->showMessage(tr("Preferences applied"), 4000);
-}
-
-QString MainWindow::preferenceWarningText(const labelqt::core::AppPreferenceWarning& warning) const
-{
-    using labelqt::core::AppPreferenceWarningType;
-
-    switch (warning.type) {
-    case AppPreferenceWarningType::FileNotReadable:
-        return tr("Could not read preference.json; using default preferences.");
-    case AppPreferenceWarningType::InvalidJson:
-        return tr("preference.json is not valid JSON: %1; using default preferences.").arg(warning.detail);
-    case AppPreferenceWarningType::RootNotObject:
-        return tr("preference.json must contain a JSON object; using default preferences.");
-    case AppPreferenceWarningType::AppearanceNotObject:
-        return tr("appearance must be a JSON object; using default appearance preferences.");
-    case AppPreferenceWarningType::AppearanceStyleWrongType:
-        return tr("%1 must be a string; using the default value.").arg(warning.key);
-    case AppPreferenceWarningType::AppearanceLanguageWrongType:
-        return tr("%1 must be a string; using the system language.").arg(warning.key);
-    case AppPreferenceWarningType::ProofreadingNotObject:
-        return tr("proofreading must be a JSON object; using default proofreading preferences.");
-    case AppPreferenceWarningType::TextDiffCleanupModeInvalid:
-        return tr("%1 must be auto, semantic, or raw; using automatic text diff cleanup.").arg(warning.key);
-    case AppPreferenceWarningType::AutomationNotObject:
-        return tr("automation must be a JSON object; using default automation preferences.");
-    case AppPreferenceWarningType::AutomationShowRunLogWrongType:
-        return tr("%1 must be true or false; using the default value.").arg(warning.key);
-    case AppPreferenceWarningType::AutomationPythonNotObject:
-        return tr("%1 must be a JSON object; using default Python automation settings.").arg(warning.key);
-    case AppPreferenceWarningType::AutomationPythonCommandWrongType:
-        return tr("%1 must be a string; using automatic Python detection.").arg(warning.key);
-    case AppPreferenceWarningType::AutomationPythonArgumentsNotArray:
-        return tr("%1 must be an array; ignoring Python arguments.").arg(warning.key);
-    case AppPreferenceWarningType::AutomationPythonArgumentWrongType:
-        return tr("%1 entry %2 must be a string; ignoring this Python argument.")
-            .arg(warning.key)
-            .arg(warning.index + 1);
-    case AppPreferenceWarningType::AutomationPythonAutoInstallRequirementsWrongType:
-        return tr("%1 must be true or false; requirements will not be installed automatically.").arg(warning.key);
-    case AppPreferenceWarningType::AutomationPythonPipIndexUrlWrongType:
-        return tr("%1 must be a string; using the pip default index.").arg(warning.key);
-    case AppPreferenceWarningType::AutomationShortcutsNotObject:
-        return tr("%1 must be a JSON object; ignoring automation shortcuts.").arg(warning.key);
-    case AppPreferenceWarningType::AutomationShortcutInvalid:
-        return tr("%1 must be a valid shortcut string; ignoring this automation shortcut.").arg(warning.key);
-    case AppPreferenceWarningType::SpecialSymbolInvalid:
-        return tr("Invalid special symbol data: %1.").arg(warning.key);
-    case AppPreferenceWarningType::SymbolShortcutInvalid:
-        return tr("Invalid or conflicting symbol shortcut disabled: %1.").arg(warning.key);
-    case AppPreferenceWarningType::LabelMarkerNotObject:
-        return tr("labelMarker must be a JSON object; using default marker preferences.");
-    case AppPreferenceWarningType::MarkerSizeWrongType:
-        return tr("%1 must be a positive number; using the default value.").arg(warning.key);
-    case AppPreferenceWarningType::MarkerSizeOutOfRange:
-        return tr("%1 must be a positive number; using the default value.").arg(warning.key);
-    case AppPreferenceWarningType::LabelTableNotObject:
-        return tr("labelTable must be a JSON object; using default label table preferences.");
-    case AppPreferenceWarningType::LabelTableLineBreaksWrongType:
-        return tr("labelTable.preserveLineBreaks must be true or false. Using compact display.");
-    case AppPreferenceWarningType::LabelTableMaxTextRowsWrongType:
-        return tr("%1 must be a positive integer; using the default value.").arg(warning.key);
-    case AppPreferenceWarningType::LabelTableMaxTextRowsOutOfRange:
-        return tr("%1 must be a positive integer; using the default value.").arg(warning.key);
-    case AppPreferenceWarningType::LabelTableFontFamilyWrongType:
-        return tr("%1 must be a string; using the default value.").arg(warning.key);
-    case AppPreferenceWarningType::LabelTableFontPointSizeWrongType:
-        return tr("%1 must be zero or a positive number; using the default value.").arg(warning.key);
-    case AppPreferenceWarningType::LabelTableFontPointSizeOutOfRange:
-        return tr("%1 must be zero or a positive number; using the default value.").arg(warning.key);
-    case AppPreferenceWarningType::LabelTextEditorNotObject:
-        return tr("labelTextEditor must be a JSON object; using default text editor preferences.");
-    case AppPreferenceWarningType::LabelTextEditorFontFamilyWrongType:
-        return tr("%1 must be a string; using the default value.").arg(warning.key);
-    case AppPreferenceWarningType::LabelTextEditorFontPointSizeWrongType:
-        return tr("%1 must be zero or a positive number; using the default value.").arg(warning.key);
-    case AppPreferenceWarningType::LabelTextEditorFontPointSizeOutOfRange:
-        return tr("%1 must be zero or a positive number; using the default value.").arg(warning.key);
-    case AppPreferenceWarningType::MarkerTextBubbleNotObject:
-        return tr("markerTextBubble must be a JSON object; using default marker text bubble preferences.");
-    case AppPreferenceWarningType::MarkerTextBubbleFontFamilyWrongType:
-        return tr("%1 must be a string; using the default value.").arg(warning.key);
-    case AppPreferenceWarningType::MarkerTextBubbleFontPointSizeWrongType:
-        return tr("%1 must be zero or a positive number; using the default value.").arg(warning.key);
-    case AppPreferenceWarningType::MarkerTextBubbleFontPointSizeOutOfRange:
-        return tr("%1 must be zero or a positive number; using the default value.").arg(warning.key);
-    case AppPreferenceWarningType::MarkerTextBubbleOpacityWrongType:
-        return tr("%1 must be a number between 0 and 1; using the default value.").arg(warning.key);
-    case AppPreferenceWarningType::MarkerTextBubbleOpacityOutOfRange:
-        return tr("%1 must be a number between 0 and 1; using the default value.").arg(warning.key);
-    case AppPreferenceWarningType::MarkerTextBubbleMaxLineCharactersWrongType:
-    case AppPreferenceWarningType::MarkerTextBubbleMaxLineCharactersOutOfRange:
-        return tr("%1 must be a positive integer; using the default value.").arg(warning.key);
-    case AppPreferenceWarningType::CanvasLabelTextEditorNotObject:
-        return tr("canvasLabelTextEditor must be a JSON object; using default canvas label editor preferences.");
-    case AppPreferenceWarningType::CanvasLabelTextEditorOpacityWrongType:
-        return tr("%1 must be a number between 0 and 1; using the default value.").arg(warning.key);
-    case AppPreferenceWarningType::CanvasLabelTextEditorOpacityOutOfRange:
-        return tr("%1 must be a number between 0 and 1; using the default value.").arg(warning.key);
-    case AppPreferenceWarningType::GroupStylesNotArray:
-        return tr("groupStyles must be an array; group styles will use defaults.");
-    case AppPreferenceWarningType::GroupStyleNotObject:
-        return tr("groupStyles[%1] must be a JSON object; this group style will use defaults.").arg(warning.index);
-    case AppPreferenceWarningType::InvalidGroupStyleColor:
-        return tr("groupStyles[%1].groupColor is not a valid color; this color was skipped.").arg(warning.index);
-    case AppPreferenceWarningType::GroupStyleMarkerSizeWrongType:
-        return tr("%1 must be a positive number; using the default value.").arg(warning.key);
-    case AppPreferenceWarningType::GroupStyleMarkerSizeOutOfRange:
-        return tr("%1 must be a positive number; using the default value.").arg(warning.key);
-    case AppPreferenceWarningType::GroupStyleMarkerStyleInvalid:
-        return tr("Unknown groupStyles[%1].markerStyle. Using the default shape.").arg(warning.index);
-    case AppPreferenceWarningType::InputNotObject:
-        return tr("input must be a JSON object; using default input preferences.");
-    case AppPreferenceWarningType::MoveLabelModifierInvalid:
-    case AppPreferenceWarningType::PreviousLabelModifierInvalid:
-        return tr("%1 must be a modifier name or modifier combination; using the default value.").arg(warning.key);
-    case AppPreferenceWarningType::ImageReviewShortcutConflict:
-        return tr("Conflicting image review shortcut disabled: %1").arg(warning.key);
-    case AppPreferenceWarningType::UndoShortcutInvalid:
-    case AppPreferenceWarningType::RedoShortcutInvalid:
-    case AppPreferenceWarningType::NextLabelShortcutInvalid:
-    case AppPreferenceWarningType::AlternatePreviousLabelShortcutInvalid:
-    case AppPreferenceWarningType::AlternateNextLabelShortcutInvalid:
-    case AppPreferenceWarningType::PreviousPageShortcutInvalid:
-    case AppPreferenceWarningType::NextPageShortcutInvalid:
-    case AppPreferenceWarningType::EditLabelTextShortcutInvalid:
-    case AppPreferenceWarningType::CommitLabelTextShortcutInvalid:
-    case AppPreferenceWarningType::DeleteLabelShortcutInvalid:
-    case AppPreferenceWarningType::FindProjectShortcutInvalid:
-    case AppPreferenceWarningType::NextSearchMatchShortcutInvalid:
-    case AppPreferenceWarningType::PreviousSearchMatchShortcutInvalid:
-    case AppPreferenceWarningType::ImageReviewSaveIssueShortcutInvalid:
-    case AppPreferenceWarningType::ImageReviewNextCategoryShortcutInvalid:
-    case AppPreferenceWarningType::ImageReviewMarkShortcutInvalid:
-    case AppPreferenceWarningType::ImageReviewPreviousPageShortcutInvalid:
-    case AppPreferenceWarningType::ImageReviewNextPageShortcutInvalid:
-    case AppPreferenceWarningType::ImageReviewHoldShortcutInvalid:
-        return tr("%1 must be a valid key sequence; using the default value.").arg(warning.key);
-    case AppPreferenceWarningType::BackupPathWrongType:
-        return tr("%1 must be a non-empty string; using the default value.").arg(warning.key);
-    case AppPreferenceWarningType::BackupIntervalWrongType:
-        return tr("%1 must be a positive integer; using the default value.").arg(warning.key);
-    case AppPreferenceWarningType::BackupIntervalOutOfRange:
-        return tr("%1 must be a positive integer; using the default value.").arg(warning.key);
-    case AppPreferenceWarningType::BackupRetentionInvalid:
-        return tr("%1 must be an integer from 0 to 10000; using the default value.").arg(warning.key);
-    case AppPreferenceWarningType::SearchShortcutConflict:
-        return tr("Conflicting search shortcut disabled: %1").arg(warning.key);
-    }
-
-    return tr("Unknown preference warning.");
 }
 
 QStringList MainWindow::defaultProjectGroups() const

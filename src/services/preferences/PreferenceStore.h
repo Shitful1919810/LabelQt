@@ -1,5 +1,6 @@
 #pragma once
 
+#include "core/AppPreferences.h"
 #include "services/io/BoundedJsonIo.h"
 #include "services/io/FileRevision.h"
 
@@ -23,6 +24,10 @@ public:
         QJsonDocument document;
         bool exists{false};
     };
+
+    // Desktop and Quick startup share the editor's size, depth and item limits.
+    static core::AppPreferencesLoadResult loadForStartup();
+    static core::AppPreferencesLoadResult readPreferences(const QString& path);
 
     explicit PreferenceStore(QString path);
     const QString& path() const;

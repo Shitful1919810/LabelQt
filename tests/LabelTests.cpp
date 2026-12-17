@@ -12,6 +12,7 @@
 #include "services/label/LabelNavigator.h"
 #include "services/label/LabelPastePlanner.h"
 #include "services/label/LabelVisibility.h"
+#include "services/preferences/PreferenceStore.h"
 #include "services/project/PageSourceInfoService.h"
 #include "services/project/ProjectController.h"
 #include "services/project/ProjectImageRenameService.h"
@@ -2269,7 +2270,7 @@ private slots:
                << "}\n";
         file.close();
 
-        const auto result = labelqt::core::AppPreferences::loadFromFile(filePath);
+        const auto result = labelqt::services::PreferenceStore::readPreferences(filePath);
 
         QVERIFY(result.warnings.isEmpty());
         QCOMPARE(result.preferences.labelMarkerDiameterPixels(), 4.5);
@@ -2342,7 +2343,7 @@ private slots:
         const QString filePath = QDir::temp().filePath("labelqt_missing_preference.json");
         QFile::remove(filePath);
 
-        const auto result = labelqt::core::AppPreferences::loadFromFile(filePath);
+        const auto result = labelqt::services::PreferenceStore::readPreferences(filePath);
 
         QVERIFY(result.warnings.isEmpty());
         QCOMPARE(result.preferences.labelMarkerDiameterPixels(), 20.0);
@@ -2360,7 +2361,7 @@ private slots:
         file.write("{");
         file.close();
 
-        const auto result = labelqt::core::AppPreferences::loadFromFile(filePath);
+        const auto result = labelqt::services::PreferenceStore::readPreferences(filePath);
 
         QVERIFY(!result.warnings.isEmpty());
         QCOMPARE(result.preferences.labelMarkerDiameterPixels(), 20.0);

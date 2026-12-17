@@ -70,7 +70,7 @@ src/ui/widgets            可复用小控件、主题、对话框窗口标志等
 - `Project` / `ImageEntry`：当前工程的内存模型。`Project` 持有页面列表、分组、工程路径、注释区等信息；`ImageEntry` 持有图片名、图片路径和该页标签。
 - `LabelPlusDocument`：经典 LabelPlus `.txt` 工程格式的解析和保存。格式兼容逻辑应集中在这里，不要在 UI 中拼接工程文本。
 - `AtomicFileWriter`：可靠的原子字节写入入口，不负责具体文件格式。工程、HTML 和偏好保存必须校验最终提交成功。
-- `AppPreferences`：`preference.json` 的类型化读取、默认值、序列化和诊断警告。`AppPreferencesValues` 是唯一内置默认值来源，随附 JSON 由测试校验一致。偏好缺失、JSON 损坏或类型错误时应回退到内置默认值并返回警告。
+- `AppPreferences`：`preference.json` 的类型化读取、默认值、序列化和诊断警告。`AppPreferencesValues` 是唯一内置默认值来源，随附 JSON 由测试校验一致。`PreferenceJson.cpp` 负责分区解析与序列化，`ShortcutSettings.h` 为快捷键读写和冲突检查提供同一套字段与优先顺序。缺少文件时使用内置默认值，文档无效或字段类型错误时给出诊断。
 - `TranslationManager`：发现和加载 `labelqt_*.qm` 翻译资源。
 - `UndoStack`：对 Qt `QUndoStack` / `QUndoCommand` 的薄包装，项目内可逆编辑都应通过它进入撤销/重做系统。
 
@@ -101,7 +101,7 @@ src/ui/widgets            可复用小控件、主题、对话框窗口标志等
 - `PageManagementDraft`：独立工程快照上的页面顺序与 pending 计划；移除页同步剪裁 pending。表格只派生候选效果，局部撤销不改真实工程。
 - `ProjectTextSearchService`：范围与分组搜索、原文区间、工程指纹及批量替换规划。`ProjectSearchPanel` 不直接改标签，统一调用 `LabelEditController::replaceTexts`。
 - `ReviewSessionService`：审阅状态、兼容旧批注、人工配对、变更指纹与版本化持久化。`ProofreadReviewPanel` 管局部状态 / 配对编辑与撤销，修改前使用与持久化相同的预算校验；不再提供批注编辑。人工对应约束交给 `ProjectComparisonService` 重新计算。`ReviewStatusDelegate` 只负责彩色图标和状态文字，不让 renderer 修改业务状态。
-- `PreferenceStore`：设置文件基线、协作写锁、外改检测和原子提交，独立于工程恢复事务。窗口只管理草稿、显示错误和发出生效通知。
+- `PreferenceStore`：设置文件基线、协作写锁、外改检测和原子提交，独立于工程恢复事务。启动和设置窗口共用读取限制（4 MiB、10000 项、32 层）。桌面启动将同一份配置传给主题、翻译器和主窗口，`PreferenceWarningLabel` 负责显示诊断。
 - `BoundedJsonIo`：恢复、重命名、审阅及偏好记录共用的有界 JSON 读写和结构校验。各服务负责语义、上限和事务，不在 UI 直接解析持久化记录。
 - `FileRenameTransaction`：文件系统两阶段移动与两阶段回滚，保留无法恢复的文件及恢复映射；不操作工程模型或撤销栈。
 - `ProjectWorkflowController`：承接合并工程、保存合并结果、页面顺序调整与对应撤销命令的项目级工作流。`MainWindow` 只负责弹出对话框和刷新 UI。
@@ -179,7 +179,7 @@ src/ui/widgets            可复用小控件、主题、对话框窗口标志等
 
 合并预览通过 `ImagePageCache::previewLoader` 选择受限解码策略，输出不超过 1600×1600，源图最多 33,554,432 像素；
 源尺寸未知或超限只拒绝预览，不删除候选或禁止选择来源。主界面仍使用默认全分辨率加载，两种策略共用解码和文件版本验证，UI 不自行读取 / 解码图片。
-- `GroupFilterComboBox`：右上角分组多选筛选。
+- `CheckableFilterButton` 负责菜单勾选、标题和选择通知。`GroupFilterComboBox` 复用这些行为，在标签表、工程查找和图校中按工程分组顺序呈现颜色和形状，更新外观时保留筛选。
 - `PreferenceDialog`：偏好设置窗口，负责左侧分类导航、右侧页面栈和偏好 JSON 读写协调。复杂子页的表格逻辑应放到 `GroupStyleEditorWidget`、`AutomationShortcutEditorWidget` 或 `PreferenceDialogWidgets`。
 - `ThemeManager`：在创建窗口前安装统一的 Qlementine 桌面样式，按 `ColorScheme` 选择浅色或深色。特殊符号选择器优先使用 Inter，正文保留用户字体并追加回退。
 - `DesktopStyle`：集中适配 Qlementine。菜单、组合框、标签栏、滑块和数值框保留 Qt 的输入处理；窗口与委托无需识别主题。列表项的测量、子区域与绘制共同使用 Qt 的多行布局。组合框保留自己的委托和宽度约束，主题负责列表弹窗的底色与阴影。
@@ -360,7 +360,7 @@ LabelQt 会把自身需要随工程流转的内部元数据写入 LabelPlus comm
 
 新增偏好项时通常要同步：
 
-- `AppPreferences.h/.cpp`
+- `AppPreferences.h/.cpp` 和 `PreferenceJson.cpp`，快捷键还需对照 `ShortcutSettings.h`
 - `preference.json`
 - `PreferenceDialog` 或对应子控件
 - `README.md`

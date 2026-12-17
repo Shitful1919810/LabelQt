@@ -129,11 +129,6 @@ QString ReviewMetadataService::keyForLabel(const QString& imageName, int labelIn
     return QStringLiteral("%1#%2").arg(imageName, QString::number(labelIndex));
 }
 
-bool ReviewMetadataService::projectHasBaseline(const labelqt::core::Project& project)
-{
-    return metadataForProject(project).hasBaseline();
-}
-
 ReviewMetadata ReviewMetadataService::captureBaseline(const labelqt::core::Project& project)
 {
     return ProjectComparisonService::captureSnapshot(project);

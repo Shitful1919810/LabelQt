@@ -79,8 +79,7 @@ ImageReviewSession::Loader snapshot(const labelqt::core::Project& project, int i
 
 ImageReviewWindow::ImageReviewWindow(const labelqt::core::AppPreferences& preferences, QWidget* parent,
                                      const QString& storage)
-    : QDialog(parent), m_session(storage.isNull() ? draftFolder() : storage), m_pair(*m_session.pair()),
-      m_styles(preferences.groupStyles())
+    : QDialog(parent), m_session(storage.isNull() ? draftFolder() : storage), m_pair(*m_session.pair())
 {
     setWindowTitle(tr("Image review"));
     labelqt::ui::configureLargeDialogWindow(*this, {1260, 800}, false);
@@ -98,8 +97,8 @@ ImageReviewWindow::ImageReviewWindow(const labelqt::core::AppPreferences& prefer
     panes->setSpacing(1);
     layout->addLayout(panes, 1);
     panes->addWidget(m_sidebar);
-    setupPane(panes, m_a, preferences);
-    setupPane(panes, m_b, preferences);
+    setupPane(panes, m_a);
+    setupPane(panes, m_b);
     panes->addWidget(m_issues);
     auto* feedback = m_session.feedback();
     connect(m_b.canvas, &ReviewCanvas::selected, feedback, &labelqt::services::ReviewFeedback::select);
@@ -120,7 +119,7 @@ ImageReviewWindow::ImageReviewWindow(const labelqt::core::AppPreferences& prefer
                 m_session.intake()->discard();
         },
         Qt::QueuedConnection);
-    applyShortcuts(preferences);
+    applyPreferences(preferences);
     // Holding compare hides one canvas and can transfer focus before the release.
     installEventFilter(this);
     connect(qApp, &QApplication::focusChanged, this, [this](QWidget* previous, QWidget* current) {
@@ -137,7 +136,7 @@ ImageReviewWindow::ImageReviewWindow(const labelqt::core::AppPreferences& prefer
         refreshTools();
     });
     connect(&m_pair, &ImageReviewPair::groupsChanged, this, [this] {
-        m_filter->setGroups(m_pair.groups(), m_styles);
+        m_filter->setGroups(m_pair.groups());
         m_a.canvas->setGroups(m_pair.groups());
     });
     connect(&m_session, &ImageReviewSession::currentChanged, this, [this] {
@@ -310,7 +309,7 @@ void ImageReviewWindow::setupToolbar(QVBoxLayout* layout)
     refresh();
 }
 
-void ImageReviewWindow::setupPane(QHBoxLayout* panes, Pane& pane, const labelqt::core::AppPreferences& preferences)
+void ImageReviewWindow::setupPane(QHBoxLayout* panes, Pane& pane)
 {
     const bool original = &pane == &m_a;
     pane.panel = new QWidget(this);
@@ -379,7 +378,6 @@ void ImageReviewWindow::setupPane(QHBoxLayout* panes, Pane& pane, const labelqt:
     }
     pane.canvas = new ReviewCanvas(original ? *m_pair.original() : *m_pair.result(), m_pan, pane.panel);
     pane.canvas->setObjectName(original ? "reviewOriginal" : "reviewResult");
-    pane.canvas->setPreferences(preferences);
     column->addWidget(pane.canvas, 1);
     auto* empty = new QPushButton(pane.canvas->viewport());
     empty->setObjectName(original ? "reviewEmptyOriginal" : "reviewEmptyResult");
@@ -493,8 +491,11 @@ void ImageReviewWindow::updateMarkCaption()
     m_markIssue.button->setAccessibleName(caption);
 }
 
-void ImageReviewWindow::applyShortcuts(const labelqt::core::AppPreferences& preferences)
+void ImageReviewWindow::applyPreferences(const labelqt::core::AppPreferences& preferences)
 {
+    m_filter->setGroupStyles(preferences.groupStyles());
+    m_a.canvas->setPreferences(preferences);
+    m_b.canvas->setPreferences(preferences);
     m_comparison->setShortcut(preferences.imageReviewHoldShortcut());
     m_issues->setShortcuts(preferences);
     const auto bind = [](Binding& binding, const QKeySequence& key, const QString& title) {

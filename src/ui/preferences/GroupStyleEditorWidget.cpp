@@ -133,7 +133,7 @@ void GroupStyleEditorWidget::addStyleRow(const labelqt::core::LabelGroupStyle& s
     shapeComboBox->setCurrentIndex(shapeComboBox->findData(static_cast<int>(style.markerShape)));
     m_table->setCellWidget(row, shapeColumn, shapeComboBox);
 
-    connect(colorButton, &QPushButton::clicked, this, [this, row]() { chooseColor(row); });
+    connect(colorButton, &QPushButton::clicked, this, [this, colorButton]() { chooseColor(colorButton); });
     connect(diameterSpinBox, &QDoubleSpinBox::valueChanged, this, &GroupStyleEditorWidget::changed);
     connect(fontSpinBox, &QDoubleSpinBox::valueChanged, this, &GroupStyleEditorWidget::changed);
     connect(shapeComboBox, &QComboBox::currentIndexChanged, this, &GroupStyleEditorWidget::changed);
@@ -153,13 +153,8 @@ void GroupStyleEditorWidget::removeSelectedRows()
     }
 }
 
-void GroupStyleEditorWidget::chooseColor(int row)
+void GroupStyleEditorWidget::chooseColor(QPushButton* colorButton)
 {
-    auto* colorButton = qobject_cast<QPushButton*>(m_table->cellWidget(row, colorColumn));
-    if (colorButton == nullptr) {
-        return;
-    }
-
     const QColor currentColor(colorButton->property("color").toString());
     const QColor color = QColorDialog::getColor(currentColor, this, tr("Choose group color"));
     if (!color.isValid()) {

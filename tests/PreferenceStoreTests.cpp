@@ -1,8 +1,10 @@
 #include "core/AppPreferences.h"
 #include "core/AtomicFileWriter.h"
 #include "services/preferences/PreferenceStore.h"
+#include "ui/preferences/GroupStyleEditorWidget.h"
 #include "ui/preferences/PreferenceDialog.h"
 #include <QCheckBox>
+#include <QColorDialog>
 
 #include <QAction>
 #include <QApplication>
@@ -128,6 +130,7 @@ private slots:
     void failedLoadRetainsBaseline();
     void failedSaveCanBeRetried();
     void missingParentIsCreated();
+    void groupColorFollowsRowAfterDeletion();
     void markerAndListPreferencesRoundTrip();
     void dialogFailedSaveNeverApplies();
     void dialogOversizedLoadAndSaveKeepDraft();
@@ -203,6 +206,7 @@ void PreferenceStoreTests::boundedDocuments()
     const auto snapshot = store.load();
     QVERIFY(snapshot);
     QCOMPARE(snapshot->document, accepted);
+    QVERIFY(PreferenceStore::readPreferences(store.path()).warnings.isEmpty());
 
     const auto failedSave = store.save(rejected);
     QVERIFY(!failedSave);
@@ -214,6 +218,7 @@ void PreferenceStoreTests::boundedDocuments()
 
     const QByteArray invalidBytes = rejected.toJson();
     QVERIFY(AtomicFileWriter::write(store.path(), invalidBytes));
+    QVERIFY(!PreferenceStore::readPreferences(store.path()).warnings.isEmpty());
     QVERIFY(!store.load());
     QVERIFY(store.hasBaseline());
     QVERIFY(!store.save(document(2)));
@@ -371,6 +376,27 @@ void PreferenceStoreTests::missingParentIsCreated()
     QCOMPARE(QJsonDocument::fromJson(readBytes(store.path())), document(1));
 }
 
+void PreferenceStoreTests::groupColorFollowsRowAfterDeletion()
+{
+    GroupStyleEditorWidget editor;
+    const auto defaults = labelqt::core::defaultLabelGroupStyles();
+    editor.loadStyles(defaults);
+    auto* table = editor.findChild<QTableWidget*>();
+    QVERIFY(table && table->rowCount() == 3);
+    table->removeRow(0);
+    auto* button = qobject_cast<QPushButton*>(table->cellWidget(0, 0));
+    QVERIFY(button);
+    QTimer::singleShot(0, &editor, [] {
+        if (auto* dialog = qobject_cast<QColorDialog*>(QApplication::activeModalWidget())) {
+            dialog->setCurrentColor(Qt::magenta);
+            dialog->accept();
+        }
+    });
+    button->click();
+    QCOMPARE(editor.styles().at(0).groupColor, QColor(Qt::magenta));
+    QCOMPARE(editor.styles().at(1).groupColor, defaults.at(2).groupColor);
+}
+
 void PreferenceStoreTests::markerAndListPreferencesRoundTrip()
 {
     using labelqt::core::MarkerShape;
@@ -390,7 +416,7 @@ void PreferenceStoreTests::markerAndListPreferencesRoundTrip()
     preserve->setChecked(true);
     QVERIFY(dialog.hasUnsavedChanges());
     applyButton(dialog)->click();
-    const auto saved = AppPreferences::loadFromFile(path);
+    const auto saved = PreferenceStore::readPreferences(path);
     QVERIFY(saved.warnings.isEmpty());
     QVERIFY(saved.preferences.labelTablePreserveLineBreaks());
     QCOMPARE(saved.preferences.groupStyles().size(), values.groupStyles.size());
@@ -476,7 +502,7 @@ void PreferenceStoreTests::dialogOversizedLoadAndSaveKeepDraft()
     applyButton(dialog)->click();
     QCOMPARE(applied.count(), 1);
     QVERIFY(!dialog.hasUnsavedChanges());
-    QCOMPARE(AppPreferences::loadFromFile(path).preferences.backupPath(), QStringLiteral("custom-bak"));
+    QCOMPARE(PreferenceStore::readPreferences(path).preferences.backupPath(), QStringLiteral("custom-bak"));
 }
 
 void PreferenceStoreTests::dialogLoadsDiskInsteadOfStaleApplicationState()
@@ -515,7 +541,7 @@ void PreferenceStoreTests::dialogLoadsDiskInsteadOfStaleApplicationState()
     QVERIFY(!applyButton(dialog)->isEnabled());
     applyButton(dialog)->click();
     QCOMPARE(applied.count(), 1);
-    QCOMPARE(AppPreferences::loadFromFile(path).preferences.backupMaximumCount(), disk.backupMaximumCount());
+    QCOMPARE(PreferenceStore::readPreferences(path).preferences.backupMaximumCount(), disk.backupMaximumCount());
 }
 
 void PreferenceStoreTests::dialogReloadKeepsRuntimePendingUntilApply()
@@ -621,7 +647,7 @@ void PreferenceStoreTests::dialogDiskDirtyCanMatchRuntime()
     QVERIFY(applyButton(dialog)->isEnabled());
     applyButton(dialog)->click();
     QCOMPARE(applied.count(), 1);
-    QCOMPARE(AppPreferences::loadFromFile(path).preferences.backupPath(), runtime.backupPath());
+    QCOMPARE(PreferenceStore::readPreferences(path).preferences.backupPath(), runtime.backupPath());
     QVERIFY(!dialog.hasUnsavedChanges());
     QVERIFY(!dialog.hasUnappliedChanges());
     QVERIFY(!applyButton(dialog)->isEnabled());
@@ -765,7 +791,7 @@ void PreferenceStoreTests::symbolPreferences()
     table->item(1, 2)->setData(Qt::EditRole, QKeySequence{});
     applyButton(dialog)->click();
     QCOMPARE(applied.count(), 1);
-    const auto saved = AppPreferences::loadFromFile(path);
+    const auto saved = PreferenceStore::readPreferences(path);
     QVERIFY(saved.warnings.isEmpty());
     const auto values = saved.preferences.values();
     QCOMPARE(values.symbolPickerShortcut, QKeySequence("Alt+S"));
@@ -819,7 +845,7 @@ void PreferenceStoreTests::symbolPreferences()
     }
     applyButton(dialog)->click();
     QCOMPARE(applied.count(), 2);
-    QVERIFY(AppPreferences::loadFromFile(path).preferences.values().specialSymbols.isEmpty());
+    QVERIFY(PreferenceStore::readPreferences(path).preferences.values().specialSymbols.isEmpty());
 }
 
 void PreferenceStoreTests::symbolConflicts()
@@ -879,7 +905,7 @@ void PreferenceStoreTests::imageReviewShortcuts()
     editor->setKeySequence(shortcut);
     QVERIFY(dialog.hasUnsavedChanges());
     applyButton(dialog)->click();
-    const auto saved = AppPreferences::loadFromFile(path);
+    const auto saved = PreferenceStore::readPreferences(path);
     QVERIFY(saved.warnings.isEmpty());
     QCOMPARE(saved.preferences.imageReviewHoldShortcut(), shortcut);
     QCOMPARE(saved.preferences.imageReviewSaveIssueShortcut(), QKeySequence("Ctrl+S"));
@@ -895,7 +921,7 @@ void PreferenceStoreTests::imageReviewShortcuts()
     QCOMPARE(saved.preferences.nextSearchMatchShortcut(), shortcut);
     editor->clear();
     applyButton(dialog)->click();
-    const auto disabled = AppPreferences::loadFromFile(path);
+    const auto disabled = PreferenceStore::readPreferences(path);
     QVERIFY(disabled.warnings.isEmpty());
     QVERIFY(disabled.preferences.imageReviewHoldShortcut().isEmpty());
     QVERIFY(disabled.preferences.imageReviewSaveIssueShortcut().isEmpty());
@@ -955,7 +981,7 @@ void PreferenceStoreTests::dialogOpacitySlidersPreservePercentValues()
     QVERIFY(applyButton(dialog)->isEnabled());
     applyButton(dialog)->click();
     QCOMPARE(applied.count(), 1);
-    const auto saved = AppPreferences::loadFromFile(path).preferences;
+    const auto saved = PreferenceStore::readPreferences(path).preferences;
     QCOMPARE(saved.markerTextBubbleOpacity(), 0.35);
     QCOMPARE(saved.canvasLabelTextEditorOpacity(), 0.60);
     PreferenceDialog reopened(path, saved, {});

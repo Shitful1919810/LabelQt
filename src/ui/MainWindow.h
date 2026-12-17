@@ -30,6 +30,8 @@ class QCloseEvent;
 class QAction;
 class QComboBox;
 class QLabel;
+class PreferenceWarningLabel;
+class OperationMessageLabel;
 class QMenu;
 class QPlainTextEdit;
 class QPushButton;
@@ -58,7 +60,6 @@ class ProjectSearchPanel;
 class ProofreadingController;
 class ProofreadNotesWidget;
 class PreferenceDialog;
-class ViewportFittedTableColumns;
 
 namespace labelqt::services {
 struct ClipboardLabels;
@@ -70,6 +71,7 @@ class MainWindow final : public QMainWindow {
 
 public:
     explicit MainWindow(QWidget* parent = nullptr);
+    explicit MainWindow(const labelqt::core::AppPreferencesLoadResult& preferences, QWidget* parent = nullptr);
     ~MainWindow() override;
 
     bool openProjectFile(const QString& path);
@@ -83,6 +85,11 @@ private:
     void createActions();
     void createMenus();
     void createCentralWidget();
+    QWidget* createCanvasPanel();
+    QWidget* createLabelPanel();
+    QWidget* createBatchBar(QWidget* detailsPanel);
+    void createSearchPanel(QWidget* rightPanel, QWidget* groupBar);
+    void bindWorkspaceEditors();
     void newProject();
     void openProject();
     void mergeProjects();
@@ -132,7 +139,6 @@ private:
     void clearLabelTextPreviewFromTableEditor(QPersistentModelIndex index);
     void openCanvasLabelTextEditor(int index);
     void commitCanvasLabelTextEditor();
-    void cancelCanvasLabelTextEditor();
     void closeCanvasLabelTextEditor();
     void moveLabel(int index, QPointF normalizedPosition);
     void moveLabels(QVector<int> indexes, QVector<QPointF> normalizedPositions);
@@ -141,7 +147,6 @@ private:
     void updateEditShortcuts();
     void updateUndoRedoActions();
     void showUndoRedoMessage(const QString& prefix, const QString& message);
-    QString richUndoRedoMessage(QString message) const;
     void selectPreviousPage();
     void selectNextPage();
     void selectNextVisibleLabel();
@@ -178,17 +183,12 @@ private:
     void updateEditorHints();
     void restoreLayoutState();
     void saveLayoutState() const;
-    void restoreLabelTableColumnWidths();
-    void saveLabelTableColumnWidths() const;
     void restoreProjectSessionState();
     void saveProjectSessionState() const;
     void configureBackupTimer();
     void performAutoBackup();
-    void applyLabelTableFont();
     void applyTextEditorFont();
-    void showPreferenceWarnings();
     void applyPreferences(labelqt::core::AppPreferencesLoadResult result);
-    QString preferenceWarningText(const labelqt::core::AppPreferenceWarning& warning) const;
     QStringList defaultProjectGroups() const;
     bool isProofreadingModeActive() const;
     bool shouldCenterCanvasForTableSelection() const;
@@ -218,7 +218,6 @@ private:
     LabelGroupDelegate* m_labelGroupDelegate{nullptr};
     std::unique_ptr<LabelSelectionController> m_labelSelectionController;
     LabelTableView* m_labelView{nullptr};
-    ViewportFittedTableColumns* m_labelTableColumns{nullptr};
     QPlainTextEdit* m_textEdit{nullptr};
     SpecialSymbolController* m_bottomSymbols{nullptr};
     SpecialSymbolController* m_tableSymbols{nullptr};
@@ -237,10 +236,10 @@ private:
     GroupFilterComboBox* m_groupFilterComboBox{nullptr};
     QComboBox* m_labelGroupComboBox{nullptr};
     QLabel* m_pageSourceLabel{nullptr};
-    QLabel* m_warningLabel{nullptr};
+    PreferenceWarningLabel* m_warningLabel{nullptr};
     QLabel* m_proofreadingStatusLabel{nullptr};
     QLabel* m_projectCaption{};
-    QLabel* m_operationMessageLabel{nullptr};
+    OperationMessageLabel* m_operationMessageLabel{nullptr};
     WorkspaceShell* m_workspace{nullptr};
     QList<QAction*> m_selectionActions;
     QAction* m_imageReviewAction{nullptr};
@@ -278,7 +277,6 @@ private:
     labelqt::core::AppPreferences m_preferences;
     QPointer<PreferenceDialog> m_preferenceDialog;
     QPointer<ImageReviewWindow> m_imageReview;
-    QVector<labelqt::core::AppPreferenceWarning> m_preferenceWarnings;
     int m_currentImageIndex{-1};
     int m_currentLabelIndex{-1};
     bool m_isUpdatingUi{false};
@@ -287,10 +285,8 @@ private:
     int m_pendingTextEditImageIndex{-1};
     int m_pendingTextEditLabelIndex{-1};
     QString m_pendingTextEditOldText;
-    QFont m_defaultLabelTableFont;
     QFont m_defaultTextEditFont;
     labelqt::services::SessionStateStore m_sessionStateStore;
     labelqt::core::UndoStack m_undoStack;
-    int m_operationMessageSerial{0};
     bool m_automationEditingBlocked{false};
 };

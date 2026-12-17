@@ -76,7 +76,7 @@ struct ReviewChange {
 class ReviewMetadataService final {
 public:
     static QString keyForLabel(const QString& imageName, int labelIndex);
-    static bool projectHasBaseline(const labelqt::core::Project& project);
+
     static ReviewMetadata captureBaseline(const labelqt::core::Project& project);
     static ReviewMetadata metadataForProject(const labelqt::core::Project& project);
     static QVector<ReviewChange> changesForProject(const labelqt::core::Project& project,

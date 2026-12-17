@@ -2,8 +2,8 @@
 #include "ui/widgets/LicenseDialog.h"
 #include "ui/widgets/ThemeManager.h"
 
-#include "core/AppPreferences.h"
 #include "core/TranslationManager.h"
+#include "services/preferences/PreferenceStore.h"
 #include "services/proofread/TextDiffService.h"
 
 #include <QApplication>
@@ -35,8 +35,7 @@ int main(int argc, char* argv[])
     QApplication::setApplicationName("LabelQt");
     QApplication::setOrganizationName("LabelQt");
     QApplication::setApplicationVersion(QStringLiteral(LABELQT_VERSION));
-    const labelqt::core::AppPreferencesLoadResult preferences =
-        labelqt::core::AppPreferences::loadWithDiagnostics();
+    const labelqt::core::AppPreferencesLoadResult preferences = labelqt::services::PreferenceStore::loadForStartup();
     labelqt::services::TextDiffService::setCleanupMode(preferences.preferences.textDiffCleanupMode());
     labelqt::ui::initializeAppearance(preferences.preferences.colorScheme());
     installTranslator(app, preferences.preferences.applicationLanguage());
@@ -57,7 +56,7 @@ int main(int argc, char* argv[])
         return output.write(notices) == notices.size() && output.flush() ? 0 : 1;
     }
 
-    MainWindow window;
+    MainWindow window(preferences);
     window.show();
 
     const QStringList positionalArguments = parser.positionalArguments();
