@@ -307,7 +307,7 @@ qt_add_executable(LabelQt
 )
 
 target_link_libraries(LabelQt PRIVATE LabelQtDesktop)
-target_compile_definitions(LabelQt PRIVATE LABELQT_VERSION="${PROJECT_VERSION}")
+target_compile_definitions(LabelQt PRIVATE LABELQT_VERSION="${LABELQT_VERSION}")
 
 # The static release packager stages only notices, never the Qt source archives.
 set(LABELQT_NATIVE_NOTICES_DIR "" CACHE PATH "Native dependency notices for the standalone executable")

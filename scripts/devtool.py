@@ -251,7 +251,13 @@ MODULE_TOPICS = (
         name="release",
         keywords=("release", "package", "zip", "msi", "deb", "rpm"),
         files=(
-            ".github/workflows/windows-static.yml",
+            ".github/workflows/*.yml",
+            "version.json",
+            "releases/*.md",
+            "scripts/package_linux_release.sh",
+            "scripts/package_android_release.py",
+            "scripts/release_manifest.py",
+            "scripts/test_release_manifest.py",
             "cmake/triplets/*.cmake",
             "scripts/windows_dependencies.py",
             "scripts/build_windows_static.py",
@@ -264,7 +270,7 @@ MODULE_TOPICS = (
             "THIRD_PARTY_NOTICES.md",
         ),
         notes=(
-            "正式发行矩阵为 Windows shared/static 与 Linux RPM；DEB 和 Linux static 仅为实验性。",
+            "自动构建 Windows 静态版、Fedora RPM、Ubuntu DEB、Android 技术预览版和两本手册。",
             "发行包需要包含许可证和第三方声明，Windows static 还必须包含源码与重链接信息。",
             "Windows 便携包与 Linux 安装包的脚本来源路径不同，修改前先查 release checklist。",
         ),

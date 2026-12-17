@@ -74,7 +74,7 @@ qt_add_executable(LabelQtMobile
 )
 target_link_libraries(LabelQtMobile PRIVATE LabelQtMobilePresentation Qt6::Quick Qt6::QuickControls2 Qt6::Svg)
 labelqt_enable_warnings(LabelQtMobile)
-set(LABELQT_MOBILE_VERSION "${PROJECT_VERSION}")
+set(LABELQT_MOBILE_VERSION "${LABELQT_VERSION}")
 target_compile_definitions(LabelQtMobile PRIVATE LABELQT_MOBILE_VERSION="${LABELQT_MOBILE_VERSION}")
 set_source_files_properties(qml/Main.qml PROPERTIES QT_RESOURCE_ALIAS Main.qml)
 set_source_files_properties(qml/ProjectCanvas.qml PROPERTIES QT_RESOURCE_ALIAS ProjectCanvas.qml)
@@ -133,7 +133,7 @@ if(ANDROID)
         QT_ANDROID_PACKAGE_SOURCE_DIR "${package_dir}"
         QT_ANDROID_PACKAGE_NAME org.labelqt.mobile
         QT_ANDROID_VERSION_NAME "${LABELQT_MOBILE_VERSION}"
-        QT_ANDROID_VERSION_CODE 10200
+        QT_ANDROID_VERSION_CODE ${LABELQT_ANDROID_CODE}
         QT_ANDROID_MIN_SDK_VERSION 28
         QT_ANDROID_TARGET_SDK_VERSION 36
     )

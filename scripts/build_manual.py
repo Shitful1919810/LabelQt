@@ -17,7 +17,7 @@ def repo_root() -> Path:
 
 def referenced_screenshots(typst: str, source: Path) -> list[str]:
     result = subprocess.run(
-        [typst, "query", "--input", "screenshot-files=[]", str(source), "<manual-screenshot>", "--field", "value"],
+        [typst, "query", "--root", str(repo_root()), "--input", "screenshot-files=[]", str(source), "<manual-screenshot>", "--field", "value"],
         check=True, stdout=subprocess.PIPE, text=True,
     )
     files = json.loads(result.stdout)
@@ -92,7 +92,7 @@ def main() -> int:
 
     for source, output, available in jobs:
         output.parent.mkdir(parents=True, exist_ok=True)
-        command = [typst, "compile"]
+        command = [typst, "compile", "--root", str(root)]
         if args.with_screenshots:
             command.extend(["--input", "screenshot-files=" + json.dumps(available)])
         subprocess.run([*command, str(source), str(output)], cwd=root, check=True)

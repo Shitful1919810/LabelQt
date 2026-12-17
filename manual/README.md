@@ -26,7 +26,7 @@ python scripts/build_manual.py --edition desktop
 python scripts/build_manual.py --edition mobile --output dist/phone.pdf
 ```
 
-仅指定 `--output` 时默认构建电脑端手册。也可直接执行 `typst compile manual/main.typ desktop.pdf` 或 `typst compile manual/mobile.typ mobile.pdf`。
+仅指定 `--output` 时默认构建电脑端手册。也可直接执行 `typst compile --root . manual/main.typ desktop.pdf` 或 `typst compile --root . manual/mobile.typ mobile.pdf`。
 
 ## 更新
 
