@@ -1,5 +1,7 @@
 #include "ui/widgets/GroupFilterComboBox.h"
 
+#include "ui/widgets/WorkspaceTools.h"
+#include <oclero/qlementine/style/QlementineStyle.hpp>
 #include <QCheckBox>
 #include <QFrame>
 #include <QHBoxLayout>
@@ -19,12 +21,18 @@ GroupFilterComboBox::GroupFilterComboBox(QWidget* parent) : QToolButton(parent),
 
 void GroupFilterComboBox::setGroups(const QStringList& groups, QVector<labelqt::core::LabelGroupStyle> groupStyles)
 {
+    m_groupStyles = std::move(groupStyles);
+    setGroups(groups);
+}
+
+void GroupFilterComboBox::setGroups(const QStringList& groups)
+{
     m_groups = groups;
     m_selectedGroups.clear();
     for (const QString& group : m_groups) {
         m_selectedGroups.insert(group);
     }
-    setGroupStyles(std::move(groupStyles));
+    rebuildMenu();
     updateButtonText();
 }
 
@@ -94,12 +102,16 @@ void GroupFilterComboBox::rebuildMenu()
 
     m_menu.addSeparator();
 
-    for (const QString& group : m_groups) {
+    for (qsizetype index = 0; index < m_groups.size(); ++index) {
+        const auto& group = m_groups.at(index);
         auto* action = new QWidgetAction(&m_menu);
         auto* checkBox = new QCheckBox(group, &m_menu);
-        const QColor color = colorForGroup(group);
-        if (color.isValid()) {
-            checkBox->setStyleSheet(QStringLiteral("QCheckBox { color: %1; }").arg(color.name()));
+        if (index < m_groupStyles.size()) {
+            const auto& style = m_groupStyles.at(index);
+            // The parent tool button recolors its icons, but group colors carry meaning.
+            oclero::qlementine::QlementineStyle::setAutoIconColor(checkBox, oclero::qlementine::AutoIconColor::None);
+            checkBox->setIcon(workspaceui::markerIcon(style.markerShape, style.groupColor));
+            checkBox->setIconSize({16, 16});
         }
         checkBox->setProperty("filterKey", group);
         checkBox->setChecked(m_selectedGroups.contains(group));
@@ -134,15 +146,6 @@ void GroupFilterComboBox::refreshMenuChecks()
         const QSignalBlocker blocker(checkBox);
         checkBox->setChecked(m_selectedGroups.contains(group));
     }
-}
-
-QColor GroupFilterComboBox::colorForGroup(const QString& group) const
-{
-    const int index = static_cast<int>(m_groups.indexOf(group));
-    if (index < 0 || index >= static_cast<int>(m_groupStyles.size())) {
-        return {};
-    }
-    return m_groupStyles.at(index).groupColor;
 }
 
 void GroupFilterComboBox::selectAll()

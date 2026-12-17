@@ -343,9 +343,11 @@ LabelQt 会把自身需要随工程流转的内部元数据写入 LabelPlus comm
 - `automation.showRunLog`：是否显示自动化 stdout/stderr 日志窗口。
 - `automation.python.command` / `arguments` / `autoInstallRequirements` / `pipIndexUrl`：自动化 Python 解释器和依赖安装设置。
 - `automation.shortcuts`：用户给自动化脚本绑定的快捷键。
-- `input.symbolPickerShortcut`：桌面特殊符号列表，默认 `Alt+A`，清空后仍可点 Ω；自动化菜单访问键为 `Alt+T`。支持符号的输入框优先处理 `Alt+H`，其他位置仍可打开帮助。符号键匹配和冲突检查共用 `normalizedSymbolKey`，兼容尖括号键与逗号、句号键。
+- `input.symbolPickerShortcut`：桌面特殊符号列表，默认 `Alt+A`，清空后仍可点 Ω；自动化菜单访问键为 `Alt+T`。符号输入框默认用 `Alt+H` 插入 ♡、`Alt+O` 插入 ♥，其他位置仍可用 `Alt+H` 打开帮助。符号键匹配和冲突检查共用 `normalizedSymbolKey`，兼容尖括号键与逗号、句号键。
 - `specialSymbols` 是有序的个人符号库（最多 256 项），每项包含单行 `text`、可选 `name` 和直接插入的 `shortcut`。缺省使用内置库，空数组保持为空。内置名称在显示时翻译。偏好页拒绝冲突；加载旧配置时优先保留原功能，符号键按列表顺序保留首个有效绑定。
 - `labelMarker`、`groupStyles`：标签标记默认样式和按分组覆盖的样式。
+- 桌面端的 `groupStyles[].markerStyle` 支持 `circle`、`square`、`diamond`、`hexagon` 和 `shield`。画布、列表、分组菜单及偏好预览共用形状轮廓。
+- `labelTable.preserveLineBreaks` 默认关闭，列表预览将硬换行显示为空格，打开后保留原始换行。两种模式都按列宽折行，受 `maxTextRows` 限制，不改变编辑器内容或工程数据。
 - `labelTable`、`labelTextEditor`、`markerTextBubble`、`canvasLabelTextEditor`：表格、文本框、气泡和临时编辑框的字体、透明度和显示细节。`markerTextBubble.maxLineCharacters` 控制气泡单行软换行阈值；真实换行应保留可见换行标记。
 - `input`：主窗口和图校的快捷键、修饰键。`AppPreferences` 按同一张字段表读写键位并区分窗口作用域，偏好页通过成员绑定读写草稿。
 - `input.imageReviewHoldShortcut`、`input.imageReviewMarkShortcut`、`input.imageReviewNextPageShortcut`、`input.imageReviewPreviousPageShortcut`：单图临时对照、标问题、下一页和上一页，默认 `Space`、`M`、`PgDown`、`PgUp`。`input.imageReviewSaveIssueShortcut` 和 `input.imageReviewNextCategoryShortcut` 默认 `Ctrl+Return`、`Tab`。各接受一个按键组合，空串禁用，非法或多段序列回退默认值。图校内不允许重复，读到冲突配置时保留前者、禁用后者并提示。与主窗口查找、自动化快捷键分开处理。

@@ -350,7 +350,12 @@ QVector<int> SessionStateStore::proofreadingChangesColumnWidths(const QVector<in
 {
     QSettings settings;
     settings.beginGroup(layoutGroup);
-    const QVariantList values = settings.value(proofreadingChangesColumnWidthsKey).toList();
+    QVariantList values = settings.value(proofreadingChangesColumnWidthsKey).toList();
+    // The translation preview was inserted immediately before the final review column.
+    if (values.size() == 5 && defaultWidths.size() == 6) {
+        constexpr int previewColumn = 4;
+        values.insert(previewColumn, defaultWidths.at(previewColumn));
+    }
     if (values.size() != defaultWidths.size()) {
         return defaultWidths;
     }

@@ -121,7 +121,7 @@ void PageOrderDialog::done(int result)
 void PageOrderDialog::buildUi(int initialPage)
 {
     setWindowTitle(tr("Manage Pages"));
-    labelqt::ui::configureLargeDialogWindow(*this, QSize(1100, 760));
+    labelqt::ui::configureLargeDialogWindow(*this, QSize(1280, 820));
 
     auto* rootLayout = new QVBoxLayout(this);
     auto* header = new QHBoxLayout;
@@ -130,7 +130,7 @@ void PageOrderDialog::buildUi(int initialPage)
     auto* grid = workspaceui::tool(this, "layout-grid", tr("Thumbnails"), true);
     grid->setObjectName("showPageThumbnails");
     list->setObjectName("showPageTable");
-    for (auto* view : {list, grid}) {
+    for (auto* view : {grid, list}) {
         view->setCheckable(true);
         views->addButton(view);
         header->addWidget(view);
@@ -161,6 +161,14 @@ void PageOrderDialog::buildUi(int initialPage)
     connect(redoButton, &QToolButton::clicked, this, [this] { m_pageOrderModel->undoStack().redo(); });
 
     header->addStretch();
+    auto* size = new QSlider(Qt::Horizontal, this);
+    size->setRange(132, 320);
+    size->setValue(PageThumbnailView::defaultTileWidth);
+    size->setMaximumWidth(110);
+    size->setAccessibleName(tr("Thumbnail size"));
+    auto* sizeLabel = new QLabel(tr("Thumbnail size"), this);
+    header->addWidget(sizeLabel);
+    header->addWidget(size);
     rootLayout->addLayout(header);
     rootLayout->addWidget(workspaceui::divider(this, Qt::Horizontal));
 
@@ -168,6 +176,9 @@ void PageOrderDialog::buildUi(int initialPage)
     splitter->setChildrenCollapsible(false);
     auto* work = new QStackedWidget(splitter);
     work->addWidget(buildPageViews());
+    connect(size, &QSlider::valueChanged, m_grid, &PageThumbnailView::setTileWidth);
+    connect(grid, &QToolButton::toggled, size, &QSlider::setVisible);
+    connect(grid, &QToolButton::toggled, sizeLabel, &QLabel::setVisible);
     auto bindPageKey = [this](const QKeySequence& key, QToolButton* button) {
         auto* shortcut = new QShortcut(key, m_views, button, &QToolButton::click, Qt::WidgetWithChildrenShortcut);
         shortcut->setAutoRepeat(false);
@@ -189,13 +200,15 @@ void PageOrderDialog::buildUi(int initialPage)
     }
     splitter->setStretchFactor(0, 1);
     splitter->setStretchFactor(1, 1);
-    splitter->setSizes({810, 285});
+    splitter->setSizes({950, 300});
     rootLayout->addWidget(splitter, 1);
-    auto switchView = [this, list, grid, work] {
+    auto switchView = [this, list, grid, work, size, sizeLabel] {
         const bool repair = m_inspector->currentIndex() == 2;
         for (auto* view : {list, grid})
             view->setEnabled(!repair);
         work->setCurrentIndex(repair ? 1 : 0);
+        size->setVisible(!repair && grid->isChecked());
+        sizeLabel->setVisible(!repair && grid->isChecked());
         if (repair) {
             m_repair->refresh(m_pageOrderModel->sourceIndexForRow(m_pageTable->currentIndex().row()));
         }
@@ -331,19 +344,6 @@ QWidget* PageOrderDialog::buildPageViews()
     auto* pageListPanel = new QWidget;
     auto* pageListLayout = new QVBoxLayout(pageListPanel);
     pageListLayout->setContentsMargins(0, 0, 6, 0);
-    auto* controls = new QHBoxLayout;
-    auto* size = new QSlider(Qt::Horizontal, pageListPanel);
-    size->setRange(132, 320);
-    size->setValue(192);
-    size->setMaximumWidth(140);
-    size->setAccessibleName(tr("Thumbnail size"));
-    controls->addStretch();
-    controls->addWidget(new QLabel(tr("Thumbnail size"), pageListPanel));
-    controls->addWidget(size);
-    auto* panel = new QWidget(pageListPanel);
-    panel->setLayout(controls);
-    controls->setContentsMargins(4, 0, 6, 0);
-    pageListLayout->addWidget(panel);
     m_pageTable = new QTableView(pageListPanel);
     m_pageTable->setModel(m_pageOrderModel);
     m_pageTable->setMinimumWidth(320);
@@ -351,8 +351,7 @@ QWidget* PageOrderDialog::buildPageViews()
     m_pageTable->setItemDelegateForColumn(PageOrderListModel::RenameStatusColumn,
                                           new RenameStatusDelegate(m_pageTable));
     configureTableColumns();
-    m_pageTable->setShowGrid(false);
-    m_pageTable->setAlternatingRowColors(true);
+    workspaceui::styleTable(m_pageTable);
     m_views = new QStackedWidget(pageListPanel);
     m_views->addWidget(m_pageTable);
     m_grid = new PageThumbnailView(m_views);
@@ -370,9 +369,6 @@ QWidget* PageOrderDialog::buildPageViews()
     m_views->addWidget(m_grid);
     pageListLayout->addWidget(m_views, 3);
 
-    panel->hide();
-    connect(m_views, &QStackedWidget::currentChanged, panel, [panel](int view) { panel->setVisible(view == 1); });
-    connect(size, &QSlider::valueChanged, m_grid, &PageThumbnailView::setTileWidth);
     return pageListPanel;
 }
 

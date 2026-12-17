@@ -15,7 +15,8 @@ class GroupFilterComboBox final : public QToolButton {
 public:
     explicit GroupFilterComboBox(QWidget* parent = nullptr);
 
-    void setGroups(const QStringList& groups, QVector<labelqt::core::LabelGroupStyle> groupStyles = {});
+    void setGroups(const QStringList& groups);
+    void setGroups(const QStringList& groups, QVector<labelqt::core::LabelGroupStyle> groupStyles);
     void setGroupStyles(QVector<labelqt::core::LabelGroupStyle> styles);
     QStringList selectedGroups() const;
     void setSelectedGroups(const QStringList& groups);
@@ -31,7 +32,6 @@ private:
     void clearSelection();
     void emitSelectionChanged();
     void updateButtonText();
-    QColor colorForGroup(const QString& group) const;
 
     QStringList m_groups;
     QVector<labelqt::core::LabelGroupStyle> m_groupStyles;

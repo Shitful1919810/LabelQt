@@ -12,19 +12,15 @@
 
 class QPlainTextEdit;
 
-class LabelNumberDelegate final : public QStyledItemDelegate {
-public:
-    using QStyledItemDelegate::QStyledItemDelegate;
-    void paint(QPainter* painter, const QStyleOptionViewItem& option, const QModelIndex& index) const override;
-};
-
 class LabelTextDelegate final : public QStyledItemDelegate {
     Q_OBJECT
 
 public:
     explicit LabelTextDelegate(QObject* parent = nullptr);
 
+    QString displayText(const QVariant& value, const QLocale& locale) const override;
     void setCommitShortcut(QKeySequence shortcut);
+    void setPreserveLineBreaks(bool preserve) { m_preserveLineBreaks = preserve; }
     void setMaximumTextRows(int rows);
     int maximumTextHeight(const QFontMetrics& metrics) const;
     void destroyEditor(QWidget* editor, const QModelIndex& index) const override;
@@ -49,6 +45,7 @@ private:
     mutable QPointer<QWidget> m_editor;
 
     QKeySequence m_commitShortcut{QStringLiteral("Ctrl+Return")};
+    bool m_preserveLineBreaks{false};
     int m_maximumTextRows{4};
 };
 
@@ -65,8 +62,6 @@ public:
     void paint(QPainter* painter, const QStyleOptionViewItem& option, const QModelIndex& index) const override;
 
 private:
-    QColor colorForGroup(const QString& group) const;
-
     QStringList m_groups;
     QVector<labelqt::core::LabelGroupStyle> m_groupStyles;
 };

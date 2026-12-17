@@ -271,15 +271,11 @@ void ImageReviewWindow::setupToolbar(QVBoxLayout* layout)
         mark->setVisible(m_session.hasBoth());
         mark->setEnabled(feedback->canMark() || feedback->marking());
         mark->setChecked(feedback->marking());
-        mark->setText(feedback->marking() ? tr("Cancel mark")
-                      : m_session.hasResult()
-                          ? tr("Mark issue")
-                          : QCoreApplication::translate("labelqt::services::ReviewFeedback", "Missing result"));
+        updateMarkCaption();
         issues->setVisible(m_session.hasBoth());
         issues->setText(ReviewIssuePanel::tr("Issues (%1)").arg(feedback->issues().size()));
         issues->setAccessibleName(issues->text());
         issues->setToolTip(issues->text());
-        mark->setAccessibleName(mark->text());
     };
     connect(feedback, &labelqt::services::ReviewFeedback::changed, this, refreshIssues);
     refreshIssues();
@@ -484,6 +480,19 @@ void ImageReviewWindow::setupNavigation(QVBoxLayout* layout)
     refresh();
 }
 
+void ImageReviewWindow::updateMarkCaption()
+{
+    QString caption = tr("Mark issue");
+    if (m_session.feedback()->marking())
+        caption = tr("Cancel mark");
+    else if (!m_session.hasResult())
+        caption = QCoreApplication::translate("labelqt::services::ReviewFeedback", "Missing result");
+    else if (!m_markIssue.sequence.isEmpty())
+        caption += "   " + m_markIssue.sequence.toString(QKeySequence::NativeText);
+    m_markIssue.button->setText(caption);
+    m_markIssue.button->setAccessibleName(caption);
+}
+
 void ImageReviewWindow::applyShortcuts(const labelqt::core::AppPreferences& preferences)
 {
     m_comparison->setShortcut(preferences.imageReviewHoldShortcut());
@@ -493,6 +502,7 @@ void ImageReviewWindow::applyShortcuts(const labelqt::core::AppPreferences& pref
         binding.button->setToolTip(key.isEmpty() ? title : title + " (" + key.toString(QKeySequence::NativeText) + ")");
     };
     bind(m_markIssue, preferences.imageReviewMarkShortcut(), tr("Mark issue"));
+    updateMarkCaption();
     bind(m_previousPage, preferences.imageReviewPreviousPageShortcut(),
          QCoreApplication::translate("ImageReviewPage", "Previous pair"));
     bind(m_nextPage, preferences.imageReviewNextPageShortcut(),

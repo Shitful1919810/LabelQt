@@ -30,11 +30,11 @@ public:
         disconnect(&m_load, nullptr, this, nullptr);
     }
 
-    int tileWidth{192};
+    int tileWidth{PageThumbnailView::defaultTileWidth};
 
     QSize sizeHint(const QStyleOptionViewItem& option, const QModelIndex&) const override
     {
-        return {tileWidth, tileWidth + 12 + option.fontMetrics.height() * 2};
+        return {tileWidth, tileWidth * 6 / 5 + 6 + option.fontMetrics.height() * 2};
     }
 
     void paint(QPainter* painter, const QStyleOptionViewItem& opt, const QModelIndex& idx) const override
@@ -48,12 +48,14 @@ public:
         painter->setClipRect(opt.rect);
         const auto tile = opt.rect.adjusted(6, 6, -6, -6);
         const auto photo = tile.adjusted(1, 1, -1, -opt.fontMetrics.height() * 2 - 10);
-        painter->fillRect(tile, selected ? palette.highlight() : palette.base());
-        painter->fillRect(photo, palette.window());
+        painter->setRenderHint(QPainter::Antialiasing);
+        auto fill = palette.highlight().color();
+        fill.setAlpha(36);
+        painter->setBrush(selected ? fill : palette.base().color());
         painter->setPen(
             QPen(selected || opt.state.testFlag(QStyle::State_MouseOver) ? palette.highlight() : palette.mid(),
                  selected ? 2 : 1));
-        painter->drawRect(tile);
+        painter->drawRoundedRect(tile, 7, 7);
         const auto preview = photo.adjusted(7, 7, -7, -7);
         const auto* cached = m_cache.object(path);
         if (cached) {
@@ -83,7 +85,7 @@ public:
                 }
             }));
         }
-        painter->setPen(selected ? palette.highlightedText().color() : palette.text().color());
+        painter->setPen(palette.text().color());
         QRect line(preview.left(), photo.bottom() + 4, preview.width(), opt.fontMetrics.height());
         auto draw = [&](const QString& text) {
             painter->drawText(line, Qt::AlignCenter, opt.fontMetrics.elidedText(text, Qt::ElideMiddle, line.width()));

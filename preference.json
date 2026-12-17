@@ -72,6 +72,7 @@
     "labelTable": {
         "fontFamily": "",
         "fontPointSize": 0,
+        "preserveLineBreaks": false,
         "maxTextRows": 4
     },
     "labelTextEditor": {
@@ -86,7 +87,7 @@
     },
     "specialSymbols": [
         {"text": "♡", "name": "", "shortcut": "Alt+H"},
-        {"text": "♥", "name": "", "shortcut": ""},
+        {"text": "♥", "name": "", "shortcut": "Alt+O"},
         {"text": "※", "name": "", "shortcut": "Alt+/"},
         {"text": "「", "name": "", "shortcut": "Alt+["},
         {"text": "」", "name": "", "shortcut": "Alt+]"},

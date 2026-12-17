@@ -1021,6 +1021,16 @@ private slots:
         QCOMPARE(loaded.selectedLabelIndexes, QVector<int>({1, 5, 8}));
     }
 
+    void sessionStateStorePreservesReviewWidthWhenAddingPreview()
+    {
+        labelqt::services::SessionStateStore store;
+        store.saveProofreadingChangesColumnWidths({150, 60, 90, 180, 130});
+        const QVector<int> defaults{124, 48, 65, 92, 175, 106};
+        QCOMPARE(store.proofreadingChangesColumnWidths(defaults), QVector<int>({150, 60, 90, 180, 175, 130}));
+        store.saveProofreadingChangesColumnWidths(defaults);
+        QCOMPARE(store.proofreadingChangesColumnWidths(defaults), defaults);
+    }
+
     void sessionStateStoreKeepsFileDialogScopesSeparate()
     {
         const QString openPath =

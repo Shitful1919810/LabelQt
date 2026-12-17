@@ -125,6 +125,22 @@
 <context>
     <name>CanvasBottomBar</name>
     <message>
+        <source>Pan direction</source>
+        <translation>Pan direction</translation>
+    </message>
+    <message>
+        <source>Free pan</source>
+        <translation>Free pan</translation>
+    </message>
+    <message>
+        <source>Vertical only</source>
+        <translation>Vertical only</translation>
+    </message>
+    <message>
+        <source>Horizontal only</source>
+        <translation>Horizontal only</translation>
+    </message>
+    <message>
         <source>Label</source>
         <translation>Label</translation>
     </message>
@@ -663,6 +679,18 @@ Last error: %2</translation>
 <context>
     <name>GroupStyleEditorWidget</name>
     <message>
+        <source>Diamond</source>
+        <translation>Diamond</translation>
+    </message>
+    <message>
+        <source>Hexagon</source>
+        <translation>Hexagon</translation>
+    </message>
+    <message>
+        <source>Shield</source>
+        <translation>Shield</translation>
+    </message>
+    <message>
         <location filename="../src/ui/preferences/GroupStyleEditorWidget.cpp" line="51"/>
         <source>Color</source>
         <translation>Color</translation>
@@ -828,6 +856,14 @@ Last error: %2</translation>
 </context>
 <context>
     <name>MainWindow</name>
+    <message>
+        <source>labelTable.preserveLineBreaks must be true or false. Using compact display.</source>
+        <translation>labelTable.preserveLineBreaks must be true or false. Using compact display.</translation>
+    </message>
+    <message>
+        <source>Unknown groupStyles[%1].markerStyle. Using the default shape.</source>
+        <translation>Unknown groupStyles[%1].markerStyle. Using the default shape.</translation>
+    </message>
     <message>
         <source>Invalid special symbol data: %1.</source>
         <translation>Invalid special symbol data: %1.</translation>
@@ -1988,6 +2024,10 @@ Last error: %1</translation>
         <source>Renamed image files by page order.</source>
         <translation type="vanished">Renamed image files by page order.</translation>
     </message>
+    <message>
+        <source>Saved</source>
+        <translation>Saved</translation>
+    </message>
 </context>
 <context>
     <name>PageOrderDialog</name>
@@ -2241,6 +2281,10 @@ Labels: %4</translation>
 </context>
 <context>
     <name>PreferenceDialog</name>
+    <message>
+        <source>Keep original line breaks in the label list</source>
+        <translation>Keep original line breaks in the label list</translation>
+    </message>
     <message>
         <source>Image review: save issue</source>
         <translation>Image review: save issue</translation>
@@ -3402,6 +3446,10 @@ Labels: %4</translation>
     <message>
         <source>Export report...</source>
         <translation>Export report...</translation>
+    </message>
+    <message>
+        <source>Translation preview</source>
+        <translation>Translation preview</translation>
     </message>
 </context>
 <context>
@@ -5599,8 +5647,12 @@ Missing images: %2</translation>
 <context>
     <name>WorkspaceShell</name>
     <message>
-        <source>Edit</source>
-        <translation>Edit</translation>
+        <source>Translate</source>
+        <translation>Translate</translation>
+    </message>
+    <message>
+        <source>Continue editing</source>
+        <translation>Continue editing</translation>
     </message>
     <message>
         <source>%1 (missing)</source>

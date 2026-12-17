@@ -52,6 +52,11 @@ QVariant ProofreadChangeTableModel::data(const QModelIndex& index, int role) con
     case SummaryColumn:
         text = summaryText(change);
         break;
+    case PreviewColumn:
+        text = change.kind == labelqt::services::ReviewChangeKind::Deleted ? change.baseline.text : change.current.text;
+        if (role == Qt::DisplayRole)
+            text.replace(QLatin1Char('\n'), QLatin1Char(' '));
+        break;
     case ReviewColumn:
         text = m_statusNames.value(static_cast<int>(annotation.status));
         if (role == Qt::ToolTipRole && !annotation.note.isEmpty())

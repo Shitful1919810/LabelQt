@@ -175,6 +175,7 @@ private:
     void refreshGroupStyles();
     void refreshBatch(const labelqt::core::Project& previous);
     void focusLabelTableSelection();
+    void updateEditorHints();
     void restoreLayoutState();
     void saveLayoutState() const;
     void restoreLabelTableColumnWidths();
@@ -238,6 +239,7 @@ private:
     QLabel* m_pageSourceLabel{nullptr};
     QLabel* m_warningLabel{nullptr};
     QLabel* m_proofreadingStatusLabel{nullptr};
+    QLabel* m_projectCaption{};
     QLabel* m_operationMessageLabel{nullptr};
     WorkspaceShell* m_workspace{nullptr};
     QList<QAction*> m_selectionActions;
@@ -264,6 +266,7 @@ private:
     QAction* m_redoAction{nullptr};
     QAction* m_preferencesAction{nullptr};
     QAction* m_quitAction{nullptr};
+    QPushButton* m_nextLabelButton{};
     QToolButton* m_labelModeButton{nullptr};
     QToolButton* m_selectionModeButton{nullptr};
     QPushButton* m_previousButton{nullptr};

@@ -1,6 +1,7 @@
 #include "ui/preferences/GroupStyleEditorWidget.h"
 
 #include "ui/preferences/PreferenceDialogWidgets.h"
+#include "ui/widgets/WorkspaceTools.h"
 
 #include <QAbstractItemView>
 #include <QColorDialog>
@@ -88,9 +89,7 @@ QVector<labelqt::core::LabelGroupStyle> GroupStyleEditorWidget::styles() const
             QColor(colorButton->property("color").toString()),
             diameterSpinBox->value(),
             fontSpinBox->value(),
-            shapeComboBox->currentData().toString() == QStringLiteral("square")
-                ? labelqt::core::MarkerShape::Square
-                : labelqt::core::MarkerShape::Circle,
+            static_cast<labelqt::core::MarkerShape>(shapeComboBox->currentData().toInt()),
         });
     }
     return groupStyles;
@@ -121,9 +120,17 @@ void GroupStyleEditorWidget::addStyleRow(const labelqt::core::LabelGroupStyle& s
     m_table->setCellWidget(row, fontColumn, fontSpinBox);
 
     auto* shapeComboBox = new QComboBox(m_table);
-    shapeComboBox->addItem(tr("Circle"), QStringLiteral("circle"));
-    shapeComboBox->addItem(tr("Square"), QStringLiteral("square"));
-    shapeComboBox->setCurrentIndex(style.markerShape == labelqt::core::MarkerShape::Square ? 1 : 0);
+    using labelqt::core::MarkerShape;
+    const auto addShape = [shapeComboBox](MarkerShape shape, const QString& name) {
+        const auto color = shapeComboBox->palette().color(QPalette::Text);
+        shapeComboBox->addItem(workspaceui::markerIcon(shape, color), name, static_cast<int>(shape));
+    };
+    addShape(MarkerShape::Circle, tr("Circle"));
+    addShape(MarkerShape::Square, tr("Square"));
+    addShape(MarkerShape::Diamond, tr("Diamond"));
+    addShape(MarkerShape::Hexagon, tr("Hexagon"));
+    addShape(MarkerShape::Shield, tr("Shield"));
+    shapeComboBox->setCurrentIndex(shapeComboBox->findData(static_cast<int>(style.markerShape)));
     m_table->setCellWidget(row, shapeColumn, shapeComboBox);
 
     connect(colorButton, &QPushButton::clicked, this, [this, row]() { chooseColor(row); });

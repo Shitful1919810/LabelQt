@@ -15,6 +15,10 @@ public:
 
     const QColor& comboBoxTextColor(oclero::qlementine::MouseState mouse, oclero::qlementine::Status status,
                                     const QWidget* widget) const override;
+    const QColor& toolBarBackgroundColor() const override
+    {
+        return theme().backgroundColorMain1;
+    }
     const QColor& toolBarBorderColor() const override
     {
         return toolBarBackgroundColor();

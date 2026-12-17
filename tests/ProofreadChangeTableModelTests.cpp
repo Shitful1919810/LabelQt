@@ -20,6 +20,20 @@ class ProofreadChangeTableModelTests final : public QObject {
     Q_OBJECT
 
 private slots:
+    void previewKeepsOriginalTextForAccessibility()
+    {
+        using labelqt::services::ReviewChangeKind;
+        auto modified = change("page.png", 0, ReviewChangeKind::Modified);
+        modified.current.text = "first\nsecond";
+        auto deleted = change("page.png", 1, ReviewChangeKind::Deleted);
+        deleted.baseline.text = "deleted";
+        ProofreadChangeTableModel model({modified, deleted}, {});
+        const auto preview = model.index(0, ProofreadChangeTableModel::PreviewColumn);
+        QCOMPARE(preview.data().toString(), "first second");
+        QCOMPARE(preview.data(Qt::AccessibleTextRole).toString(), modified.current.text);
+        QCOMPARE(model.index(1, ProofreadChangeTableModel::PreviewColumn).data().toString(), "deleted");
+    }
+
     void reviewStatusesExposeTextAndRemainFilterable()
     {
         using labelqt::services::ReviewStatus;

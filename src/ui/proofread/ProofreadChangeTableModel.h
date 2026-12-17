@@ -22,7 +22,7 @@ class ProofreadChangeTableModel final : public QAbstractTableModel {
     Q_OBJECT
 
 public:
-    enum Column { PageColumn, NumberColumn, KindColumn, SummaryColumn, ReviewColumn, ColumnCount };
+    enum Column { PageColumn, NumberColumn, KindColumn, SummaryColumn, PreviewColumn, ReviewColumn, ColumnCount };
     enum Role { ChangeIndexRole = Qt::UserRole + 1, SortTextRole, SortNumberRole, ReviewStatusRole };
 
     ProofreadChangeTableModel(QVector<labelqt::services::ReviewChange> changes, ProofreadChangeTableTexts texts,

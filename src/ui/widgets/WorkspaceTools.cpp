@@ -1,4 +1,5 @@
 #include "WorkspaceTools.h"
+#include "core/AppPreferences.h"
 #include <QImageReader>
 #include <QPainter>
 #include <QShortcut>
@@ -6,6 +7,59 @@
 #include <QToolButton>
 
 namespace workspaceui {
+
+QPainterPath markerPath(const QRectF& rect, labelqt::core::MarkerShape shape)
+{
+    using labelqt::core::MarkerShape;
+    QPainterPath path;
+    switch (shape) {
+    case MarkerShape::Circle:
+        path.addEllipse(QRectF(0, 0, 1, 1));
+        break;
+    case MarkerShape::Square:
+        path.addRect(QRectF(0, 0, 1, 1));
+        break;
+    case MarkerShape::Diamond:
+        // Slightly bowed sides leave room for two digits at the default diameter.
+        path.moveTo(0.5, 0);
+        path.quadTo(0.84, 0.16, 1, 0.5);
+        path.quadTo(0.84, 0.84, 0.5, 1);
+        path.quadTo(0.16, 0.84, 0, 0.5);
+        path.quadTo(0.16, 0.16, 0.5, 0);
+        break;
+    case MarkerShape::Hexagon:
+        path.addPolygon(QPolygonF{{0.5, 0}, {1, 0.24}, {1, 0.76}, {0.5, 1}, {0, 0.76}, {0, 0.24}});
+        break;
+    case MarkerShape::Shield:
+        path.moveTo(0, 0);
+        path.lineTo(1, 0);
+        path.lineTo(1, 0.48);
+        path.quadTo(1, 0.8, 0.5, 1);
+        path.quadTo(0, 0.8, 0, 0.48);
+        break;
+    }
+    path.closeSubpath();
+    return QTransform::fromTranslate(rect.x(), rect.y()).scale(rect.width(), rect.height()).map(path);
+}
+
+QIcon markerIcon(labelqt::core::MarkerShape shape, const QColor& color)
+{
+    QPixmap icon(48, 48);
+    icon.fill(Qt::transparent);
+    QPainter painter(&icon);
+    painter.setRenderHint(QPainter::Antialiasing);
+    painter.fillPath(markerPath(QRectF(5, 5, 38, 38), shape), color);
+    painter.end();
+    return QIcon(icon);
+}
+
+void drawGroupMarker(QPainter& painter, const QRectF& rect, const labelqt::core::LabelGroupStyle& style)
+{
+    painter.save();
+    painter.setRenderHint(QPainter::Antialiasing);
+    painter.fillPath(markerPath(rect, style.markerShape), style.groupColor);
+    painter.restore();
+}
 
 QIcon icon(const QString& name, const QPalette& palette)
 {
@@ -42,6 +96,26 @@ QToolButton* tool(QWidget* parent, const QString& name, const QString& text, boo
                                : caption               ? Qt::ToolButtonTextBesideIcon
                                                        : Qt::ToolButtonIconOnly);
     return button;
+}
+
+void styleTable(QTableView* table)
+{
+    table->setFrameShape(QFrame::NoFrame);
+    table->setShowGrid(false);
+    table->setAlternatingRowColors(true);
+    // Keep text selection and menus at full contrast. Only data rows use the tinted selection.
+    auto palette = table->palette();
+    const auto accent = palette.highlight().color();
+    const auto base = palette.base().color();
+    const int weight = base.lightness() < 128 ? 40 : 12;
+    auto mix = [weight](int a, int b) { return (a * weight + b * (100 - weight)) / 100; };
+    const QColor selection(mix(accent.red(), base.red()), mix(accent.green(), base.green()),
+                           mix(accent.blue(), base.blue()));
+    for (auto group : {QPalette::Active, QPalette::Inactive}) {
+        palette.setColor(group, QPalette::Highlight, selection);
+        palette.setColor(group, QPalette::HighlightedText, palette.color(group, QPalette::Text));
+    }
+    table->setPalette(palette);
 }
 
 void bindRowNavigation(QTableView* table, RowActivation gesture, QObject* receiver,

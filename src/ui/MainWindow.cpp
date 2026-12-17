@@ -49,6 +49,7 @@
 #include <QDir>
 #include <QFileDialog>
 #include <QFileInfo>
+#include <QFontInfo>
 #include <QFontMetrics>
 #include <QHBoxLayout>
 #include <QHeaderView>
@@ -248,6 +249,7 @@ MainWindow::MainWindow(QWidget* parent)
             });
     m_labelTextDelegate->setCommitShortcut(m_preferences.commitLabelTextShortcut());
     m_labelTextDelegate->setMaximumTextRows(m_preferences.labelTableMaxTextRows());
+    m_labelTextDelegate->setPreserveLineBreaks(m_preferences.labelTablePreserveLineBreaks());
     m_undoStack.setChangedCallback([this]() { updateUndoRedoActions(); });
     m_projectWorkflowController = std::make_unique<labelqt::services::ProjectWorkflowController>(
         m_projectController, m_undoStack, tr("Reorder pages"));
@@ -295,7 +297,7 @@ MainWindow::MainWindow(QWidget* parent)
             &AutomationController::invalidateOldReview);
 
     setWindowTitle(QStringLiteral("LabelQt"));
-    resize(1200, 800);
+    resize(1366, 800);
 
     createActions();
     m_recoveryController = new ProjectRecoveryController(
@@ -324,6 +326,10 @@ MainWindow::MainWindow(QWidget* parent)
     applyLabelTableFont();
     applyTextEditorFont();
     setEditorEnabled(false);
+    statusBar()->setContentsMargins(12, 0, 8, 0);
+    m_projectCaption = new workspaceui::Caption(this);
+    m_projectCaption->setObjectName("projectCaption");
+    statusBar()->addWidget(m_projectCaption, 1);
     m_operationMessageLabel = new QLabel(this);
     m_operationMessageLabel->setTextFormat(Qt::RichText);
     m_operationMessageLabel->setVisible(false);
@@ -566,8 +572,8 @@ void MainWindow::createCentralWidget()
 
     auto* leftPanel = new QWidget(m_rootSplitter);
     auto* leftLayout = new QVBoxLayout(leftPanel);
-    leftLayout->setContentsMargins(8, 8, 8, 8);
-    leftLayout->setSpacing(6);
+    leftLayout->setContentsMargins(0, 0, 0, 0);
+    leftLayout->setSpacing(0);
 
     m_canvas = new ImageCanvas(leftPanel);
     m_canvas->setPreferences(m_preferences);
@@ -576,6 +582,7 @@ void MainWindow::createCentralWidget()
 
     auto* bottomBar = new CanvasBottomBar(leftPanel);
     connect(bottomBar, &CanvasBottomBar::zoomRequested, m_canvas, &ImageCanvas::setZoomPercent);
+    connect(bottomBar, &CanvasBottomBar::panAxesChanged, m_canvas, &ImageCanvas::setPanAxes);
     connect(bottomBar, &CanvasBottomBar::fitRequested, m_canvas, &ImageCanvas::fitImage);
     const auto displayZoom = [slider = bottomBar->zoomSlider()](int percent) {
         const QSignalBlocker blocker(slider);
@@ -596,12 +603,12 @@ void MainWindow::createCentralWidget()
 
     auto* rightPanel = new QWidget(m_rootSplitter);
     auto* rightLayout = new QVBoxLayout(rightPanel);
-    rightLayout->setContentsMargins(8, 8, 8, 8);
-    rightLayout->setSpacing(6);
+    rightLayout->setContentsMargins(0, 0, 0, 0);
+    rightLayout->setSpacing(0);
 
     auto* groupBar = new QWidget(rightPanel);
     auto* groupLayout = new QHBoxLayout(groupBar);
-    groupLayout->setContentsMargins(0, 0, 0, 0);
+    groupLayout->setContentsMargins(12, 5, 12, 5);
     groupLayout->setSpacing(6);
     m_groupFilterComboBox = new GroupFilterComboBox(groupBar);
     m_groupFilterComboBox->setIcon(workspaceui::icon("filter", groupBar->palette()));
@@ -631,7 +638,6 @@ void MainWindow::createCentralWidget()
     m_labelView = new LabelTableView(m_rightSplitter);
     m_defaultLabelTableFont = m_labelView->font();
     m_labelView->setModel(m_labelModel);
-    m_labelView->setItemDelegateForColumn(LabelTableModel::NumberColumn, new LabelNumberDelegate(m_labelView));
     m_labelView->setItemDelegateForColumn(LabelTableModel::TextColumn, m_labelTextDelegate);
     m_labelView->setItemDelegateForColumn(LabelTableModel::GroupColumn, m_labelGroupDelegate);
     m_labelView->setEditTriggers(QAbstractItemView::DoubleClicked | QAbstractItemView::EditKeyPressed);
@@ -660,9 +666,7 @@ void MainWindow::createCentralWidget()
         this);
     m_labelTableColumns->setColumnsChangedCallback([this]() { m_labelView->resizeRowsToContents(); });
     m_labelTableColumns->fitToViewport();
-    m_labelView->setAlternatingRowColors(true);
-    m_labelView->setShowGrid(false);
-    m_labelView->setFrameShape(QFrame::NoFrame);
+    workspaceui::styleTable(m_labelView);
     auto* selection = new QLabel(groupBar);
     groupLayout->insertWidget(1, selection);
     auto* batch = workspaceui::tool(groupBar, "ellipsis", tr("Selection actions"));
@@ -676,7 +680,7 @@ void MainWindow::createCentralWidget()
 
     auto* detailsPanel = new QWidget(m_rightSplitter);
     auto* detailsLayout = new QVBoxLayout(detailsPanel);
-    detailsLayout->setContentsMargins(0, 0, 0, 0);
+    detailsLayout->setContentsMargins(14, 8, 14, 8);
     detailsLayout->setSpacing(6);
     // Keep the table viewport stable when switching between single and batch editing.
     auto* editors = new QStackedLayout;
@@ -693,14 +697,20 @@ void MainWindow::createCentralWidget()
     labelGroupLayout->setSpacing(6);
     m_labelGroupComboBox = new QComboBox(labelGroupBar);
     auto* title = new QLabel(tr("Translation"), labelGroupBar);
+    connect(m_labelView->selectionModel(), &QItemSelectionModel::currentRowChanged, title,
+            [this, title](const QModelIndex& current) {
+                title->setText(current.isValid() ? tr("Translation") + "   " + QString::number(current.row() + 1)
+                                                 : tr("Translation"));
+            });
     title->setFont(titleFont);
-    labelGroupLayout->addWidget(title, 1);
+    labelGroupLayout->addWidget(title);
     auto* locate = workspaceui::tool(labelGroupBar, "locate-fixed", tr("Locate marker"));
     connect(locate, &QToolButton::clicked, this, [this] {
         if (m_currentLabelIndex >= 0)
             m_imagePageViewController->locateLabel(m_currentLabelIndex);
     });
     labelGroupLayout->addWidget(locate);
+    labelGroupLayout->addStretch();
     m_labelGroupComboBox->setAccessibleName(tr("Label group"));
     m_labelGroupComboBox->setSizeAdjustPolicy(QComboBox::AdjustToMinimumContentsLengthWithIcon);
     m_labelGroupComboBox->setMinimumContentsLength(8);
@@ -709,26 +719,30 @@ void MainWindow::createCentralWidget()
 
     m_textEdit = new QPlainTextEdit(editorPanel);
     m_defaultTextEditFont = m_textEdit->font();
+    m_defaultTextEditFont.setPixelSize(std::max(17, QFontInfo(m_defaultTextEditFont).pixelSize()));
     m_textEdit->setPlaceholderText(tr("Selected label text"));
+    m_textEdit->document()->setDocumentMargin(9);
     m_textEdit->setTabChangesFocus(true);
     m_textEdit->installEventFilter(this);
     editorLayout->addWidget(m_textEdit, 1);
     auto* footer = new QWidget(editorPanel);
     auto* footerLayout = new QHBoxLayout(footer);
     footerLayout->setContentsMargins(0,0,0,0);
-    auto* textSize = new QLabel(footer);
-    footerLayout->addWidget(textSize);
+    auto* textSize = new QLabel(labelGroupBar);
+    labelGroupLayout->insertWidget(3, textSize);
     m_bottomSymbols = new SpecialSymbolController(footer);
-    m_bottomSymbols->setPreferences(m_preferences);
     m_bottomSymbols->attach(m_textEdit);
     footerLayout->addWidget(m_bottomSymbols->button());
     footerLayout->addStretch();
     auto* previous = workspaceui::tool(footer,"chevron-up",tr("Previous label"), true);
-    auto* next = workspaceui::tool(footer,"chevron-down",tr("Next label"), true);
+    m_nextLabelButton = new QPushButton(workspaceui::icon("chevron-down", palette()), tr("Next label"), footer);
+    m_nextLabelButton->setDefault(true);
+    m_nextLabelButton->setFocusPolicy(Qt::NoFocus);
     footerLayout->addWidget(previous);
-    footerLayout->addWidget(next);
+    footerLayout->addWidget(m_nextLabelButton);
+    updateEditorHints();
     connect(previous, &QToolButton::clicked, this, &MainWindow::selectPreviousVisibleLabel);
-    connect(next, &QToolButton::clicked, this, &MainWindow::selectNextVisibleLabel);
+    connect(m_nextLabelButton, &QPushButton::clicked, this, &MainWindow::selectNextVisibleLabel);
     connect(m_textEdit->document(), &QTextDocument::contentsChanged, textSize, [this, textSize] {
         textSize->setText(tr("%1 characters").arg(m_textEdit->document()->characterCount()-1));
     });
@@ -769,8 +783,9 @@ void MainWindow::createCentralWidget()
     m_proofreadNotes = new ProofreadNotesWidget(detailsPanel);
     m_proofreadNotes->hide();
     detailsLayout->addWidget(m_proofreadNotes);
-    m_rightSplitter->setStretchFactor(0, 3);
-    m_rightSplitter->setStretchFactor(1, 1);
+    m_rightSplitter->setSizes({530, 210});
+    m_rightSplitter->setStretchFactor(0, 1);
+    m_rightSplitter->setStretchFactor(1, 0);
     rightLayout->addWidget(m_rightSplitter, 1);
     m_searchPanel = new ProjectSearchPanel(
         {[this]() -> const labelqt::core::Project& { return project(); }, [this] { return m_currentImageIndex; },
@@ -807,8 +822,8 @@ void MainWindow::createCentralWidget()
     m_rootSplitter->addWidget(leftPanel);
     m_rootSplitter->addWidget(rightPanel);
     m_rootSplitter->setStretchFactor(0, 1);
-    m_rootSplitter->setStretchFactor(1, 0);
-    m_rootSplitter->setSizes({900, 450});
+    m_rootSplitter->setStretchFactor(1, 1);
+    m_rootSplitter->setSizes({810, 540});
 
     m_editorStateController->setWidgets(m_textEdit, m_labelView, m_canvasTextEditController);
     m_shortcutController->setLabelWorkspaceWidgets({m_canvas, m_labelView, m_textEdit});
@@ -2868,6 +2883,13 @@ void MainWindow::focusLabelTableSelection()
     }
 }
 
+void MainWindow::updateEditorHints()
+{
+    m_bottomSymbols->setPreferences(m_preferences);
+    const auto shortcut = m_preferences.nextLabelShortcut().toString(QKeySequence::NativeText);
+    m_nextLabelButton->setText(shortcut.isEmpty() ? tr("Next label") : tr("Next label") + "   " + shortcut);
+}
+
 void MainWindow::restoreLayoutState()
 {
     const labelqt::services::WindowLayoutState state = m_sessionStateStore.loadWindowLayout();
@@ -3033,6 +3055,7 @@ void MainWindow::applyLabelTableFont()
     }
 
     font = labelqt::ui::withSymbolFont(font);
+    m_labelView->verticalHeader()->setMinimumSectionSize(std::max(26, QFontMetrics(font).height() + 6));
     m_labelView->setFont(font);
     m_labelView->viewport()->setFont(font);
     m_labelView->resizeRowsToContents();
@@ -3082,7 +3105,7 @@ void MainWindow::applyPreferences(labelqt::core::AppPreferencesLoadResult result
 {
     const bool languageChanged = m_preferences.applicationLanguage() != result.preferences.applicationLanguage();
     m_preferences = result.preferences;
-    m_bottomSymbols->setPreferences(m_preferences);
+    updateEditorHints();
     m_tableSymbols->setPreferences(m_preferences);
     if (m_searchPanel)
         m_searchPanel->setPreferences(m_preferences);
@@ -3092,6 +3115,7 @@ void MainWindow::applyPreferences(labelqt::core::AppPreferencesLoadResult result
     labelqt::services::TextDiffService::setCleanupMode(m_preferences.textDiffCleanupMode());
     m_labelTextDelegate->setCommitShortcut(m_preferences.commitLabelTextShortcut());
     m_labelTextDelegate->setMaximumTextRows(m_preferences.labelTableMaxTextRows());
+    m_labelTextDelegate->setPreserveLineBreaks(m_preferences.labelTablePreserveLineBreaks());
     if (m_shortcutController != nullptr) {
         m_shortcutController->setPreferences(m_preferences);
     }
@@ -3179,6 +3203,8 @@ QString MainWindow::preferenceWarningText(const labelqt::core::AppPreferenceWarn
         return tr("%1 must be a positive number; using the default value.").arg(warning.key);
     case AppPreferenceWarningType::LabelTableNotObject:
         return tr("labelTable must be a JSON object; using default label table preferences.");
+    case AppPreferenceWarningType::LabelTableLineBreaksWrongType:
+        return tr("labelTable.preserveLineBreaks must be true or false. Using compact display.");
     case AppPreferenceWarningType::LabelTableMaxTextRowsWrongType:
         return tr("%1 must be a positive integer; using the default value.").arg(warning.key);
     case AppPreferenceWarningType::LabelTableMaxTextRowsOutOfRange:
@@ -3229,7 +3255,7 @@ QString MainWindow::preferenceWarningText(const labelqt::core::AppPreferenceWarn
     case AppPreferenceWarningType::GroupStyleMarkerSizeOutOfRange:
         return tr("%1 must be a positive number; using the default value.").arg(warning.key);
     case AppPreferenceWarningType::GroupStyleMarkerStyleInvalid:
-        return tr("groupStyles[%1].markerStyle must be circle or square; using the default value.").arg(warning.index);
+        return tr("Unknown groupStyles[%1].markerStyle. Using the default shape.").arg(warning.index);
     case AppPreferenceWarningType::InputNotObject:
         return tr("input must be a JSON object; using default input preferences.");
     case AppPreferenceWarningType::MoveLabelModifierInvalid:
@@ -3348,6 +3374,14 @@ void MainWindow::updateWindowTitle()
         title += QStringLiteral(" *");
     }
     setWindowTitle(title);
+    if (m_projectCaption) {
+        const QFileInfo file(project().filePath());
+        m_projectCaption->setVisible(!file.filePath().isEmpty());
+        m_projectCaption->setToolTip(file.filePath());
+        m_projectCaption->setText(QStringLiteral("%1 / %2     ·     %3")
+                                      .arg(file.dir().dirName(), file.fileName(),
+                                           m_projectController.isDirty() ? tr("Unsaved changes") : tr("Saved")));
+    }
 }
 
 void MainWindow::updateRecentProjectsMenu()

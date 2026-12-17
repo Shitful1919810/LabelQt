@@ -15,7 +15,7 @@ class QLabel;
 class QTableView;
 class QTimer;
 class ProjectTextSearchModel;
-class CheckableFilterButton;
+class GroupFilterComboBox;
 class SpecialSymbolController;
 
 class ProjectSearchPanel final : public QWidget {
@@ -68,7 +68,7 @@ private:
     QComboBox* m_scope;
     QSpinBox* m_first;
     QSpinBox* m_last;
-    CheckableFilterButton* m_groups;
+    GroupFilterComboBox* m_groups;
     QLabel* m_count;
     QLabel* m_selected;
     QCheckBox* m_all;

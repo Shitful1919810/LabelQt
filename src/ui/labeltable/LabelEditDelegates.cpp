@@ -1,6 +1,6 @@
 #include "ui/labeltable/LabelEditDelegates.h"
-#include "ui/labeltable/LabelTableModel.h"
 
+#include "ui/widgets/WorkspaceTools.h"
 #include <QAbstractItemModel>
 #include <QApplication>
 #include <QComboBox>
@@ -32,36 +32,12 @@ bool markEditorCommitted(QPlainTextEdit* editor)
 
 } // namespace
 
-void LabelNumberDelegate::paint(QPainter* painter, const QStyleOptionViewItem& option, const QModelIndex& index) const
+QString LabelTextDelegate::displayText(const QVariant& value, const QLocale& locale) const
 {
-    const auto marker = index.data(LabelTableModel::MarkerStyleRole).value<labelqt::core::LabelGroupStyle>();
-    QStyleOptionViewItem cell(option);
-    initStyleOption(&cell, index);
-    const auto text = cell.text;
-    // The outline fits the existing row; multi-digit numbers expand horizontally only.
-    const int height = std::min(cell.fontMetrics.height() + 2, cell.rect.height() - 3);
-    const int width = std::max(height, cell.fontMetrics.horizontalAdvance(text) + 6);
-    if (!cell.icon.isNull() || !marker.groupColor.isValid() || height < cell.fontMetrics.capHeight() + 4 ||
-        width > cell.rect.width() - 2) {
-        QStyledItemDelegate::paint(painter, option, index);
-        return;
-    }
-    cell.text.clear();
-    auto* style = cell.widget ? cell.widget->style() : QApplication::style();
-    style->drawControl(QStyle::CE_ItemViewItem, &cell, painter, cell.widget);
-    QRectF badge(0, 0, width, height);
-    badge.moveCenter(QRectF(cell.rect).center());
-    painter->save();
-    painter->setRenderHint(QPainter::Antialiasing);
-    painter->setPen(QPen(marker.groupColor, 1.4));
-    painter->setBrush(Qt::NoBrush);
-    const qreal radius = marker.markerShape == labelqt::core::MarkerShape::Square ? 3 : height / 2.0;
-    painter->drawRoundedRect(badge, radius, radius);
-    painter->setPen(cell.palette.color(cell.state.testFlag(QStyle::State_Selected) ? QPalette::HighlightedText
-                                                                                : QPalette::Text));
-    painter->setFont(cell.font);
-    painter->drawText(badge, Qt::AlignCenter, text);
-    painter->restore();
+    // Qt converts newlines to line separators for the item view's text layout.
+    if (m_preserveLineBreaks)
+        return QStyledItemDelegate::displayText(value, locale);
+    return value.toString().replace(QLatin1Char('\n'), QLatin1Char(' '));
 }
 
 LabelTextDelegate::LabelTextDelegate(QObject* parent) : QStyledItemDelegate(parent) {}
@@ -209,8 +185,8 @@ QWidget* LabelGroupDelegate::createEditor(QWidget* parent, const QStyleOptionVie
 {
     auto* comboBox = new QComboBox(parent);
     comboBox->addItems(m_groups);
-    for (int i = 0; i < comboBox->count(); ++i) {
-        const QColor color = colorForGroup(comboBox->itemText(i));
+    for (int i = 0; i < comboBox->count() && i < m_groupStyles.size(); ++i) {
+        const QColor color = m_groupStyles.at(i).groupColor;
         if (color.isValid()) {
             comboBox->setItemData(i, color, Qt::ForegroundRole);
         }
@@ -259,26 +235,17 @@ void LabelGroupDelegate::paint(QPainter* painter, const QStyleOptionViewItem& op
     QStyle* style = widget != nullptr ? widget->style() : QApplication::style();
     style->drawControl(QStyle::CE_ItemViewItem, &itemOption, painter, widget);
 
-    const QRect textRect = style->subElementRect(QStyle::SE_ItemViewItemText, &itemOption, widget);
-    const QString elidedText = itemOption.fontMetrics.elidedText(text, itemOption.textElideMode, textRect.width());
-    QColor textColor = colorForGroup(text);
-    if (itemOption.state.testFlag(QStyle::State_Selected))
-        textColor = itemOption.palette.highlightedText().color();
-    else if (!textColor.isValid())
-        textColor = itemOption.palette.text().color();
-
+    auto rect = style->subElementRect(QStyle::SE_ItemViewItemText, &itemOption, widget);
+    const auto group = m_groups.indexOf(text);
     painter->save();
     painter->setFont(itemOption.font);
-    painter->setPen(textColor);
-    painter->drawText(textRect, static_cast<int>(itemOption.displayAlignment), elidedText);
-    painter->restore();
-}
-
-QColor LabelGroupDelegate::colorForGroup(const QString& group) const
-{
-    const int index = static_cast<int>(m_groups.indexOf(group));
-    if (index < 0 || index >= static_cast<int>(m_groupStyles.size())) {
-        return {};
+    if (group >= 0 && group < m_groupStyles.size() && rect.width() >= 32) {
+        workspaceui::drawGroupMarker(*painter, QRectF(rect.left() + 2, rect.center().y() - 3, 8, 8),
+                                     m_groupStyles.at(group));
+        rect.adjust(12, 0, 0, 0);
     }
-    return m_groupStyles.at(index).groupColor;
+    const auto role = itemOption.state.testFlag(QStyle::State_Selected) ? QPalette::HighlightedText : QPalette::Text;
+    painter->setPen(option.palette.color(role));
+    painter->drawText(rect, Qt::AlignCenter, itemOption.fontMetrics.elidedText(text, Qt::ElideRight, rect.width()));
+    painter->restore();
 }

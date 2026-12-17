@@ -70,8 +70,6 @@ void LabelTableModel::groupChanged(int sourceIndex)
     const auto cell = index(rowForSourceIndex(sourceIndex), GroupColumn);
     if (cell.isValid()) {
         emit dataChanged(cell, cell);
-        const auto number = cell.siblingAtColumn(NumberColumn);
-        emit dataChanged(number, number, {MarkerStyleRole});
     }
 }
 
@@ -114,12 +112,8 @@ QVariant LabelTableModel::data(const QModelIndex& index, int role) const
         return {};
     }
 
-    if (index.column() == NumberColumn && role == MarkerStyleRole) {
-        const auto group = m_groups.indexOf(label->group());
-        if (group >= 0 && group < m_groupStyles.size())
-            return QVariant::fromValue(m_groupStyles.at(group));
-        return {};
-    }
+    if (index.column() == TextColumn && role == Qt::ToolTipRole)
+        return QStringLiteral("<qt>%1</qt>").arg(label->text().toHtmlEscaped().replace(QLatin1Char('\n'), QStringLiteral("<br>")));
     if (index.column() == NumberColumn && m_commentStates.contains(label->id())) {
         const bool resolved = m_commentStates.value(label->id());
         if (role == Qt::DecorationRole)

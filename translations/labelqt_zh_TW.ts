@@ -125,6 +125,22 @@
 <context>
     <name>CanvasBottomBar</name>
     <message>
+        <source>Pan direction</source>
+        <translation>拖曳方向</translation>
+    </message>
+    <message>
+        <source>Free pan</source>
+        <translation>自由拖曳</translation>
+    </message>
+    <message>
+        <source>Vertical only</source>
+        <translation>僅垂直</translation>
+    </message>
+    <message>
+        <source>Horizontal only</source>
+        <translation>僅水平</translation>
+    </message>
+    <message>
         <source>Label</source>
         <translation>標籤</translation>
     </message>
@@ -662,6 +678,18 @@ Last error: %2</source>
 <context>
     <name>GroupStyleEditorWidget</name>
     <message>
+        <source>Diamond</source>
+        <translation>菱形</translation>
+    </message>
+    <message>
+        <source>Hexagon</source>
+        <translation>六邊形</translation>
+    </message>
+    <message>
+        <source>Shield</source>
+        <translation>盾形</translation>
+    </message>
+    <message>
         <location filename="../src/ui/preferences/GroupStyleEditorWidget.cpp" line="51"/>
         <source>Color</source>
         <translation>色彩</translation>
@@ -826,6 +854,14 @@ Last error: %2</source>
 </context>
 <context>
     <name>MainWindow</name>
+    <message>
+        <source>labelTable.preserveLineBreaks must be true or false. Using compact display.</source>
+        <translation>labelTable.preserveLineBreaks 必須是布林值，已使用精簡顯示。</translation>
+    </message>
+    <message>
+        <source>Unknown groupStyles[%1].markerStyle. Using the default shape.</source>
+        <translation>無法辨識 groupStyles[%1].markerStyle，已使用預設形狀。</translation>
+    </message>
     <message>
         <source>Invalid special symbol data: %1.</source>
         <translation>特殊符號設定無效：%1。</translation>
@@ -1979,6 +2015,10 @@ Last error: %1</source>
         <source>Renamed image files by page order.</source>
         <translation type="vanished">已依頁面順序重新命名圖片檔案。</translation>
     </message>
+    <message>
+        <source>Saved</source>
+        <translation>已儲存</translation>
+    </message>
 </context>
 <context>
     <name>PageOrderDialog</name>
@@ -2232,6 +2272,10 @@ Labels: %4</source>
 </context>
 <context>
     <name>PreferenceDialog</name>
+    <message>
+        <source>Keep original line breaks in the label list</source>
+        <translation>標籤清單保留譯文原始換行</translation>
+    </message>
     <message>
         <source>Image review: save issue</source>
         <translation>圖校：儲存問題</translation>
@@ -3389,6 +3433,10 @@ Labels: %4</source>
     <message>
         <source>Export report...</source>
         <translation>匯出報告...</translation>
+    </message>
+    <message>
+        <source>Translation preview</source>
+        <translation>譯文預覽</translation>
     </message>
 </context>
 <context>
@@ -5586,8 +5634,12 @@ Missing images: %2</source>
 <context>
     <name>WorkspaceShell</name>
     <message>
-        <source>Edit</source>
-        <translation>編輯</translation>
+        <source>Translate</source>
+        <translation>翻譯</translation>
+    </message>
+    <message>
+        <source>Continue editing</source>
+        <translation>繼續編輯</translation>
     </message>
     <message>
         <source>%1 (missing)</source>

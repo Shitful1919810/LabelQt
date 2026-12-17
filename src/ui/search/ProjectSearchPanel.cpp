@@ -1,6 +1,6 @@
 #include "ui/search/ProjectSearchPanel.h"
 #include "ui/search/ProjectTextSearchModel.h"
-#include "ui/widgets/CheckableFilterButton.h"
+#include "ui/widgets/GroupFilterComboBox.h"
 #include "ui/widgets/SpecialSymbolController.h"
 #include "ui/widgets/WorkspaceTools.h"
 #include <QAction>
@@ -94,10 +94,8 @@ QTableView* matchTable(ProjectTextSearchModel* model, QWidget* parent)
     table->setSelectionMode(QAbstractItemView::SingleSelection);
     table->setEditTriggers(QAbstractItemView::NoEditTriggers);
     table->verticalHeader()->hide();
-    table->setAlternatingRowColors(true);
-    table->setShowGrid(false);
+    workspaceui::styleTable(table);
     table->horizontalHeader()->hide();
-    table->setFrameShape(QFrame::NoFrame);
     table->horizontalHeader()->moveSection(ProjectTextSearchModel::CheckColumn, 0);
     table->horizontalHeader()->setSectionResizeMode(ProjectTextSearchModel::MatchColumn, QHeaderView::Stretch);
     table->setColumnWidth(ProjectTextSearchModel::CheckColumn, 32);
@@ -125,7 +123,8 @@ ProjectSearchPanel::ProjectSearchPanel(Callbacks callbacks, QWidget* shortcutOwn
     : QWidget(parent), m_callbacks(std::move(callbacks))
 {
     auto* layout = new QVBoxLayout(this);
-    layout->setContentsMargins(0, 6, 0, 0);
+    layout->setContentsMargins(12, 6, 12, 8);
+    layout->setSpacing(7);
     auto* heading = new QHBoxLayout;
     auto* title = new QLabel(tr("Find in project"), this);
     auto font = title->font();
@@ -139,17 +138,13 @@ ProjectSearchPanel::ProjectSearchPanel(Callbacks callbacks, QWidget* shortcutOwn
     heading->addWidget(close);
     layout->addLayout(heading);
     layout->addWidget(workspaceui::divider(this, Qt::Horizontal));
-    auto* bar = new QHBoxLayout;
     m_query = new QPlainTextEdit(this);
     m_query->setPlaceholderText(tr("Find text"));
     m_query->setFixedHeight(m_query->fontMetrics().lineSpacing() * 2 + 16);
     m_query->setTabChangesFocus(true);
-    bar->addWidget(m_query, 1);
     auto* previous = workspaceui::tool(this, "chevron-up", tr("Previous match"));
     auto* next = workspaceui::tool(this, "chevron-down", tr("Next match"));
     m_caseSensitive = new QCheckBox(tr("Match case"), this);
-    bar->addWidget(m_caseSensitive);
-    layout->addLayout(bar);
     auto* filters = new QHBoxLayout;
     m_scope = new QComboBox(this);
     m_scope->addItems({tr("Whole project"), tr("Current page"), tr("Page range")});
@@ -161,17 +156,19 @@ ProjectSearchPanel::ProjectSearchPanel(Callbacks callbacks, QWidget* shortcutOwn
     m_last->setToolTip(tr("Last page"));
     m_first->hide();
     m_last->hide();
-    m_groups = new CheckableFilterButton(this);
-    m_groups->setTexts(tr("All groups"), tr("No groups"), tr("Groups: %1"));
+    m_groups = new GroupFilterComboBox(this);
+    m_groups->setIcon(workspaceui::icon("filter", palette()));
+    m_groups->setAutoRaise(false);
     filters->addWidget(m_scope, 1);
     m_groups->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
     filters->addWidget(m_groups, 1);
+    filters->addWidget(m_caseSensitive);
     layout->addLayout(filters);
     auto* range = new QHBoxLayout;
     range->addWidget(m_first);
     range->addWidget(m_last);
     layout->addLayout(range);
-    auto* replaceBar = new QHBoxLayout;
+    layout->addWidget(m_query);
     m_replacement = new QPlainTextEdit(this);
     m_symbols->attach(m_query);
     m_symbols->attach(m_replacement);
@@ -179,9 +176,7 @@ ProjectSearchPanel::ProjectSearchPanel(Callbacks callbacks, QWidget* shortcutOwn
     m_replacement->setFixedHeight(m_query->height());
     m_replacement->setTabChangesFocus(true);
     auto* replaceCurrent = new QPushButton(tr("Replace match"), this);
-    replaceBar->addWidget(m_replacement, 1);
-    replaceBar->addWidget(replaceCurrent);
-    layout->addLayout(replaceBar);
+    layout->addWidget(m_replacement);
     layout->addWidget(workspaceui::divider(this, Qt::Horizontal));
     auto* resultBar = new QHBoxLayout;
     m_all = new QCheckBox(tr("Select all"), this);
@@ -191,6 +186,7 @@ ProjectSearchPanel::ProjectSearchPanel(Callbacks callbacks, QWidget* shortcutOwn
     resultBar->addWidget(m_count);
     resultBar->addWidget(previous);
     resultBar->addWidget(next);
+    resultBar->addWidget(replaceCurrent);
     layout->addLayout(resultBar);
     m_model = new ProjectTextSearchModel(this);
     m_table = matchTable(m_model, this);
@@ -218,7 +214,7 @@ ProjectSearchPanel::ProjectSearchPanel(Callbacks callbacks, QWidget* shortcutOwn
     connect(m_timer, &QTimer::timeout, this, &ProjectSearchPanel::search);
     connect(m_query, &QPlainTextEdit::textChanged, this, &ProjectSearchPanel::invalidate);
     connect(m_caseSensitive, &QCheckBox::toggled, this, &ProjectSearchPanel::invalidate);
-    connect(m_groups, &CheckableFilterButton::selectionChanged, this, &ProjectSearchPanel::invalidate);
+    connect(m_groups, &GroupFilterComboBox::selectedGroupsChanged, this, &ProjectSearchPanel::invalidate);
     connect(m_first, &QSpinBox::valueChanged, this, &ProjectSearchPanel::invalidate);
     connect(m_last, &QSpinBox::valueChanged, this, &ProjectSearchPanel::invalidate);
     connect(m_scope, &QComboBox::currentIndexChanged, this, [this](int index) {
@@ -260,6 +256,7 @@ QList<QAction*> ProjectSearchPanel::actions() const
 void ProjectSearchPanel::setPreferences(const labelqt::core::AppPreferences& preferences)
 {
     m_symbols->setPreferences(preferences);
+    m_groups->setGroupStyles(preferences.groupStyles());
     const auto conflicts = preferences.conflictingSearchShortcuts();
     m_findAction->setShortcut(
         conflicts.contains(QStringLiteral("findProjectShortcut")) ? QKeySequence{} : preferences.findProjectShortcut());
@@ -318,10 +315,7 @@ void ProjectSearchPanel::search()
     const auto& project = m_callbacks.project();
     if (m_knownGroups != project.groups()) {
         m_knownGroups = project.groups();
-        QVector<CheckableFilterOption> options;
-        for (const auto& group : m_knownGroups)
-            options.append({group, group});
-        m_groups->setOptions(options);
+        m_groups->setGroups(m_knownGroups);
     }
     m_first->setMaximum(std::max(1, static_cast<int>(project.images().size())));
     m_last->setMaximum(m_first->maximum());
@@ -329,7 +323,8 @@ void ProjectSearchPanel::search()
     query.text = m_query->toPlainText();
     query.caseSensitive = m_caseSensitive->isChecked();
     query.allGroups = m_groups->isAllSelected();
-    query.groups = m_groups->selectedKeys();
+    const auto selected = m_groups->selectedGroups();
+    query.groups = QSet<QString>(selected.cbegin(), selected.cend());
     m_searchPage = m_callbacks.currentPage();
     if (m_scope->currentIndex() == 1) {
         query.firstPage = query.lastPage = m_searchPage;

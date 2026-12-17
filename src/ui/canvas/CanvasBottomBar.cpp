@@ -4,6 +4,7 @@
 
 #include "ui/widgets/WorkspaceTools.h"
 
+#include <QActionGroup>
 #include <QButtonGroup>
 #include <QComboBox>
 #include <QHBoxLayout>
@@ -16,7 +17,7 @@
 CanvasBottomBar::CanvasBottomBar(QWidget* parent) : QWidget(parent), m_modeBar(new QWidget(parent))
 {
     auto* modes = new QHBoxLayout(m_modeBar);
-    modes->setContentsMargins(0, 0, 0, 0);
+    modes->setContentsMargins(10, 5, 10, 5);
     modes->setSpacing(4);
     auto* group = new QButtonGroup(m_modeBar);
     m_labelModeButton = workspaceui::tool(m_modeBar, "map-pin", tr("Label mode"));
@@ -50,7 +51,7 @@ CanvasBottomBar::CanvasBottomBar(QWidget* parent) : QWidget(parent), m_modeBar(n
     connect(remove, &QToolButton::clicked, this, &CanvasBottomBar::removeGroupRequested);
 
     auto* navigation = new QHBoxLayout(this);
-    navigation->setContentsMargins(0, 0, 0, 0);
+    navigation->setContentsMargins(10, 5, 10, 5);
     navigation->setSpacing(4);
     m_zoomOut = workspaceui::tool(this, "minus", tr("Zoom out"));
     m_zoomIn = workspaceui::tool(this, "plus", tr("Zoom in"));
@@ -87,6 +88,34 @@ CanvasBottomBar::CanvasBottomBar(QWidget* parent) : QWidget(parent), m_modeBar(n
     m_zoomMenu->setPopupMode(QToolButton::InstantPopup);
     navigation->addWidget(m_zoomMenu);
 
+    m_panMenu = workspaceui::tool(this, "move", tr("Pan direction"));
+    m_panMenu->setObjectName("panDirection");
+    m_panMenu->setPopupMode(QToolButton::InstantPopup);
+    auto* menu = new QMenu(m_panMenu);
+    m_panMenu->setMenu(menu);
+    auto* directions = new QActionGroup(menu);
+    auto addDirection = [this, menu, directions](Qt::Orientations axes, const QString& text, const QIcon& icon) {
+        auto* action = menu->addAction(icon, text);
+        directions->addAction(action);
+        action->setCheckable(true);
+        connect(action, &QAction::toggled, this, [this, action, axes](bool checked) {
+            if (!checked)
+                return;
+            m_panMenu->setIcon(action->icon());
+            const auto hint = tr("Pan direction") + QStringLiteral(" · ") + action->text();
+            m_panMenu->setAccessibleName(hint);
+            m_panMenu->setToolTip(hint);
+            emit panAxesChanged(axes);
+        });
+        return action;
+    };
+    const auto horizontal = workspaceui::icon("arrow-left-right", palette());
+    const QIcon vertical(horizontal.pixmap(48).transformed(QTransform().rotate(90)));
+    addDirection(Qt::Horizontal | Qt::Vertical, tr("Free pan"), m_panMenu->icon())->setChecked(true);
+    addDirection(Qt::Vertical, tr("Vertical only"), vertical);
+    addDirection(Qt::Horizontal, tr("Horizontal only"), horizontal);
+    navigation->addWidget(m_panMenu);
+
     auto pageButton = [this](QStyle::StandardPixmap arrow, const QString& text) {
         auto* button = new QPushButton(style()->standardIcon(arrow), {}, this);
         button->setFixedSize(40, 32);
@@ -120,8 +149,9 @@ void CanvasBottomBar::resizeEvent(QResizeEvent* event)
     const auto space = width();
     const int pageWidth = m_previousButton->width() + m_nextButton->width() + m_imageComboBox->sizeHint().width();
     const int zoomWidth = m_zoomIn->sizeHint().width() + m_zoomOut->sizeHint().width() +
-                          m_zoomMenu->sizeHint().width() + m_zoomSlider->minimumWidth();
-    const bool showSlider = space >= pageWidth + zoomWidth + 8 * layout()->spacing();
+                          m_zoomMenu->sizeHint().width() + m_panMenu->sizeHint().width() +
+                          m_zoomSlider->minimumWidth();
+    const bool showSlider = space >= pageWidth + zoomWidth + 9 * layout()->spacing();
     for (auto* widget :
          {static_cast<QWidget*>(m_zoomSlider), static_cast<QWidget*>(m_zoomOut), static_cast<QWidget*>(m_zoomIn)})
         widget->setVisible(showSlider);

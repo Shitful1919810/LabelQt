@@ -356,6 +356,30 @@ private slots:
         QCOMPARE(window.findChildren<QAction*>("automationRefreshAction").size(), 1);
     }
 
+    void compactLabelPreviewPreservesEditorBreaks()
+    {
+        LabelTextDelegate delegate;
+        const QString original = QStringLiteral("one\ntwo");
+        QCOMPARE(delegate.displayText(original, QLocale()), "one two");
+        QStandardItemModel model(1, 1);
+        model.setData(model.index(0, 0), original);
+        QTableView table;
+        table.setModel(&model);
+        table.setItemDelegate(&delegate);
+        table.setColumnWidth(0, 300);
+        table.resizeRowsToContents();
+        const int compact = table.rowHeight(0);
+        delegate.setPreserveLineBreaks(true);
+        table.resizeRowsToContents();
+        QVERIFY(table.rowHeight(0) > compact);
+        delegate.setPreserveLineBreaks(false);
+        table.resizeRowsToContents();
+        QCOMPARE(table.rowHeight(0), compact);
+        QPlainTextEdit editor;
+        delegate.setEditorData(&editor, model.index(0, 0));
+        QCOMPARE(editor.toPlainText(), original);
+    }
+
     void workspaceSwitchesOnlyPresentation()
     {
         QTemporaryDir directory;
@@ -797,6 +821,59 @@ private slots:
         QCOMPARE(editor->toPlainText(), "draft after group change");
         state->commitActive();
         QCOMPARE(model->index(0, LabelTableModel::TextColumn).data().toString(), "draft after group change");
+    }
+
+    void groupFilterPreservesMarkerColor()
+    {
+        GroupFilterComboBox filter;
+        filter.ensurePolished();
+        const auto styles = labelqt::core::defaultLabelGroupStyles();
+        filter.setGroups({"A", "B"}, styles);
+        const auto boxes = filter.menu()->findChildren<QCheckBox*>();
+        QCOMPARE(boxes.size(), 2);
+        for (auto* box : boxes) {
+            const auto color = styles.at(box->text() == "A" ? 0 : 1).groupColor;
+            box->resize(box->sizeHint());
+            const auto image = box->grab().toImage();
+            int pixels = 0;
+            for (int y = 0; y < image.height(); ++y)
+                for (int x = 0; x < image.width(); ++x)
+                    pixels += image.pixelColor(x, y).rgb() == color.rgb();
+            QVERIFY2(pixels > 8, "Group markers must retain their own color inside tool button menus");
+        }
+    }
+
+    void canvasPanDirection()
+    {
+        ImageCanvas canvas;
+        canvas.resize(480, 360);
+        canvas.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&canvas));
+        QImage image(1400, 1800, QImage::Format_RGB32);
+        image.fill(Qt::white);
+        canvas.setImage("page.png", image, {});
+        CanvasBottomBar bar;
+        connect(&bar, &CanvasBottomBar::panAxesChanged, &canvas, &ImageCanvas::setPanAxes);
+        auto* button = bar.findChild<QToolButton*>("panDirection");
+        QVERIFY(button && button->menu());
+        const auto actions = button->menu()->actions();
+        QCOMPARE(actions.size(), 3);
+        QVERIFY(actions.first()->isChecked());
+        auto* viewport = canvas.viewport();
+        const auto center = viewport->rect().center();
+        const QPoint delta(42, 34);
+        for (auto mouse : {Qt::LeftButton, Qt::MiddleButton}) {
+            for (int mode : {1, 2, 0}) {
+                actions.at(mode)->trigger();
+                canvas.restoreView(100, {0.5, 0.5});
+                const auto before = canvas.mapToScene(center);
+                QTest::mousePress(viewport, mouse, {}, center);
+                QTest::mouseMove(viewport, center + delta);
+                QTest::mouseRelease(viewport, mouse, {}, center + delta);
+                const auto expected = QPoint(mode == 1 ? 0 : delta.x(), mode == 2 ? 0 : delta.y());
+                QCOMPARE((before - canvas.mapToScene(center)).toPoint(), expected);
+            }
+        }
     }
 
     void labelNavigationBoundsEachAxis_data()
@@ -1489,6 +1566,10 @@ private slots:
         auto* query = edits.first();
         auto* replacement = edits.last();
         query->setFocus();
+        QTest::keyClick(query, Qt::Key_O, Qt::AltModifier);
+        QCOMPARE(query->toPlainText(), QStringLiteral("♥"));
+        query->undo();
+        QVERIFY(query->toPlainText().isEmpty());
         QTest::keyClick(query, Qt::Key_A, Qt::AltModifier);
         QTest::keyClick(query, Qt::Key_Down);
         QTest::keyClick(query, Qt::Key_Return);

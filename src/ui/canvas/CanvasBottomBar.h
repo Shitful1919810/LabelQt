@@ -31,12 +31,14 @@ public:
 
 signals:
     void zoomRequested(int percent);
+    void panAxesChanged(Qt::Orientations axes);
     void fitRequested(bool widthOnly);
     void addGroupRequested();
     void removeGroupRequested();
 
 private:
     QLabel* m_insertCaption{};
+    QToolButton* m_panMenu{};
     QToolButton* m_zoomMenu{};
     QToolButton* m_zoomIn{};
     QToolButton* m_zoomOut{};

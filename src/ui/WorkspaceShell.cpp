@@ -1,6 +1,8 @@
 #include "WorkspaceShell.h"
 #include "widgets/WorkspaceTools.h"
 
+#include <oclero/qlementine/widgets/SegmentedControl.hpp>
+#include <QPushButton>
 #include <QAction>
 #include <QActionGroup>
 #include <QFileInfo>
@@ -24,7 +26,7 @@ QToolBar* commandRow(QWidget* parent)
 {
     auto* bar = new QToolBar(parent);
     bar->setMovable(false);
-    bar->setIconSize({19, 19});
+    bar->setIconSize({22, 22});
     bar->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
     return bar;
 }
@@ -61,40 +63,51 @@ QWidget* WorkspaceShell::buildHome(const Commands& c)
     auto* home = new QWidget(this);
     auto* outer = new QHBoxLayout(home);
     auto* body = new QWidget(home);
-    body->setMaximumSize(880, 500);
+    body->setMaximumSize(1100, 660);
+    outer->setContentsMargins(36, 40, 36, 24);
     outer->addWidget(body);
     auto* layout = new QVBoxLayout(body);
-    layout->setSpacing(18);
-    auto* brand = new QLabel(QStringLiteral("LabelQt"), body);
-    auto font = brand->font();
-    font.setBold(true);
-    font.setPointSizeF(font.pointSizeF() * 1.65);
-    brand->setFont(font);
-    layout->addWidget(brand);
-    auto* columns = new QHBoxLayout;
-    columns->setSpacing(24);
-    layout->addLayout(columns, 1);
-    auto* commands = new QVBoxLayout;
-    columns->addLayout(commands);
-    for (auto* action : {c.open, c.create, c.merge, c.imageReview, c.recover, c.preferences}) {
+    layout->setSpacing(14);
+    auto* header = new QHBoxLayout;
+    auto* title = new QLabel(tr("Recent projects"), body);
+    auto font = title->font();
+    font.setWeight(QFont::DemiBold);
+    font.setPointSizeF(font.pointSizeF() * 1.35);
+    title->setFont(font);
+    header->addWidget(title, 1);
+    auto addCommand = [body](QHBoxLayout* row, QAction* action) {
         auto* button = new QToolButton(body);
         button->setDefaultAction(action);
         button->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
         button->setAutoRaise(true);
-        button->setMinimumHeight(40);
-        button->setIconSize({21, 21});
-        commands->addWidget(button, 0, Qt::AlignLeft);
-    }
-    commands->addStretch();
-    columns->addWidget(workspaceui::divider(body));
-    auto* recent = new QVBoxLayout;
-    columns->addLayout(recent, 1);
-    recent->addWidget(new QLabel(tr("Recent projects"), body));
+        row->addWidget(button);
+    };
+    addCommand(header, c.create);
+    addCommand(header, c.open);
+    layout->addLayout(header);
     m_recent = new QListWidget(body);
     m_recent->setFrameShape(QFrame::NoFrame);
     m_recent->setTextElideMode(Qt::ElideMiddle);
-    m_recent->setSpacing(3);
-    recent->addWidget(m_recent, 1);
+    m_recent->setSpacing(1);
+    m_recent->setAlternatingRowColors(true);
+    layout->addWidget(m_recent, 1);
+    auto* footer = new QHBoxLayout;
+    for (auto* action : {c.merge, c.imageReview, c.recover, c.preferences})
+        addCommand(footer, action);
+    footer->addStretch();
+    auto* resume = new QPushButton(workspaceui::icon("arrow-right", palette()), tr("Continue editing"), body);
+    resume->setDefault(true);
+    resume->setObjectName("resumeProject");
+    footer->addWidget(resume);
+    layout->addLayout(footer);
+    connect(m_recent, &QListWidget::currentItemChanged, resume, [resume](QListWidgetItem* item) {
+        resume->setEnabled(item && item->data(Qt::UserRole).isValid());
+    });
+    resume->setEnabled(false);
+    connect(resume, &QPushButton::clicked, this, [this] {
+        if (auto* item = m_recent->currentItem())
+            emit openRecent(item->data(Qt::UserRole).toString());
+    });
     connect(m_recent, &QListWidget::itemActivated, this,
             [this](QListWidgetItem* item) { emit openRecent(item->data(Qt::UserRole).toString()); });
     return home;
@@ -113,8 +126,11 @@ void WorkspaceShell::setRecentProjects(const QStringList& paths)
         }
         row->setData(Qt::UserRole, path);
         row->setToolTip(path);
+        row->setSizeHint({0, m_recent->fontMetrics().height() * 2 + 14});
     }
-    if (paths.isEmpty()) {
+    if (!paths.isEmpty())
+        m_recent->setCurrentRow(0);
+    else {
         auto* row = new QListWidgetItem(tr("No recent projects"), m_recent);
         row->setFlags(Qt::NoItemFlags);
     }
@@ -127,7 +143,8 @@ QWidget* WorkspaceShell::buildWorkspace(QWidget* editor, const Commands& c)
     layout->setContentsMargins(0, 0, 0, 0);
     layout->setSpacing(0);
     auto* row = new QHBoxLayout;
-    row->setContentsMargins(6, 4, 6, 4);
+    row->setContentsMargins(10, 5, 10, 5);
+    row->setSpacing(5);
     auto* primary = commandRow(workspace);
     if (!c.open->icon().isNull())
         primary->setToolButtonStyle(Qt::ToolButtonIconOnly);
@@ -140,21 +157,34 @@ QWidget* WorkspaceShell::buildWorkspace(QWidget* editor, const Commands& c)
     navigation->addActions({c.pages, c.find});
     row->addWidget(navigation);
     row->addStretch();
-    auto* modes = commandRow(workspace);
-    modes->setToolButtonStyle(Qt::ToolButtonTextOnly);
+    using oclero::qlementine::SegmentedControl;
+    auto* modes = new SegmentedControl(workspace);
+    modes->setObjectName("workspaceModes");
     auto* modeGroup = new QActionGroup(modes);
-    auto* edit = modes->addAction(tr("Edit"));
-    connect(modeGroup, &QActionGroup::triggered, this, &WorkspaceShell::editingRequested);
-    m_review = modes->addAction(tr("Proofreading"));
+    auto* edit = modeGroup->addAction(tr("Translate"));
+    m_review = modeGroup->addAction(tr("Proofreading"));
     m_review->setObjectName("reviewWorkspace");
     edit->setObjectName("editWorkspace");
-    for (auto* mode : {edit, m_review}) {
-        mode->setCheckable(true);
-        modeGroup->addAction(mode);
-    }
+    edit->setCheckable(true);
+    m_review->setCheckable(true);
     edit->setChecked(true);
-    modes->addAction(c.imageReview);
+    modes->addItem(edit->text(), workspaceui::icon("pen-line", palette()));
+    modes->addItem(m_review->text(), workspaceui::icon("list-checks", palette()));
+    modes->setCurrentIndex(0);
+    connect(modeGroup, &QActionGroup::triggered, this, &WorkspaceShell::editingRequested);
+    connect(modes, &SegmentedControl::currentIndexChanged, this, [modes, edit, review = m_review] {
+        auto* action = modes->currentIndex() == 0 ? edit : review;
+        if (!action->isChecked())
+            action->trigger();
+    });
+    connect(modeGroup, &QActionGroup::triggered, modes, [modes, edit](QAction* selected) {
+        modes->setCurrentIndex(selected == edit ? 0 : 1);
+    });
     row->addWidget(modes);
+    // Image review owns a separate session and does not change the editor mode.
+    auto* images = workspaceui::tool(workspace, "images", c.imageReview->iconText(), true);
+    images->setDefaultAction(c.imageReview);
+    row->addWidget(images);
     row->addStretch();
     auto* tools = commandRow(workspace);
     tools->addAction(c.compare);
@@ -175,7 +205,11 @@ QWidget* WorkspaceShell::buildWorkspace(QWidget* editor, const Commands& c)
     prefs->setObjectName("preferencesButton");
     prefs->setDefaultAction(c.preferences);
     row->addWidget(prefs);
-    layout->addLayout(row);
+    auto* header = new QWidget(workspace);
+    header->setAutoFillBackground(true);
+    header->setBackgroundRole(QPalette::Base);
+    header->setLayout(row);
+    layout->addWidget(header);
     auto* secondary = commandRow(workspace);
     secondary->addActions({c.round, c.changes, c.revision});
     secondary->hide();

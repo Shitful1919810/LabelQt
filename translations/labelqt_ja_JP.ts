@@ -125,6 +125,22 @@
 <context>
     <name>CanvasBottomBar</name>
     <message>
+        <source>Pan direction</source>
+        <translation>ドラッグ方向</translation>
+    </message>
+    <message>
+        <source>Free pan</source>
+        <translation>自由に移動</translation>
+    </message>
+    <message>
+        <source>Vertical only</source>
+        <translation>縦方向のみ</translation>
+    </message>
+    <message>
+        <source>Horizontal only</source>
+        <translation>横方向のみ</translation>
+    </message>
+    <message>
         <source>Label</source>
         <translation>ラベル</translation>
     </message>
@@ -662,6 +678,18 @@ Last error: %2</source>
 <context>
     <name>GroupStyleEditorWidget</name>
     <message>
+        <source>Diamond</source>
+        <translation>ひし形</translation>
+    </message>
+    <message>
+        <source>Hexagon</source>
+        <translation>六角形</translation>
+    </message>
+    <message>
+        <source>Shield</source>
+        <translation>盾形</translation>
+    </message>
+    <message>
         <location filename="../src/ui/preferences/GroupStyleEditorWidget.cpp" line="51"/>
         <source>Color</source>
         <translation>色</translation>
@@ -826,6 +854,14 @@ Last error: %2</source>
 </context>
 <context>
     <name>MainWindow</name>
+    <message>
+        <source>labelTable.preserveLineBreaks must be true or false. Using compact display.</source>
+        <translation>labelTable.preserveLineBreaks には true または false を指定してください。コンパクト表示を使用します。</translation>
+    </message>
+    <message>
+        <source>Unknown groupStyles[%1].markerStyle. Using the default shape.</source>
+        <translation>groupStyles[%1].markerStyle が不明です。既定の形状を使用します。</translation>
+    </message>
     <message>
         <source>Invalid special symbol data: %1.</source>
         <translation>特殊記号の設定が無効です：%1。</translation>
@@ -1979,6 +2015,10 @@ Last error: %1</source>
         <source>Renamed image files by page order.</source>
         <translation type="vanished">ページ順に画像ファイル名を変更しました。</translation>
     </message>
+    <message>
+        <source>Saved</source>
+        <translation>保存済み</translation>
+    </message>
 </context>
 <context>
     <name>PageOrderDialog</name>
@@ -2232,6 +2272,10 @@ Labels: %4</source>
 </context>
 <context>
     <name>PreferenceDialog</name>
+    <message>
+        <source>Keep original line breaks in the label list</source>
+        <translation>ラベル一覧で訳文の改行を保持する</translation>
+    </message>
     <message>
         <source>Image review: save issue</source>
         <translation>画像校正：問題を保存</translation>
@@ -3389,6 +3433,10 @@ Labels: %4</source>
     <message>
         <source>Export report...</source>
         <translation>レポートを書き出す...</translation>
+    </message>
+    <message>
+        <source>Translation preview</source>
+        <translation>訳文プレビュー</translation>
     </message>
 </context>
 <context>
@@ -5586,8 +5634,12 @@ Missing images: %2</source>
 <context>
     <name>WorkspaceShell</name>
     <message>
-        <source>Edit</source>
-        <translation>編集</translation>
+        <source>Translate</source>
+        <translation>翻訳</translation>
+    </message>
+    <message>
+        <source>Continue editing</source>
+        <translation>編集を再開</translation>
     </message>
     <message>
         <source>%1 (missing)</source>

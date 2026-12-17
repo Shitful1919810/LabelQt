@@ -35,6 +35,7 @@
 #include <QSlider>
 #include <QSpinBox>
 #include <QStackedWidget>
+#include <QTabWidget>
 #include <QStyle>
 #include <QTableWidget>
 #include <QToolButton>
@@ -78,9 +79,34 @@ QWidget* createScrolledFormPage(QWidget* parent, QFormLayout*& formLayout)
     auto* content = new QWidget(scrollArea);
     formLayout = new QFormLayout(content);
     formLayout->setFieldGrowthPolicy(QFormLayout::ExpandingFieldsGrow);
-    formLayout->setLabelAlignment(Qt::AlignRight | Qt::AlignVCenter);
+    formLayout->setLabelAlignment(Qt::AlignLeft | Qt::AlignVCenter);
+    formLayout->setVerticalSpacing(14);
     scrollArea->setWidget(content);
     return scrollArea;
+}
+
+bool matchesSettings(QWidget* page, const QString& filter)
+{
+    QStringList searchText;
+    for (const auto* label : page->findChildren<QLabel*>())
+        searchText.append(label->text());
+    for (const auto* button : page->findChildren<QAbstractButton*>())
+        searchText.append(button->text());
+    for (const auto* combo : page->findChildren<QComboBox*>()) {
+        for (int index = 0; index < combo->count(); ++index)
+            searchText.append(combo->itemText(index));
+    }
+    for (const auto* table : page->findChildren<QTableWidget*>()) {
+        for (int column = 0; column < table->columnCount(); ++column) {
+            if (const auto* header = table->horizontalHeaderItem(column))
+                searchText.append(header->text());
+            for (int tableRow = 0; tableRow < table->rowCount(); ++tableRow) {
+                if (const auto* cell = table->item(tableRow, column))
+                    searchText.append(cell->text());
+            }
+        }
+    }
+    return searchText.join(QLatin1Char('\n')).contains(filter, Qt::CaseInsensitive);
 }
 } // namespace
 
@@ -159,7 +185,7 @@ void PreferenceDialog::createUi()
     searchEdit->addAction(workspaceui::icon("search", palette()), QLineEdit::LeadingPosition);
     m_categoryList = new QListWidget(sidebar);
     m_categoryList->setFrameShape(QFrame::NoFrame);
-    m_categoryList->setIconSize(QSize(20, 20));
+    m_categoryList->setIconSize(QSize(17, 17));
     m_categoryList->setMovement(QListView::Static);
     m_categoryList->setSelectionMode(QAbstractItemView::SingleSelection);
     m_categoryList->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
@@ -179,23 +205,33 @@ void PreferenceDialog::createUi()
     pageAreaLayout->addWidget(m_pageStack, 1);
 
     contentLayout->addWidget(sidebar);
+    contentLayout->addWidget(workspaceui::divider(this));
     contentLayout->addWidget(pageArea, 1);
     rootLayout->addLayout(contentLayout, 1);
 
     addPreferencePage(tr("General"), workspaceui::icon("settings", palette()), createGeneralPage(m_pageStack));
-    addPreferencePage(tr("Appearance"), workspaceui::icon("eye", palette()), createAppearancePage(m_pageStack));
-    addPreferencePage(tr("Label display"), workspaceui::icon("tags", palette()), createLabelDisplayPage(m_pageStack));
-    addPreferencePage(tr("Key mappings"), workspaceui::icon("keyboard", palette()), createKeyMappingPage(m_pageStack));
-    m_symbolEditor = new SpecialSymbolEditorWidget(m_pageStack);
-    addPreferencePage(SpecialSymbolController::tr("Special symbols"), workspaceui::icon("omega", palette()),
-                      m_symbolEditor);
+    auto section = [this](const QString& name, const QString& icon) {
+        auto* tabs = new QTabWidget(m_pageStack);
+        tabs->setDocumentMode(true);
+        addPreferencePage(name, workspaceui::icon(icon, palette()), tabs);
+        return tabs;
+    };
+    auto* appearance = section(tr("Appearance"), "eye");
+    appearance->addTab(createAppearancePage(appearance), tr("Appearance"));
+    appearance->addTab(createLabelDisplayPage(appearance), tr("Label display"));
+    appearance->addTab(createGroupStylesPage(appearance), tr("Group styles"));
+
+    auto* input = section(tr("Key mappings"), "keyboard");
+    input->addTab(createKeyMappingPage(input), tr("Key mappings"));
+    m_symbolEditor = new SpecialSymbolEditorWidget(input);
+    input->addTab(m_symbolEditor, SpecialSymbolController::tr("Special symbols"));
     connect(m_symbolEditor, &SpecialSymbolEditorWidget::changed, this, &PreferenceDialog::updateJsonPreview);
-    addPreferencePage(tr("Automation"), workspaceui::icon("blocks", palette()), createAutomationPage(m_pageStack));
-    addPreferencePage(tr("Automation shortcuts"), workspaceui::icon("pen-line", palette()),
-                      createAutomationShortcutsPage(m_pageStack));
-    addPreferencePage(tr("Group styles"), workspaceui::icon("list", palette()), createGroupStylesPage(m_pageStack));
+
     addPreferencePage(tr("Proofreading"), workspaceui::icon("messages-square", palette()),
                       createProofreadingPage(m_pageStack));
+    auto* automation = section(tr("Automation"), "blocks");
+    automation->addTab(createAutomationPage(automation), tr("Automation"));
+    automation->addTab(createAutomationShortcutsPage(automation), tr("Automation shortcuts"));
 
     connect(searchEdit, &QLineEdit::textChanged, this, &PreferenceDialog::filterPreferencePages);
     connect(m_categoryList, &QListWidget::currentItemChanged, this, [this](QListWidgetItem* current) {
@@ -245,7 +281,7 @@ void PreferenceDialog::addPreferencePage(const QString& title, const QIcon& icon
     const int pageIndex = m_pageStack->addWidget(page);
     auto* item = new QListWidgetItem(icon, title, m_categoryList);
     item->setData(Qt::UserRole, pageIndex);
-    item->setSizeHint(QSize(item->sizeHint().width(), 46));
+    item->setSizeHint(QSize(0, std::max(38, m_categoryList->fontMetrics().height() + 14)));
 }
 
 void PreferenceDialog::filterPreferencePages(const QString& filterText)
@@ -254,28 +290,22 @@ void PreferenceDialog::filterPreferencePages(const QString& filterText)
     QListWidgetItem* firstVisibleItem = nullptr;
     for (int row = 0; row < m_categoryList->count(); ++row) {
         QListWidgetItem* item = m_categoryList->item(row);
-        QStringList searchText{item->text()};
         QWidget* page = m_pageStack->widget(item->data(Qt::UserRole).toInt());
-        for (const auto* label : page->findChildren<QLabel*>())
-            searchText.append(label->text());
-        for (const auto* button : page->findChildren<QAbstractButton*>())
-            searchText.append(button->text());
-        for (const auto* combo : page->findChildren<QComboBox*>()) {
-            for (int index = 0; index < combo->count(); ++index)
-                searchText.append(combo->itemText(index));
-        }
-        for (const auto* table : page->findChildren<QTableWidget*>()) {
-            for (int column = 0; column < table->columnCount(); ++column) {
-                if (const auto* header = table->horizontalHeaderItem(column))
-                    searchText.append(header->text());
-                for (int tableRow = 0; tableRow < table->rowCount(); ++tableRow) {
-                    if (const auto* cell = table->item(tableRow, column))
-                        searchText.append(cell->text());
+        bool visible = normalizedFilter.isEmpty() || item->text().contains(normalizedFilter, Qt::CaseInsensitive);
+        if (!visible) {
+            if (auto* tabs = qobject_cast<QTabWidget*>(page)) {
+                for (int i = 0; i < tabs->count(); ++i) {
+                    if (tabs->tabText(i).contains(normalizedFilter, Qt::CaseInsensitive) ||
+                        matchesSettings(tabs->widget(i), normalizedFilter)) {
+                        tabs->setCurrentIndex(i);
+                        visible = true;
+                        break;
+                    }
                 }
+            } else {
+                visible = matchesSettings(page, normalizedFilter);
             }
         }
-        const bool visible = normalizedFilter.isEmpty() ||
-                             searchText.join(QLatin1Char('\n')).contains(normalizedFilter, Qt::CaseInsensitive);
         item->setHidden(!visible);
         if (visible && firstVisibleItem == nullptr) {
             firstVisibleItem = item;
@@ -355,6 +385,8 @@ QWidget* PreferenceDialog::createLabelDisplayPage(QWidget* parent)
 
     m_markerDiameterSpinBox = makePositiveDoubleSpinBox(defaultPreferences().labelMarkerDiameterPixels(), 1.0, 256.0);
     m_markerFontSpinBox = makePositiveDoubleSpinBox(defaultPreferences().labelMarkerFontPointSize(), 0.1, 256.0);
+    m_preserveLineBreaks = new QCheckBox(tr("Keep original line breaks in the label list"), labelPage);
+    m_preserveLineBreaks->setObjectName("preserveLineBreaks");
     m_tableMaxRowsSpinBox = new QSpinBox(labelPage);
     m_tableMaxRowsSpinBox->setRange(1, 50);
     m_tableMaxRowsSpinBox->setValue(defaultPreferences().labelTableMaxTextRows());
@@ -377,6 +409,7 @@ QWidget* PreferenceDialog::createLabelDisplayPage(QWidget* parent)
 
     labelLayout->addRow(tr("Default marker diameter"), m_markerDiameterSpinBox);
     labelLayout->addRow(tr("Default marker font size"), m_markerFontSpinBox);
+    labelLayout->addRow(m_preserveLineBreaks);
     labelLayout->addRow(tr("Maximum label table text rows"), m_tableMaxRowsSpinBox);
     labelLayout->addRow(tr("Label table font"), labelTableFontWidget);
     labelLayout->addRow(tr("Text editor font"), textEditorFontWidget);
@@ -558,6 +591,7 @@ void PreferenceDialog::connectPreferenceChangeSignals()
     connect(m_chooseAutomationPythonButton, &QPushButton::clicked, this,
             &PreferenceDialog::chooseAutomationPythonCommand);
     connect(m_showAutomationRunLogCheckBox, &QCheckBox::toggled, this, &PreferenceDialog::updateJsonPreview);
+    connect(m_preserveLineBreaks, &QCheckBox::toggled, this, &PreferenceDialog::updateJsonPreview);
     connect(m_tableMaxRowsSpinBox, &QSpinBox::valueChanged, this, &PreferenceDialog::updateJsonPreview);
     connect(m_chooseLabelTableFontButton, &QPushButton::clicked, this, &PreferenceDialog::chooseLabelTableFont);
     connect(m_resetLabelTableFontButton, &QPushButton::clicked, this, &PreferenceDialog::resetLabelTableFont);
@@ -646,6 +680,7 @@ void PreferenceDialog::loadPreferences(const labelqt::core::AppPreferences& pref
     }
     m_automationShortcutEditor->loadShortcuts(automationShortcuts);
 
+    m_preserveLineBreaks->setChecked(preferences.labelTablePreserveLineBreaks());
     m_tableMaxRowsSpinBox->setValue(preferences.labelTableMaxTextRows());
     const QString labelTableFontFamily = preferences.labelTableFontFamily();
     const double labelTableFontPointSize = preferences.labelTableFontPointSize();
@@ -730,6 +765,7 @@ labelqt::core::AppPreferences PreferenceDialog::preferencesFromUi() const
     m_symbolEditor->writeTo(values);
     values.labelMarkerDiameterPixels = m_markerDiameterSpinBox->value();
     values.labelMarkerFontPointSize = m_markerFontSpinBox->value();
+    values.labelTablePreserveLineBreaks = m_preserveLineBreaks->isChecked();
     values.labelTableMaxTextRows = m_tableMaxRowsSpinBox->value();
     values.labelTableFontFamily = m_usesDefaultLabelTableFont ? QString() : m_labelTableFont.family();
     values.labelTableFontPointSize = m_usesDefaultLabelTableFont ? 0.0 : m_labelTableFont.pointSizeF();

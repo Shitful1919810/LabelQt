@@ -46,6 +46,7 @@ public:
     explicit ImageCanvas(QWidget* parent = nullptr);
     ~ImageCanvas() override;
 
+    void setPanAxes(Qt::Orientations axes) { m_panAxes = axes; }
     void setInteractionMode(InteractionMode mode);
     InteractionMode interactionMode() const noexcept;
     void setReadOnly(bool readOnly);
@@ -141,6 +142,7 @@ private:
     void resetPointerInteraction();
     void validateMarkerPress(const QVector<labelqt::core::Label>& labels);
     QPointF markerDragDelta(QPoint viewportPosition) const;
+    QPoint constrainedPan(QPoint delta) const;
     QPointF displayedPosition(int index) const;
 
     QGraphicsScene m_scene;
@@ -190,6 +192,8 @@ private:
     QPoint m_labelCreatePressPosition;
     QPoint m_labelSelectPressPosition;
     QPoint m_emptyClickPressPosition;
+    Qt::Orientations m_panAxes{Qt::Horizontal | Qt::Vertical};
+    QPoint m_handPanOrigin;
     QPoint m_lastMiddlePanPosition;
     QPointF m_selectionStartScenePosition;
     QRectF m_normalizedSelectionRect;

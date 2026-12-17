@@ -136,15 +136,23 @@ double boundedNumberFromJsonValue(const QJsonObject& object, const QString& key,
     return number;
 }
 
+constexpr struct {
+    MarkerShape shape;
+    QLatin1StringView key;
+} markerShapes[] = {
+    {MarkerShape::Circle, QLatin1StringView("circle")},
+    {MarkerShape::Square, QLatin1StringView("square")},
+    {MarkerShape::Diamond, QLatin1StringView("diamond")},
+    {MarkerShape::Hexagon, QLatin1StringView("hexagon")},
+    {MarkerShape::Shield, QLatin1StringView("shield")},
+};
+
 MarkerShape markerShapeFromString(const QString& markerStyle, MarkerShape fallback, qsizetype index,
                                   QVector<AppPreferenceWarning>& warnings)
 {
-    if (markerStyle == QStringLiteral("circle")) {
-        return MarkerShape::Circle;
-    }
-    if (markerStyle == QStringLiteral("square")) {
-        return MarkerShape::Square;
-    }
+    for (const auto& entry : markerShapes)
+        if (markerStyle == entry.key)
+            return entry.shape;
 
     warnings.append(makeWarning(AppPreferenceWarningType::GroupStyleMarkerStyleInvalid, {}, {}, index));
     return fallback;
@@ -325,7 +333,10 @@ QString colorSchemeName(ColorScheme scheme)
 
 QString markerShapeToString(MarkerShape markerShape)
 {
-    return markerShape == MarkerShape::Square ? QStringLiteral("square") : QStringLiteral("circle");
+    for (const auto& entry : markerShapes)
+        if (entry.shape == markerShape)
+            return entry.key.toString();
+    return QStringLiteral("circle");
 }
 
 TextDiffCleanupMode textDiffCleanupModeFromString(const QString& text, TextDiffCleanupMode fallback, const QString& key,
@@ -475,7 +486,7 @@ QVector<SpecialSymbol> defaultSpecialSymbols()
 {
     return {
         {QStringLiteral("♡"), {}, QKeySequence(Qt::ALT | Qt::Key_H)},
-        {QStringLiteral("♥"), {}, {}},
+        {QStringLiteral("♥"), {}, QKeySequence(Qt::ALT | Qt::Key_O)},
         {QStringLiteral("※"), {}, QKeySequence(Qt::ALT | Qt::Key_Slash)},
         {QStringLiteral("「"), {}, QKeySequence(Qt::ALT | Qt::Key_BracketLeft)},
         {QStringLiteral("」"), {}, QKeySequence(Qt::ALT | Qt::Key_BracketRight)},
@@ -720,6 +731,11 @@ AppPreferencesLoadResult AppPreferences::loadFromDocument(const QJsonDocument& d
         }
         else {
             const QJsonObject labelTable = labelTableValue.toObject();
+            const auto preserve = labelTable.value(QStringLiteral("preserveLineBreaks"));
+            if (preserve.isBool())
+                preferences.m_values.labelTablePreserveLineBreaks = preserve.toBool();
+            else if (!preserve.isUndefined())
+                warnings.append(makeWarning(AppPreferenceWarningType::LabelTableLineBreaksWrongType));
             preferences.m_values.labelTableMaxTextRows = positiveIntegerFromJsonValue(
                 labelTable, QStringLiteral("maxTextRows"), QStringLiteral("labelTable.maxTextRows"),
                 preferences.m_values.labelTableMaxTextRows, 1, 50,
@@ -1110,6 +1126,7 @@ QJsonDocument AppPreferences::toJsonDocument() const
     QJsonObject labelTable;
     labelTable.insert(QStringLiteral("fontFamily"), m_values.labelTableFontFamily);
     labelTable.insert(QStringLiteral("fontPointSize"), m_values.labelTableFontPointSize);
+    labelTable.insert(QStringLiteral("preserveLineBreaks"), m_values.labelTablePreserveLineBreaks);
     labelTable.insert(QStringLiteral("maxTextRows"), m_values.labelTableMaxTextRows);
 
     QJsonObject labelTextEditor;
@@ -1165,6 +1182,11 @@ double AppPreferences::labelMarkerDiameterPixels() const noexcept
 double AppPreferences::labelMarkerFontPointSize() const noexcept
 {
     return m_values.labelMarkerFontPointSize;
+}
+
+bool AppPreferences::labelTablePreserveLineBreaks() const noexcept
+{
+    return m_values.labelTablePreserveLineBreaks;
 }
 
 int AppPreferences::labelTableMaxTextRows() const noexcept

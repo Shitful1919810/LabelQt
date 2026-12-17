@@ -57,7 +57,7 @@ constexpr QLatin1StringView modifiedKindKey{"modified"};
 
 QVector<int> defaultColumnWidths()
 {
-    return {140, 60, 90, 180, 130};
+    return {124, 48, 65, 92, 175, 106};
 }
 
 QString temporaryExportPathFor(const QString& filePath)
@@ -194,7 +194,7 @@ ProofreadChangesDialog::ProofreadChangesDialog(const labelqt::core::Project& bef
     m_tableModel = new ProofreadChangeTableModel(
         std::move(changes),
         {
-            .headers = {tr("Page"), QStringLiteral("#"), tr("Change"), tr("Summary"), tr("Review")},
+            .headers = {tr("Page"), QStringLiteral("#"), tr("Change"), tr("Summary"), tr("Translation preview"), tr("Review")},
             .added = tr("Added"),
             .deleted = tr("Deleted"),
             .modified = tr("Modified"),
@@ -310,7 +310,8 @@ void ProofreadChangesDialog::done(int result)
 
 void ProofreadChangesDialog::buildUi()
 {
-    setWindowTitle(tr("Proofreading Changes"));
+    setWindowTitle(m_labels.jumpToLeftProject ? QCoreApplication::translate("MainWindow", "Compare Projects")
+                                              : tr("Proofreading Changes"));
     labelqt::ui::configureLargeDialogWindow(*this, QSize(1280, 820));
 
     auto* rootLayout = new QVBoxLayout(this);
@@ -361,9 +362,8 @@ void ProofreadChangesDialog::buildUi()
     m_table->setSelectionMode(QAbstractItemView::ExtendedSelection);
     m_table->setEditTriggers(QAbstractItemView::NoEditTriggers);
     m_table->setWordWrap(true);
-    m_table->setShowGrid(false);
-    m_table->setAlternatingRowColors(true);
-    m_table->setTextElideMode(Qt::ElideNone);
+    workspaceui::styleTable(m_table);
+    m_table->setTextElideMode(Qt::ElideRight);
     m_table->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
     m_table->verticalHeader()->setVisible(false);
     m_table->horizontalHeader()->setStretchLastSection(false);
@@ -373,11 +373,12 @@ void ProofreadChangesDialog::buildUi()
     m_table->setMinimumWidth(520);
     m_tableColumns = new ViewportFittedTableColumns(m_table,
                                                     {
-                                                        {ProofreadChangeTableModel::PageColumn, 160, 80, false},
-                                                        {ProofreadChangeTableModel::NumberColumn, 80, 52, false},
-                                                        {ProofreadChangeTableModel::KindColumn, 120, 80, false},
-                                                        {ProofreadChangeTableModel::SummaryColumn, 220, 120, true},
-                                                        {ProofreadChangeTableModel::ReviewColumn, 130, 100, false},
+                                                        {ProofreadChangeTableModel::PageColumn, 124, 76, false},
+                                                        {ProofreadChangeTableModel::NumberColumn, 48, 38, false},
+                                                        {ProofreadChangeTableModel::KindColumn, 65, 54, false},
+                                                        {ProofreadChangeTableModel::SummaryColumn, 92, 69, false},
+                                                        {ProofreadChangeTableModel::PreviewColumn, 175, 88, true},
+                                                        {ProofreadChangeTableModel::ReviewColumn, 106, 92, false},
                                                     },
                                                     m_table);
     m_tableColumns->setColumnsChangedCallback([this]() { resizeTableRowsToContents(); });
@@ -447,13 +448,14 @@ void ProofreadChangesDialog::buildUi()
                                         ImageCanvas*& canvas) {
         auto* panel = new QWidget(previewSplitter);
         auto* layout = new QVBoxLayout(panel);
-        layout->setContentsMargins(2, 0, 2, 0);
+        layout->setContentsMargins(6, 4, 6, 4);
         auto* title = new workspaceui::Caption(panel);
         title->setText(name);
         title->setToolTip(name);
         layout->addWidget(title);
         text = new QTextBrowser(panel);
         text->setOpenLinks(false);
+        text->document()->setDocumentMargin(10);
         layout->addWidget(text, 1);
         canvas = new ImageCanvas(panel);
         canvas->setReadOnly(true);
@@ -477,7 +479,8 @@ void ProofreadChangesDialog::buildUi()
         updateText(changeIndexForRow(m_table->currentIndex().row()));
     });
     splitter->addWidget(detailPanel);
-    splitter->setStretchFactor(0, 0);
+    splitter->setSizes({575, 675});
+    splitter->setStretchFactor(0, 1);
     splitter->setStretchFactor(1, 1);
     rootLayout->addWidget(splitter, 1);
     if (m_reviewPanel)
@@ -504,6 +507,7 @@ void ProofreadChangesDialog::buildUi()
 
     rebuildFilters();
     applyFilters();
+    m_table->horizontalHeader()->setSortIndicator(-1, Qt::AscendingOrder);
     m_table->setSortingEnabled(true);
     connect(m_table->selectionModel(), &QItemSelectionModel::currentRowChanged, this,
             [this](const QModelIndex& current) {

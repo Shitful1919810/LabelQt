@@ -69,6 +69,8 @@ ImageCanvas::ImageCanvas(QWidget* parent) : QGraphicsView(parent)
     m_textBubbleFont = QApplication::font();
 
     setScene(&m_scene);
+    setFrameShape(QFrame::NoFrame);
+    setBackgroundBrush(palette().midlight());
     setDragMode(QGraphicsView::ScrollHandDrag);
     setRenderHints(QPainter::Antialiasing | QPainter::SmoothPixmapTransform);
     setTransformationAnchor(QGraphicsView::NoAnchor);
@@ -636,6 +638,8 @@ void ImageCanvas::mousePressEvent(QMouseEvent* event)
         }
     }
 
+    if (event->button() == Qt::LeftButton)
+        m_handPanOrigin = event->pos();
     QGraphicsView::mousePressEvent(event);
 }
 
@@ -663,6 +667,12 @@ void ImageCanvas::mouseDoubleClickEvent(QMouseEvent* event)
     QGraphicsView::mouseDoubleClickEvent(event);
 }
 
+QPoint ImageCanvas::constrainedPan(QPoint delta) const
+{
+    return {m_panAxes.testFlag(Qt::Horizontal) ? delta.x() : 0,
+            m_panAxes.testFlag(Qt::Vertical) ? delta.y() : 0};
+}
+
 void ImageCanvas::mouseMoveEvent(QMouseEvent* event)
 {
     if (m_pointerState == PointerInteractionState::MiddleButtonPanning) {
@@ -671,7 +681,7 @@ void ImageCanvas::mouseMoveEvent(QMouseEvent* event)
             updateCursorForInteractionMode();
             return;
         }
-        const QPoint delta = event->pos() - m_lastMiddlePanPosition;
+        const QPoint delta = constrainedPan(event->pos() - m_lastMiddlePanPosition);
         horizontalScrollBar()->setValue(horizontalScrollBar()->value() - delta.x());
         verticalScrollBar()->setValue(verticalScrollBar()->value() - delta.y());
         m_lastMiddlePanPosition = event->pos();
@@ -725,7 +735,18 @@ void ImageCanvas::mouseMoveEvent(QMouseEvent* event)
         m_pendingLabelSelectModifiers = Qt::NoModifier;
     }
 
-    QGraphicsView::mouseMoveEvent(event);
+    // Only constrain Qt's hand drag. Hit testing and click thresholds use the real pointer.
+    if (dragMode() == ScrollHandDrag && event->buttons().testFlag(Qt::LeftButton) &&
+        m_panAxes != (Qt::Horizontal | Qt::Vertical)) {
+        const auto pos = m_handPanOrigin + constrainedPan(event->pos() - m_handPanOrigin);
+        QMouseEvent pan(event->type(), pos, event->globalPosition(), event->button(), event->buttons(),
+                        event->modifiers(), event->pointingDevice());
+        QGraphicsView::mouseMoveEvent(&pan);
+        event->setAccepted(pan.isAccepted());
+    }
+    else {
+        QGraphicsView::mouseMoveEvent(event);
+    }
     if (m_interactionMode == InteractionMode::Label && event->buttons() == Qt::NoButton) {
         updateHoveredLabelToolTip(event->pos(), event->globalPosition().toPoint());
     }

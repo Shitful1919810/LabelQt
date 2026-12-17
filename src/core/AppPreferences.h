@@ -26,6 +26,7 @@ enum class AppPreferenceWarningType {
     MarkerSizeWrongType,
     MarkerSizeOutOfRange,
     LabelTableNotObject,
+    LabelTableLineBreaksWrongType,
     LabelTableMaxTextRowsWrongType,
     LabelTableMaxTextRowsOutOfRange,
     LabelTableFontFamilyWrongType,
@@ -111,6 +112,9 @@ struct AppPreferencesLoadResult;
 enum class MarkerShape {
     Circle,
     Square,
+    Diamond,
+    Hexagon,
+    Shield,
 };
 
 struct LabelGroupStyle {
@@ -136,6 +140,7 @@ QVector<SpecialSymbol> defaultSpecialSymbols();
 struct AppPreferencesValues {
     double labelMarkerDiameterPixels{20.0};
     double labelMarkerFontPointSize{10.0};
+    bool labelTablePreserveLineBreaks{false};
     int labelTableMaxTextRows{4};
     QString labelTableFontFamily;
     double labelTableFontPointSize{0.0};
@@ -198,6 +203,7 @@ public:
 
     double labelMarkerDiameterPixels() const noexcept;
     double labelMarkerFontPointSize() const noexcept;
+    bool labelTablePreserveLineBreaks() const noexcept;
     int labelTableMaxTextRows() const noexcept;
     QString labelTableFontFamily() const;
     double labelTableFontPointSize() const noexcept;

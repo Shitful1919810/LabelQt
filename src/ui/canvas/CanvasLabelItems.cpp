@@ -1,4 +1,5 @@
 #include "ui/canvas/CanvasLabelItems.h"
+#include "ui/widgets/WorkspaceTools.h"
 
 #include <QAbstractTextDocumentLayout>
 #include <QApplication>
@@ -9,6 +10,7 @@
 #include <QTextBoundaryFinder>
 
 #include <algorithm>
+#include <cmath>
 #include <utility>
 
 namespace {
@@ -109,15 +111,11 @@ QRectF CanvasLabelMarkerItem::boundingRect() const
 void CanvasLabelMarkerItem::paint(QPainter* painter, const QStyleOptionGraphicsItem*, QWidget*)
 {
     painter->setRenderHint(QPainter::Antialiasing, true);
-    painter->setPen(QPen(m_selected ? QColor(46, 103, 230) : Qt::white, m_selected ? 3.0 : 1.5));
+    painter->setPen(QPen(m_selected ? QColor(46, 103, 230) : Qt::white, m_selected ? 3.0 : 1.5,
+                         Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
     painter->setBrush(m_style.groupColor.isValid() ? m_style.groupColor : Qt::black);
     const QRectF shapeRect = boundingRect().adjusted(1.0, 1.0, -1.0, -1.0);
-    if (m_style.markerShape == labelqt::core::MarkerShape::Square) {
-        painter->drawRect(shapeRect);
-    }
-    else {
-        painter->drawEllipse(shapeRect);
-    }
+    painter->drawPath(workspaceui::markerPath(shapeRect, m_style.markerShape));
 
     painter->setPen(Qt::white);
     QFont font = painter->font();
@@ -125,7 +123,20 @@ void CanvasLabelMarkerItem::paint(QPainter* painter, const QStyleOptionGraphicsI
     font.setBold(true);
     painter->setFont(font);
     const QString number = QString::number(m_displayNumber);
-    painter->drawText(boundingRect(), Qt::AlignCenter, number);
+    // Fit the actual ink, including multi-digit labels, inside the numbered badge.
+    using labelqt::core::MarkerShape;
+    const bool diamond = m_style.markerShape == MarkerShape::Diamond;
+    const bool shield = m_style.markerShape == MarkerShape::Shield;
+    const auto ink = QFontMetricsF(font, painter->device()).tightBoundingRect(number);
+    const auto available = std::max(1.0, shapeRect.width() - 2.0);
+    const auto extent = diamond ? (ink.width() + ink.height()) / 1.18 : std::hypot(ink.width(), ink.height());
+    const auto scale = std::min(1.0, available / std::max(1.0, extent));
+    painter->save();
+    if (shield)
+        painter->translate(0, -shapeRect.height() * 0.07);
+    painter->scale(scale, scale);
+    painter->drawText(-ink.center(), number);
+    painter->restore();
 }
 
 CanvasLabelTextBubbleItem::CanvasLabelTextBubbleItem(int displayNumber, QString text,

@@ -2,6 +2,7 @@
 #include "core/AtomicFileWriter.h"
 #include "services/preferences/PreferenceStore.h"
 #include "ui/preferences/PreferenceDialog.h"
+#include <QCheckBox>
 
 #include <QAction>
 #include <QApplication>
@@ -15,6 +16,8 @@
 #include <QLabel>
 #include <QLineEdit>
 #include <QListWidget>
+#include <QTabWidget>
+#include <QTabBar>
 #include <QLockFile>
 #include <QMessageBox>
 #include <QPixmap>
@@ -125,6 +128,7 @@ private slots:
     void failedLoadRetainsBaseline();
     void failedSaveCanBeRetried();
     void missingParentIsCreated();
+    void markerAndListPreferencesRoundTrip();
     void dialogFailedSaveNeverApplies();
     void dialogOversizedLoadAndSaveKeepDraft();
     void dialogApplyOnCloseSurvivesWriteFailure();
@@ -365,6 +369,36 @@ void PreferenceStoreTests::missingParentIsCreated()
     QVERIFY(store.save(document(1)));
     QVERIFY(!QFile::exists(store.lockPath()));
     QCOMPARE(QJsonDocument::fromJson(readBytes(store.path())), document(1));
+}
+
+void PreferenceStoreTests::markerAndListPreferencesRoundTrip()
+{
+    using labelqt::core::MarkerShape;
+    QTemporaryDir dir;
+    const auto path = dir.filePath("preference.json");
+    auto values = AppPreferences{}.values();
+    QVERIFY(!values.labelTablePreserveLineBreaks);
+    values.groupStyles.clear();
+    for (auto shape : {MarkerShape::Circle, MarkerShape::Square, MarkerShape::Diamond, MarkerShape::Hexagon,
+                       MarkerShape::Shield})
+        values.groupStyles.append({Qt::red, 20, 10, shape});
+    const auto current = AppPreferences::fromValues(values);
+    QVERIFY(AtomicFileWriter::write(path, current.toJsonDocument().toJson()));
+    PreferenceDialog dialog(path, current, {});
+    auto* preserve = dialog.findChild<QCheckBox*>("preserveLineBreaks");
+    QVERIFY(preserve);
+    preserve->setChecked(true);
+    QVERIFY(dialog.hasUnsavedChanges());
+    applyButton(dialog)->click();
+    const auto saved = AppPreferences::loadFromFile(path);
+    QVERIFY(saved.warnings.isEmpty());
+    QVERIFY(saved.preferences.labelTablePreserveLineBreaks());
+    QCOMPARE(saved.preferences.groupStyles().size(), values.groupStyles.size());
+    for (int i = 0; i < values.groupStyles.size(); ++i)
+        QCOMPARE(saved.preferences.groupStyles().at(i).markerShape, values.groupStyles.at(i).markerShape);
+    const auto invalid = AppPreferences::loadFromJson(R"({"labelTable":{"preserveLineBreaks":"true"}})");
+    QCOMPARE(invalid.warnings.size(), 1);
+    QVERIFY(!invalid.preferences.labelTablePreserveLineBreaks());
 }
 
 void PreferenceStoreTests::dialogFailedSaveNeverApplies()
@@ -651,13 +685,15 @@ void PreferenceStoreTests::dialogSearchAndOptionalJson()
     QTemporaryDir dir;
     PreferenceDialog dialog(dir.filePath(QStringLiteral("preference.json")), AppPreferences{}, {});
     auto* categories = dialog.findChild<QListWidget*>();
-    QCOMPARE(categories->count(), 9);
+    QCOMPARE(categories->count(), 5);
     QVERIFY(!dialog.findChild<QPlainTextEdit*>());
     dialog.show();
     QVERIFY(captureWidget(dialog, QStringLiteral("preferences")));
-    categories->setCurrentRow(2);
+    categories->setCurrentRow(1);
+    dialog.findChild<QStackedWidget*>()->currentWidget()->findChild<QTabBar*>()->setCurrentIndex(1);
     QVERIFY(captureWidget(dialog, QStringLiteral("preferences-label-display")));
-    categories->setCurrentRow(4);
+    categories->setCurrentRow(2);
+    dialog.findChild<QStackedWidget*>()->currentWidget()->findChild<QTabBar*>()->setCurrentIndex(1);
     QVERIFY(captureWidget(dialog, QStringLiteral("preferences-symbols")));
     categories->setCurrentRow(0);
     QLineEdit* search = nullptr;
@@ -666,6 +702,9 @@ void PreferenceStoreTests::dialogSearchAndOptionalJson()
             search = edit;
     }
     QVERIFY(search);
+    search->setText(QStringLiteral("Special symbols"));
+    QCOMPARE(categories->currentRow(), 2);
+    QVERIFY(dialog.findChild<QTableWidget*>("specialSymbols")->isVisible());
     search->setText(QStringLiteral("backup"));
     QVERIFY(!categories->item(0)->isHidden());
     search->setText(QStringLiteral("there-is-no-such-setting"));
@@ -704,7 +743,10 @@ void PreferenceStoreTests::symbolPreferences()
     QCOMPARE(initialRows, 9);
     dialog.show();
     QVERIFY(QTest::qWaitForWindowActive(&dialog));
-    dialog.findChild<QListWidget*>()->setCurrentRow(4);
+    dialog.findChild<QListWidget*>()->setCurrentRow(2);
+    auto* inputTabs = qobject_cast<QTabWidget*>(dialog.findChild<QStackedWidget*>()->currentWidget());
+    QVERIFY(inputTabs);
+    inputTabs->setCurrentIndex(1);
     picker->setKeySequence(QKeySequence("Alt+S"));
     table->setCurrentCell(3, 2);
     table->editItem(table->currentItem());

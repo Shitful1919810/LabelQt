@@ -57,7 +57,7 @@ void ReviewComparisonBar::updateButtons()
                                : QCoreApplication::translate("ImageReviewPage", "Hold for original");
     const auto swap = original ? QCoreApplication::translate("ImageReviewPage", "Show result")
                                : QCoreApplication::translate("ImageReviewPage", "Show original");
-    m_hold->setText(hold);
+    m_hold->setText(m_shortcut.isEmpty() ? hold : hold + "   " + m_shortcut.toString(QKeySequence::NativeText));
     m_hold->setAccessibleName(hold);
     m_hold->setToolTip(m_shortcut.isEmpty() ? hold : hold + " (" + m_shortcut.toString(QKeySequence::NativeText) + ")");
     m_swap->setText(swap);
