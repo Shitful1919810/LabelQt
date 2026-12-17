@@ -143,7 +143,9 @@ std::expected<AutomationTaskSpec, QString> parseTaskSpec(const QJsonObject& obje
         if (object.contains(key) && !object.value(key).isBool())
             return invalidScope();
     // Older v2 hosts disclosed write targets too. Never silently replace those values with None.
-    if (!object.value("allowBlindWrites").toBool() && !(*read | QSet{ProjectField::Deleted}).contains(*write))
+    auto disclosed = *read;
+    disclosed.insert(ProjectField::Deleted);
+    if (!object.value("allowBlindWrites").toBool() && !disclosed.contains(*write))
         return std::unexpected(QCoreApplication::translate(
             "AutomationService", "Declare written fields in read or explicitly set allowBlindWrites to true."));
     spec.allowCreate = object.value("allowCreate").toBool();

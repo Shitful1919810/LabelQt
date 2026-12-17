@@ -1,0 +1,39 @@
+name: PDF manuals
+on: [workflow_call, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  manuals:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - name: Install Typst and static Source Han fonts
+        run: |
+          curl -fsSL --retry 3 https://github.com/typst/typst/releases/download/v0.14.2/typst-x86_64-unknown-linux-musl.tar.xz -o typst.tar.xz
+          echo 'a6044cbad2a954deb921167e257e120ac0a16b20339ec01121194ff9d394996d  typst.tar.xz' | sha256sum -c -
+          tar xf typst.tar.xz
+          echo "$PWD/typst-x86_64-unknown-linux-musl" >> "$GITHUB_PATH"
+          mkdir -p "$HOME/.local/share/fonts"
+          for family in Sans Serif; do
+            rev=a4f7cf94edfb9d7ffbdfc4841de276358bd7e0f2
+            if [[ "$family" == Serif ]]; then rev=7889f11bf31170b5d092a083b357c8c8130f89e0; fi
+            for weight in Regular Bold; do
+              file="SourceHan$family-$weight.otf"
+              curl -fsSL --retry 3 "https://raw.githubusercontent.com/adobe-fonts/source-han-${family,,}/$rev/OTF/Japanese/$file" -o "$HOME/.local/share/fonts/$file"
+            done
+          done
+          fc-cache -f
+      - run: |
+          typst fonts | grep -Fx 'Source Han Sans'
+          typst fonts | grep -Fx 'Source Han Serif'
+          version=$(python3 -c 'import json; print(json.load(open("version.json"))["version"])')
+          for edition in desktop mobile; do
+            python3 scripts/build_manual.py --require-screenshots --edition "$edition" --output "dist/LabelQt-v$version-$edition-zh_CN.pdf"
+          done
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: manuals
+          path: dist/*.pdf
+          if-no-files-found: error

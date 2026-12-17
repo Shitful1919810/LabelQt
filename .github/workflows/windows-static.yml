@@ -2,15 +2,17 @@ name: Windows Static Release
 run-name: Windows x64 static · ${{ github.ref_name }} · ${{ github.sha }}
 
 on:
+  workflow_call:
+    inputs:
+      clean:
+        type: boolean
+        default: false
   workflow_dispatch:
     inputs:
       clean:
         description: Ignore cached dependencies for this build
         type: boolean
         default: false
-  # Test the workflow before workflow_dispatch is available on main.
-  push:
-    branches: [feat/github-actions]
 
 permissions:
   contents: read

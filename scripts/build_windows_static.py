@@ -174,7 +174,9 @@ def main() -> None:
                     "-DCMAKE_REQUIRE_FIND_PACKAGE_LibArchive=ON"],
                    cwd=root, check=True)
     cache = (build / "CMakeCache.txt").read_text(encoding="utf-8")
-    version = re.search(r"^CMAKE_PROJECT_VERSION:STATIC=(\d+\.\d+\.\d+)$", cache, re.M)[1]
+    version = json.loads((root / "version.json").read_text(encoding="utf-8"))["version"]
+    if version.split("-")[0] != re.search(r"^CMAKE_PROJECT_VERSION:STATIC=(.+)$", cache, re.M)[1]:
+        raise RuntimeError("CMake version does not match version.json")
     tag = f"v{version}"
     output = root / "dist" / tag
     name = f"LabelQt-{tag}-windows-static-compliance"

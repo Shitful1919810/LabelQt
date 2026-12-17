@@ -1,7 +1,18 @@
 cmake_minimum_required(VERSION 3.24)
 
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/version.json")
+file(READ "${CMAKE_CURRENT_SOURCE_DIR}/version.json" LABELQT_VERSION_JSON)
+string(JSON LABELQT_VERSION GET "${LABELQT_VERSION_JSON}" version)
+string(JSON LABELQT_ANDROID_CODE GET "${LABELQT_VERSION_JSON}" androidVersionCode)
+if(NOT LABELQT_VERSION MATCHES "^([0-9]+[.][0-9]+[.][0-9]+)(-(alpha|beta|rc)[.][0-9]+)?$")
+    message(FATAL_ERROR "Invalid version.json version")
+endif()
+set(LABELQT_BASE_VERSION "${CMAKE_MATCH_1}")
+set(LABELQT_VERSION_SUFFIX "${CMAKE_MATCH_2}")
+string(REGEX REPLACE "^-" "" LABELQT_PRERELEASE "${LABELQT_VERSION_SUFFIX}")
+
 project(LabelQt
-    VERSION 1.2.0
+    VERSION ${LABELQT_BASE_VERSION}
     DESCRIPTION "Cross-platform image labeling and translation assistant"
     HOMEPAGE_URL "https://github.com/Shitful1919810/LabelQt"
     LANGUAGES CXX
@@ -28,8 +39,8 @@ option(LABELQT_ENABLE_WINDOWS_STATIC_RELEASE
     "Build the official Windows release target against a fully static Qt dependency set."
     OFF
 )
-option(LABELQT_ENABLE_EXPERIMENTAL_DEB_PACKAGE
-    "Include the experimental DEB generator in the default CPack generator list."
+option(LABELQT_ENABLE_DEB_PACKAGE
+    "Include the DEB generator in the default CPack generator list."
     OFF
 )
 option(LABELQT_INSTALL_OFFICIAL_AUTOMATION_SCRIPTS
