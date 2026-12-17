@@ -25,7 +25,7 @@ jobs:
       - if: matrix.format == 'DEB'
         run: |
           apt-get update
-          apt-get install -y --no-install-recommends git ca-certificates build-essential cmake ninja-build python3 qt6-base-dev qt6-svg-dev qt6-tools-dev qt6-l10n-tools qt6-qpa-plugins qtkeychain-qt6-dev zlib1g-dev libarchive-dev dpkg-dev fakeroot fonts-dejavu-core fonts-noto-cjk
+          apt-get install -y --no-install-recommends git ca-certificates build-essential cmake ninja-build python3 qt6-base-dev qt6-svg-dev qt6-svg-plugins file qt6-tools-dev qt6-l10n-tools qt6-qpa-plugins qtkeychain-qt6-dev zlib1g-dev libarchive-dev dpkg-dev fakeroot fonts-dejavu-core fonts-noto-cjk
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:
           submodules: recursive

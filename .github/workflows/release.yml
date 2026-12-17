@@ -1,8 +1,6 @@
 name: LabelQt Release
 on:
   workflow_dispatch:
-  push:
-    branches: [feat/release-automation]
 permissions:
   contents: read
 jobs:
