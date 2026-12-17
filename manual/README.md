@@ -30,6 +30,6 @@ python scripts/build_manual.py --edition mobile --output dist/phone.pdf
 
 ## 更新
 
-- 手册的版本号和版式由 [style.typ](style.typ) 定义。发布前应核对手册与软件的版本号，两者独立设置。
+- [style.typ](style.typ) 从仓库根目录的 [version.json](../version.json) 读取软件版本。直接调用 Typst 时请将仓库设为根目录。
 - 截图来源和采集步骤见[截图说明](SCREENSHOTS.md)。`--list-missing-screenshots` 列出缺失的截图，`--with-screenshots` 允许在编写期间使用占位图。
 - 发布前运行 `python scripts/build_manual.py --require-screenshots`，检查两本 PDF 的目录、分页和截图清晰度。生成的 PDF 位于 `dist/`，无需提交。

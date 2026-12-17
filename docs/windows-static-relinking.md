@@ -80,10 +80,10 @@ run=123456789
 gh run watch "$run" -R "$repo" --exit-status
 sha=$(gh run view "$run" -R "$repo" --json headSha --jq .headSha)
 gh run download "$run" -R "$repo" -n "windows-static-$sha" -D "dist/actions/$run"
-(cd "dist/actions/$run/v1.1.0" && sha256sum -c SHA256SUMS.windows)
+(cd "dist/actions/$run/v1.2.0" && sha256sum -c SHA256SUMS.windows)
 ```
 
-将示例中的 `v1.1.0` 替换为本次版本。附件保留 14 天，包含便携 ZIP、配套材料 ZIP、独立 EXE 和校验文件。发布前应核对 ZIP 内 `build.json` 的
+将示例中的 `v1.2.0` 替换为本次版本。附件保留 14 天，包含便携 ZIP、配套材料 ZIP、独立 EXE 和校验文件。发布前应核对 ZIP 内 `build.json` 的
 `commit`、`vcpkg` 和 EXE 摘要。仅使用与正式标签对应的构建，不要将分支测试包直接作为正式附件。
 依赖安装完成后，工作流立即保存 vcpkg 二进制包和 Qt 源码，再执行应用编译及打包。
 缓存键取决于 vcpkg 提交、MSVC 版本、依赖清单及 triplet 文件。清单变化时可复用同工具链下
@@ -100,7 +100,7 @@ gh run download "$run" -R "$repo" -n "windows-static-$sha" -D "dist/actions/$run
 脚本会核对 EXE 和 `build.json` 中的 SHA-256，在 EXE 旁生成同名 ZIP。请保留材料包原文件名。
 
 ```bash
-python scripts/build_windows_static.py --repackage dist/v1.1.0/LabelQt-v1.1.0-windows-x64-static.exe dist/v1.1.0/LabelQt-v1.1.0-windows-static-compliance.zip
+python scripts/build_windows_static.py --repackage dist/v1.2.0/LabelQt-v1.2.0-windows-x64-static.exe dist/v1.2.0/LabelQt-v1.2.0-windows-static-compliance.zip
 ```
 
 使用 Visual Studio 的依赖工具检查最终文件：

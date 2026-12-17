@@ -6,13 +6,13 @@
 
 程序入口是 `src/main.cpp`，启动流程很短：
 
-1. 创建 `QApplication`。
-2. 读取 `AppPreferences`。
-3. 安装 Qlementine 桌面样式，根据偏好设置和系统明暗选择配色。
-4. 设置应用名、组织名和版本。
+1. 创建 `QApplication`，设置应用名、组织名和版本。
+2. 通过 `PreferenceStore::loadForStartup` 读取一次偏好设置，保留加载诊断。
+3. 应用文本差异清理策略。
+4. 安装 Qlementine 桌面样式，根据偏好设置和系统明暗选择配色。
 5. 通过 `TranslationManager` 安装界面翻译。
 6. 用 `QCommandLineParser` 解析可选工程路径。
-7. 创建并显示 `MainWindow`。
+7. 将同一份加载结果传给 `MainWindow`，创建并显示工作区。
 8. 如果命令行给了工程文件，就打开该文件；否则尝试恢复最近一次工程。
 
 可执行目标在 `src/CMakeLists.txt` 中定义。Windows 动态与静态 preset 在各自构建目录中复用同一个
