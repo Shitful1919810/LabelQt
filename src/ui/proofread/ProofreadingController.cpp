@@ -438,8 +438,9 @@ void ProofreadingController::compareWithProject()
         const int labelIndex = dialog.selectedLabelIndex();
         const auto labelId =
             labelIndex >= 0 && labelIndex < page.labels.size() ? page.labels.at(labelIndex).id() : QUuid{};
-        const auto target = labelqt::services::ReviewRoundService::locate(project, page.id, labelId);
-        selectDialogResult(target.first, target.second);
+        const auto [imageIndex, selectedLabelIndex] =
+            labelqt::services::ReviewRoundService::locate(project, page.id, labelId);
+        selectDialogResult(imageIndex, selectedLabelIndex);
     }
 }
 

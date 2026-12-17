@@ -144,8 +144,8 @@ void ReviewCanvas::setAnnotations(const QVariantList& issues, bool marking)
     updatePointer();
     m_marks.clear();
     for (const auto& item : issues) {
-        const auto data = item.toMap();
-        m_marks.append({data["region"].toRectF(), data["number"].toInt()});
+        const auto issue = item.toMap();
+        m_marks.append({issue["region"].toRectF(), issue["number"].toInt()});
     }
     viewport()->update();
 }

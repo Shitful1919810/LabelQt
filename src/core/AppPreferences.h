@@ -10,7 +10,7 @@
 #include <Qt>
 
 class QJsonDocument;
-class QJsonParseError;
+struct QJsonParseError;
 
 namespace labelqt::core {
 
