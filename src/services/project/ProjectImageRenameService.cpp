@@ -46,8 +46,6 @@ QString serviceText(const char* text)
     QT_TRANSLATE_NOOP("ProjectImageRenameService", "Target image does not exist."),
     QT_TRANSLATE_NOOP("ProjectImageRenameService", "Target image is not a file."),
     QT_TRANSLATE_NOOP("ProjectImageRenameService", "Target image cannot be read."),
-    QT_TRANSLATE_NOOP("ProjectImageRenameService", "Source image does not exist."),
-    QT_TRANSLATE_NOOP("ProjectImageRenameService", "Source image is not a file."),
     QT_TRANSLATE_NOOP("ProjectImageRenameService", "File name pattern cannot change the image directory."),
     QT_TRANSLATE_NOOP("ProjectImageRenameService", "File name cannot start or end with whitespace."),
     QT_TRANSLATE_NOOP("ProjectImageRenameService", "File name cannot be empty or end with a dot."),
@@ -182,11 +180,6 @@ bool samePath(const QString& lhs, const QString& rhs)
     return pathComparisonKey(lhs) == pathComparisonKey(rhs);
 }
 
-bool isTargetValidationError(const QString& error)
-{
-    return error == serviceText("Duplicate target file name.") || error == serviceText("Target file already exists.");
-}
-
 bool canReadImage(const QString& path)
 {
     return QImageReader(path).canRead();
@@ -269,17 +262,21 @@ QString renameFailureWithRollbackDetails(QString failure, const QStringList& rol
 void validatePlanTargets(ProjectImageRenamePlan& plan)
 {
     plan.error.clear();
-    for (ProjectImageRenameItem& item : plan.items) {
-        if (isTargetValidationError(item.error)) {
-            item.error.clear();
-        }
-    }
-
     QHash<QString, int> targetPathCounts;
     QHash<QString, int> targetNameCounts;
-    for (const ProjectImageRenameItem& item : plan.items) {
-        if (plan.finalPageOrder && !plan.finalPageOrder->contains(item.imageIndex))
+    QSet<QString> movingSources;
+    QSet<int> retained;
+    if (plan.finalPageOrder)
+        retained = QSet<int>(plan.finalPageOrder->cbegin(), plan.finalPageOrder->cend());
+    for (auto& item : plan.items) {
+        if (item.targetConflict) {
+            item.targetConflict = false;
+            item.error.clear();
+        }
+        if (plan.finalPageOrder && !retained.contains(item.imageIndex))
             continue;
+        if (item.isValid() && item.isChanged() && !item.referenceOnly)
+            movingSources.insert(pathComparisonKey(item.oldPath));
         const QString finalPath = finalImagePathForConflictCheck(item);
         if (!finalPath.isEmpty()) {
             targetPathCounts[pathComparisonKey(finalPath)] += 1;
@@ -291,25 +288,24 @@ void validatePlanTargets(ProjectImageRenamePlan& plan)
         if (!item.included || !item.error.isEmpty()) {
             continue;
         }
-        if (targetPathCounts.value(pathComparisonKey(item.newPath)) > 1 ||
-            targetNameCounts.value(item.newName.toCaseFolded()) > 1) {
+        const auto key = pathComparisonKey(item.newPath);
+        if (targetPathCounts.value(key) > 1 || targetNameCounts.value(item.newName.toCaseFolded()) > 1) {
             item.error = serviceText("Duplicate target file name.");
-            continue;
         }
-        if (item.isChanged() && !item.referenceOnly && QFileInfo::exists(item.newPath)) {
-            const bool targetIsOneOfMovingSources =
-                std::ranges::any_of(plan.items, [&item](const ProjectImageRenameItem& other) {
-                    return other.isChanged() && !other.referenceOnly && samePath(other.oldPath, item.newPath);
-                });
-            if (!targetIsOneOfMovingSources) {
+        else if (item.isChanged() && !item.referenceOnly && !movingSources.contains(key)) {
+            const QFileInfo target(item.newPath);
+            item.error = FileRenameTransaction::linkError(target);
+            if (item.error.isEmpty() && target.exists())
                 item.error = serviceText("Target file already exists.");
-            }
         }
+        item.targetConflict = !item.error.isEmpty();
     }
 
-    if (!plan.isValid()) {
-        plan.error = serviceText("Fix invalid file names before renaming.");
-    } else if (!plan.hasChanges()) {
+    const auto invalid = std::ranges::find_if_not(plan.items, &ProjectImageRenameItem::isValid);
+    if (invalid != plan.items.end()) {
+        plan.error = QStringLiteral("%1 → %2\n%3").arg(invalid->oldName, invalid->newName, invalid->error);
+    }
+    else if (!plan.hasChanges()) {
         plan.error = serviceText("The pattern does not change any file name.");
     }
 }
@@ -444,7 +440,7 @@ ProjectImageRenamePlan ProjectImageRenameService::createPlan(const labelqt::core
         if (!renderedStem) {
             item.error = renderedStem.error();
         } else {
-            if (!oldFileInfo.exists()) {
+            if (!oldFileInfo.exists() && !oldFileInfo.isSymLink()) {
                 item.referenceOnly = true;
                 const QDir directory(oldFileInfo.absolutePath());
                 QFileInfo targetInfo(directory.absoluteFilePath(*renderedStem + suffix));
@@ -477,12 +473,8 @@ ProjectImageRenamePlan ProjectImageRenameService::createPlan(const labelqt::core
             item.newPath = QDir(oldFileInfo.absolutePath()).absoluteFilePath(targetFileName);
         }
 
-        if (item.error.isEmpty() && !item.referenceOnly && !oldFileInfo.exists()) {
-            item.error = serviceText("Source image does not exist.");
-        }
-        if (item.error.isEmpty() && !item.referenceOnly && !oldFileInfo.isFile()) {
-            item.error = serviceText("Source image is not a file.");
-        }
+        if (item.error.isEmpty() && !item.referenceOnly && item.isChanged())
+            item.error = FileRenameTransaction::sourceError(oldFileInfo);
         if (item.error.isEmpty() && QFileInfo(item.newPath).absolutePath() != oldFileInfo.absolutePath()) {
             item.error = serviceText("File name pattern cannot change the image directory.");
         }

@@ -9,6 +9,7 @@
 #include <expected>
 #include <functional>
 
+class QFileInfo;
 class QJsonObject;
 
 namespace labelqt::services {
@@ -42,6 +43,8 @@ public:
     QStringList rollback();
     void commit();
     QString recoveryPath() const;
+    static QString linkError(const QFileInfo& file);
+    static QString sourceError(const QFileInfo& file);
     static std::expected<void, QString> checkRecoveryDirectory(const QString& directory);
     static std::expected<RecoveryRecord, QString> readRecoveryRecord(const QString& path);
     static std::expected<RecoveryRecord, QString> decodeRecoveryRecord(const QJsonObject& object);
@@ -54,6 +57,7 @@ private:
         QString temporary;
         Location location{Location::Source};
     };
+    std::expected<void, QString> writeJournal() const;
     bool move(Step& step, Location destination);
     QString path(const Step& step, Location location) const;
 

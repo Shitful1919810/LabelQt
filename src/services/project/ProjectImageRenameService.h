@@ -27,6 +27,7 @@ struct ProjectImageRenameItem {
     QString error;
     bool included{false};
     bool referenceOnly{false};
+    bool targetConflict{false}; // Recomputed when combining page management drafts.
 
     bool isChanged() const noexcept;
     bool isValid() const noexcept;

@@ -119,7 +119,11 @@ FileRevision ProjectFileTransaction::writeProject(const core::Project& project, 
 
 FileRevision ProjectFileTransaction::write(const QByteArray& bytes, const FileRevision& expected)
 {
-    checkedRevision(m_path, expected);
+    const auto current = checkedRevision(m_path, expected);
+    const auto digest = QCryptographicHash::hash(bytes, QCryptographicHash::Sha256);
+    // A no-op save (including the pre-rename checkpoint) must not rotate away the previous revision.
+    if (current.exists && current.sha256 == digest)
+        return current;
     if (!expected.exists) {
         const auto result = labelqt::core::AtomicFileWriter::writeNew(m_path, bytes);
         if (!result)
@@ -160,7 +164,7 @@ FileRevision ProjectFileTransaction::write(const QByteArray& bytes, const FileRe
         if (!output.commit())
             throw std::runtime_error(output.errorString().toStdString());
     }
-    return {true, QCryptographicHash::hash(bytes, QCryptographicHash::Sha256), QFileInfo(m_path).lastModified()};
+    return {true, digest, QFileInfo(m_path).lastModified()};
 }
 
 } // namespace labelqt::services

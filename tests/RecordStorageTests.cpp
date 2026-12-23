@@ -272,14 +272,18 @@ private slots:
                                               return true;
                                           });
         transaction.setProjectCommit(project.filePath(), snapshot, QByteArray(BoundedJsonIo::SnapshotBytes + 1, 'x'));
-        QVERIFY(!transaction.apply());
+        const auto oversized = transaction.apply();
+        QVERIFY(!oversized);
+        QVERIFY(oversized.error().contains("16 MiB"));
         QCOMPARE(calls, 0);
         QVERIFY(!QFileInfo::exists(transaction.recoveryPath()));
         QCOMPARE(bytes(project.images()[0].path), QByteArray("image"));
         QVector<FileRenameTransaction::Move> moves(BoundedJsonIo::RecordItems + 1,
                                                    {project.images()[0].path, dir.filePath("new.png")});
         FileRenameTransaction tooMany(std::move(moves), dir.path());
-        QVERIFY(!tooMany.apply());
+        const auto excessive = tooMany.apply();
+        QVERIFY(!excessive);
+        QVERIFY(excessive.error().contains(QString::number(BoundedJsonIo::RecordItems)));
         QVERIFY(!QFileInfo::exists(tooMany.recoveryPath()));
         FileRenameTransaction invalid({{project.images()[0].path, dir.filePath("new.png")}}, dir.path());
         invalid.setProjectCommit(project.filePath(), snapshot, "not a project");
@@ -334,6 +338,10 @@ private slots:
         };
         add("version", 2.5);
         add("moves", QJsonArray{42});
+        auto move = valid.value("moves").toArray().first().toObject();
+        move.insert("target", dir.path() + "/./new.png");
+        add("moves", QJsonArray{move});
+        add("project", "project.txt");
         add("before", "%%%broken%%%");
         add("before", QString::fromLatin1(QByteArray(BoundedJsonIo::SnapshotBytes + 1, 'x').toBase64()));
         add("after", QString::fromLatin1(QByteArray("not a project").toBase64()));

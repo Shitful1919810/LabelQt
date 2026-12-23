@@ -3486,12 +3486,16 @@ Labels: %4</translation>
         <source>A label contains a reserved header line. Saving was canceled.</source>
         <translation>Label text contains a reserved page or label header on a separate line. The project was not saved.</translation>
     </message>
+    <message>
+        <source>Duplicate page name in the project: %1</source>
+        <translation>Duplicate page name in the project: %1</translation>
+    </message>
 </context>
 <context>
     <name>FileRenameTransaction</name>
     <message>
-        <source>A source file cannot be verified.</source>
-        <translation>A source file cannot be verified.</translation>
+        <source>Cannot verify the source image: %1</source>
+        <translation>Cannot verify the source image: %1</translation>
     </message>
     <message>
         <source>Unresolved rename record: %1. Recover the files before continuing.</source>
@@ -3504,6 +3508,46 @@ Labels: %4</translation>
     <message>
         <source>Recovery mapping retained at %1. Do not discard the remaining temporary files.</source>
         <translation>Recovery mapping retained at %1. Do not discard the remaining temporary files.</translation>
+    </message>
+    <message>
+        <source>Rename path already occupied: %1</source>
+        <translation>Rename path already occupied: %1</translation>
+    </message>
+    <message>
+        <source>Renaming through a symbolic link is not supported: %1</source>
+        <translation>Renaming through a symbolic link is not supported: %1</translation>
+    </message>
+    <message>
+        <source>The source image is empty (0 bytes): %1</source>
+        <translation>The source image is empty (0 bytes): %1</translation>
+    </message>
+    <message>
+        <source>The project file must exist in the recovery directory: %1</source>
+        <translation>The project file must exist in the recovery directory: %1</translation>
+    </message>
+    <message>
+        <source>Multiple pages use the same rename path: %1</source>
+        <translation>Multiple pages use the same rename path: %1</translation>
+    </message>
+    <message>
+        <source>The rename record exceeds the %1 MiB limit. Rename fewer pages at a time.</source>
+        <translation>The rename record exceeds the %1 MiB limit. Rename fewer pages at a time.</translation>
+    </message>
+    <message>
+        <source>The rename record failed validation. No images were moved. Project: %1</source>
+        <translation>The rename record failed validation. No images were moved. Project: %1</translation>
+    </message>
+    <message>
+        <source>This rename operation has already run.</source>
+        <translation>This rename operation has already run.</translation>
+    </message>
+    <message>
+        <source>Cannot rename %1 images at once. The limit is %2.</source>
+        <translation>Cannot rename %1 images at once. The limit is %2.</translation>
+    </message>
+    <message>
+        <source>The project snapshot (%1 bytes) exceeds the %2 MiB limit for renaming. Image sizes do not count.</source>
+        <translation>The project snapshot (%1 bytes) exceeds the %2 MiB limit for renaming. Image sizes do not count.</translation>
     </message>
 </context>
 <context>
@@ -3633,6 +3677,10 @@ Disk version: %2</translation>
 </context>
 <context>
     <name>ProjectRecoveryDialog</name>
+    <message>
+        <source>Previous saved version</source>
+        <translation>Previous saved version</translation>
+    </message>
     <message>
         <source>Apply file recovery for %1? Files will only be moved if their contents can be verified.</source>
         <translation>Apply file recovery for %1? Files will only be moved if their contents can be verified.</translation>

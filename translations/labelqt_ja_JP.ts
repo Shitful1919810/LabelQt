@@ -3473,12 +3473,16 @@ Labels: %4</source>
         <source>A label contains a reserved header line. Saving was canceled.</source>
         <translation>ラベル本文にページまたはラベルの構造ヘッダーだけの行があります。プロジェクトは保存されませんでした。</translation>
     </message>
+    <message>
+        <source>Duplicate page name in the project: %1</source>
+        <translation>プロジェクト内でページ名が重複しています：%1</translation>
+    </message>
 </context>
 <context>
     <name>FileRenameTransaction</name>
     <message>
-        <source>A source file cannot be verified.</source>
-        <translation>元ファイルを検証できません。</translation>
+        <source>Cannot verify the source image: %1</source>
+        <translation>元画像を確認できません：%1</translation>
     </message>
     <message>
         <source>Unresolved rename record: %1. Recover the files before continuing.</source>
@@ -3491,6 +3495,46 @@ Labels: %4</source>
     <message>
         <source>Recovery mapping retained at %1. Do not discard the remaining temporary files.</source>
         <translation>復旧用の対応表を %1 に保存しました。残った一時ファイルを削除しないでください。</translation>
+    </message>
+    <message>
+        <source>Rename path already occupied: %1</source>
+        <translation>名前の変更先が既に使用されています：%1</translation>
+    </message>
+    <message>
+        <source>Renaming through a symbolic link is not supported: %1</source>
+        <translation>シンボリックリンク経由での名前変更には対応していません。実ファイルを指定してください：%1</translation>
+    </message>
+    <message>
+        <source>The source image is empty (0 bytes): %1</source>
+        <translation>元画像が空です（0 バイト）：%1</translation>
+    </message>
+    <message>
+        <source>The project file must exist in the recovery directory: %1</source>
+        <translation>復旧記録と同じフォルダーにプロジェクトファイルがありません：%1</translation>
+    </message>
+    <message>
+        <source>Multiple pages use the same rename path: %1</source>
+        <translation>複数のページで同じパスを使用しています：%1</translation>
+    </message>
+    <message>
+        <source>The rename record exceeds the %1 MiB limit. Rename fewer pages at a time.</source>
+        <translation>名前変更の記録が上限の %1 MiB を超えています。一度に変更するページ数を減らしてください。</translation>
+    </message>
+    <message>
+        <source>The rename record failed validation. No images were moved. Project: %1</source>
+        <translation>名前変更の記録を検証できませんでした。画像は移動していません。プロジェクト：%1</translation>
+    </message>
+    <message>
+        <source>This rename operation has already run.</source>
+        <translation>この名前変更は実行済みです。</translation>
+    </message>
+    <message>
+        <source>Cannot rename %1 images at once. The limit is %2.</source>
+        <translation>%1 枚の画像の名前を一度に変更できません。上限は %2 枚です。</translation>
+    </message>
+    <message>
+        <source>The project snapshot (%1 bytes) exceeds the %2 MiB limit for renaming. Image sizes do not count.</source>
+        <translation>プロジェクトのスナップショット（%1 バイト）が名前変更の上限 %2 MiB を超えています。画像のサイズは含まれません。</translation>
     </message>
 </context>
 <context>
@@ -3620,6 +3664,10 @@ Disk version: %2</source>
 </context>
 <context>
     <name>ProjectRecoveryDialog</name>
+    <message>
+        <source>Previous saved version</source>
+        <translation>前回保存したバージョン</translation>
+    </message>
     <message>
         <source>Apply file recovery for %1? Files will only be moved if their contents can be verified.</source>
         <translation>%1 のファイルを復元しますか？内容を検証できる場合のみファイルを移動します。</translation>

@@ -13,12 +13,14 @@
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
+#include <QHash>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QSet>
 #include <algorithm>
 #include <exception>
+#include <optional>
 
 namespace labelqt::services {
 namespace {
@@ -33,6 +35,81 @@ bool validBackupRecord(const QJsonObject& record)
            !record.value("project").toString().isEmpty() && !record.value("snapshot").toString().isEmpty() &&
            QDateTime::fromString(record.value("created").toString(), Qt::ISODateWithMs).isValid() &&
            BoundedJsonIo::isDigest(record.value("sha256"));
+}
+
+// Each journal row owns one temporary path. A source may also be another row's target.
+// Track physical slots, not unique digests: repeated blank pages are independent files.
+struct RecoveryMove {
+    QString current, temporary, destination;
+};
+
+std::optional<QVector<RecoveryMove>> locateImages(const FileRenameTransaction::RecoveryRecord& record,
+                                                  const QString& recordPath, bool complete)
+{
+    QSet<QString> paths;
+    QHash<QString, qsizetype> owners;
+    QVector<RecoveryMove> moves;
+    for (const auto& item : record.moves) {
+        for (const auto& path : {item.source, item.target, item.temporary}) {
+            if (path == record.projectPath || path == recordPath || QFileInfo(path).isSymLink())
+                return std::nullopt;
+            paths.insert(path);
+        }
+        const auto& destination = complete ? item.target : item.source;
+        owners.insert(destination, moves.size());
+        moves.append({{}, item.temporary, destination});
+    }
+
+    QHash<QString, QByteArray> available;
+    for (const auto& path : std::as_const(paths)) {
+        const auto state = FileRevision::read(path);
+        if (!state)
+            return std::nullopt;
+        if (state->exists)
+            available.insert(path, state->sha256);
+    }
+    if (available.size() != moves.size())
+        return std::nullopt;
+
+    // First reserve occupied temporary slots. If a desired slot is absent or has the
+    // wrong content, its row must use the opposite endpoint. Propagate along chains.
+    QList<qsizetype> pending;
+    for (qsizetype i = 0; i < moves.size(); ++i) {
+        auto& move = moves[i];
+        const auto& digest = record.moves.at(i).digest;
+        if (available.contains(move.temporary)) {
+            if (available.take(move.temporary) != digest)
+                return std::nullopt;
+            move.current = move.temporary;
+        }
+        else if (available.value(move.destination) != digest) {
+            pending.append(i);
+        }
+    }
+    while (!pending.isEmpty()) {
+        const auto i = pending.takeLast();
+        if (!moves.at(i).current.isEmpty())
+            continue;
+        const auto& item = record.moves.at(i);
+        const auto& opposite = complete ? item.source : item.target;
+        if (available.take(opposite) != item.digest)
+            return std::nullopt;
+        moves[i].current = opposite;
+        const auto owner = owners.constFind(opposite);
+        if (owner != owners.cend())
+            pending.append(owner.value());
+    }
+
+    // Remaining rows already match their distinct destinations, including equal-content cycles.
+    for (qsizetype i = 0; i < moves.size(); ++i) {
+        auto& move = moves[i];
+        if (move.current.isEmpty()) {
+            if (available.take(move.destination) != record.moves.at(i).digest)
+                return std::nullopt;
+            move.current = move.destination;
+        }
+    }
+    return moves;
 }
 } // namespace
 
@@ -100,7 +177,7 @@ QVector<ProjectRecoveryEntry> ProjectRecoveryService::entries(const QString& pro
     if (previous)
         result.append({ProjectRecoveryEntry::Kind::Backup, previousPath, project, previousPath,
                        QFileInfo(previousPath).lastModified(),
-                       QCryptographicHash::hash(*previous, QCryptographicHash::Sha256), false});
+                       QCryptographicHash::hash(*previous, QCryptographicHash::Sha256), false, true});
     const auto append = [&](const QFileInfo& info, ProjectRecoveryEntry::Kind kind) {
         if (kind == ProjectRecoveryEntry::Kind::Rename) {
             const auto record = recoveryDetails(info.absoluteFilePath());
@@ -273,64 +350,19 @@ std::expected<void, QString> ProjectRecoveryService::recoverFiles(const QString&
              revision->sha256 != QCryptographicHash::hash(after, QCryptographicHash::Sha256)))
             return unsafe();
 
-        struct RecoveryMove {
-            QString current, temporary, destination;
-            QByteArray digest;
-        };
-        QVector<RecoveryMove> moves;
-        QSet<QString> allPaths, occupied, destinations, temporaryPaths;
-        QSet<QByteArray> hashes;
-        for (const auto& item : record->moves) {
-            const QString& source = item.source;
-            const QString& target = item.target;
-            const QString& temporary = item.temporary;
-            const QByteArray& hash = item.digest;
-            if (hash.size() != 32 || hashes.contains(hash) || temporaryPaths.contains(temporary))
-                return unsafe();
-            hashes.insert(hash);
-            temporaryPaths.insert(temporary);
-            const QString destination = complete ? target : source;
-            if (destinations.contains(destination))
-                return unsafe();
-            destinations.insert(destination);
-            for (const auto& path : {source, target, temporary}) {
-                if (!QFileInfo(path).isAbsolute() || QFileInfo(path).isSymLink() || path == project ||
-                    path == recordPath)
-                    return unsafe();
-                allPaths.insert(path);
-            }
-            moves.append({{}, temporary, destination, hash});
-        }
-        if (moves.isEmpty())
+        auto moves = locateImages(*record, recordPath, complete);
+        if (!moves)
             return unsafe();
-        // Identify each file across all journal paths before performing any write.
-        for (const auto& path : std::as_const(allPaths)) {
-            const auto state = FileRevision::read(path);
-            if (!state)
-                return unsafe();
-            if (!state->exists)
-                continue;
-            auto found = std::find_if(moves.begin(), moves.end(),
-                                      [&](const auto& move) { return move.digest == state->sha256; });
-            if (found == moves.end() || !found->current.isEmpty())
-                return unsafe();
-            found->current = path;
-            occupied.insert(path);
-        }
-        for (const auto& move : std::as_const(moves)) {
-            if (move.current.isEmpty() || (occupied.contains(move.temporary) && move.current != move.temporary))
-                return unsafe();
-        }
-        for (auto& move : moves) {
-            if (move.current != move.temporary) {
+        for (auto& move : *moves) {
+            if (move.current != move.destination && move.current != move.temporary) {
                 if (!QFile::rename(move.current, move.temporary))
                     return std::unexpected(QCoreApplication::translate(
                         "ProjectRecoveryService", "Recovery stopped. Keep the recovery record and temporary files."));
                 move.current = move.temporary;
             }
         }
-        for (const auto& move : std::as_const(moves)) {
-            if (!QFile::rename(move.temporary, move.destination))
+        for (const auto& move : std::as_const(*moves)) {
+            if (move.current != move.destination && !QFile::rename(move.temporary, move.destination))
                 return std::unexpected(QCoreApplication::translate(
                     "ProjectRecoveryService", "Recovery stopped. Keep the recovery record and temporary files."));
         }

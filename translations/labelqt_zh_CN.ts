@@ -3473,12 +3473,16 @@ Labels: %4</source>
         <source>A label contains a reserved header line. Saving was canceled.</source>
         <translation>标签正文中包含独占一行的页面或标签结构标记，工程未保存。</translation>
     </message>
+    <message>
+        <source>Duplicate page name in the project: %1</source>
+        <translation>工程中存在重复的页面名称：%1</translation>
+    </message>
 </context>
 <context>
     <name>FileRenameTransaction</name>
     <message>
-        <source>A source file cannot be verified.</source>
-        <translation>无法核实来源文件。</translation>
+        <source>Cannot verify the source image: %1</source>
+        <translation>无法核实原图：%1</translation>
     </message>
     <message>
         <source>Unresolved rename record: %1. Recover the files before continuing.</source>
@@ -3491,6 +3495,46 @@ Labels: %4</source>
     <message>
         <source>Recovery mapping retained at %1. Do not discard the remaining temporary files.</source>
         <translation>恢复映射已保留在 %1。请勿删除剩余的临时文件。</translation>
+    </message>
+    <message>
+        <source>Rename path already occupied: %1</source>
+        <translation>重命名路径已被占用：%1</translation>
+    </message>
+    <message>
+        <source>Renaming through a symbolic link is not supported: %1</source>
+        <translation>不支持通过符号链接重命名，请使用实际文件：%1</translation>
+    </message>
+    <message>
+        <source>The source image is empty (0 bytes): %1</source>
+        <translation>原图是空文件（0 字节）：%1</translation>
+    </message>
+    <message>
+        <source>The project file must exist in the recovery directory: %1</source>
+        <translation>恢复记录所在目录中找不到工程文件：%1</translation>
+    </message>
+    <message>
+        <source>Multiple pages use the same rename path: %1</source>
+        <translation>多个页面使用了同一重命名路径：%1</translation>
+    </message>
+    <message>
+        <source>The rename record exceeds the %1 MiB limit. Rename fewer pages at a time.</source>
+        <translation>重命名记录超过 %1 MiB 上限，请分批重命名。</translation>
+    </message>
+    <message>
+        <source>The rename record failed validation. No images were moved. Project: %1</source>
+        <translation>重命名记录未通过校验，未移动任何图片。工程文件：%1</translation>
+    </message>
+    <message>
+        <source>This rename operation has already run.</source>
+        <translation>此重命名操作已执行。</translation>
+    </message>
+    <message>
+        <source>Cannot rename %1 images at once. The limit is %2.</source>
+        <translation>本次要重命名 %1 张图片，单次最多允许 %2 张。</translation>
+    </message>
+    <message>
+        <source>The project snapshot (%1 bytes) exceeds the %2 MiB limit for renaming. Image sizes do not count.</source>
+        <translation>工程快照（%1 字节）超过重命名允许的 %2 MiB 上限。图片大小不计入此限制。</translation>
     </message>
 </context>
 <context>
@@ -3620,6 +3664,10 @@ Disk version: %2</source>
 </context>
 <context>
     <name>ProjectRecoveryDialog</name>
+    <message>
+        <source>Previous saved version</source>
+        <translation>上次保存的版本</translation>
+    </message>
     <message>
         <source>Apply file recovery for %1? Files will only be moved if their contents can be verified.</source>
         <translation>对 %1 执行文件恢复？仅在能核实文件内容时才会移动文件。</translation>

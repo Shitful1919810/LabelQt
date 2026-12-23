@@ -32,9 +32,13 @@ QString signature(const ImageEntry& page)
     }
     return QString::fromLatin1(QCryptographicHash::hash(data, QCryptographicHash::Sha256).toHex());
 }
-} // namespace
 
-bool ProjectIdentityService::valid(const Project& project)
+std::unexpected<QString> invalid()
+{
+    return std::unexpected(QCoreApplication::translate("LabelPlusDocument", "Invalid LabelPlus document structure."));
+}
+
+std::expected<void, QString> validateIdentities(const Project& project)
 {
     QSet<QUuid> ids;
     QSet<QString> pageNames;
@@ -45,22 +49,32 @@ bool ProjectIdentityService::valid(const Project& project)
         return true;
     };
     if (!add(project.id()) || project.groups().size() != project.groupIds().size())
-        return false;
+        return invalid();
     for (const auto& group : project.groups())
         if (!add(project.groupId(group)))
-            return false;
+            return invalid();
     for (const auto& page : project.images()) {
         const auto pageName = name(page);
-        if (pageName.trimmed().isEmpty() || pageNames.contains(pageName))
-            return false;
+        if (pageNames.contains(pageName))
+            return std::unexpected(
+                QCoreApplication::translate("LabelPlusDocument", "Duplicate page name in the project: %1")
+                    .arg(pageName));
+        if (pageName.trimmed().isEmpty())
+            return invalid();
         pageNames.insert(pageName);
         if (page.labelIdentityGeneration.isNull() || !add(page.id))
-            return false;
+            return invalid();
         for (const auto& label : page.labels)
             if (!add(label.id()))
-                return false;
+                return invalid();
     }
-    return true;
+    return {};
+}
+} // namespace
+
+bool ProjectIdentityService::valid(const Project& project)
+{
+    return validateIdentities(project).has_value();
 }
 
 QJsonObject ProjectIdentityService::encode(const Project& project)
@@ -83,12 +97,8 @@ QJsonObject ProjectIdentityService::encode(const Project& project)
 
 std::expected<void, QString> ProjectIdentityService::restore(Project& project, const QJsonObject& section)
 {
-    const auto invalid = [] {
-        return std::unexpected(
-            QCoreApplication::translate("LabelPlusDocument", "Invalid LabelPlus document structure."));
-    };
     if (section.isEmpty())
-        return valid(project) ? std::expected<void, QString>{} : invalid();
+        return validateIdentities(project);
     if (section.value("version").toInt() != 1 || !section.value("groups").isObject() ||
         !section.value("pages").isObject())
         return invalid();
@@ -117,8 +127,8 @@ std::expected<void, QString> ProjectIdentityService::restore(Project& project, c
         for (qsizetype i = 0; i < labels.size(); ++i)
             page.labels[i].m_id = QUuid(labels.at(i).toString());
     }
-    if (!valid(candidate))
-        return invalid();
+    if (auto result = validateIdentities(candidate); !result)
+        return result;
     project = std::move(candidate);
     return {};
 }

@@ -1650,21 +1650,22 @@ private slots:
         proofreading->toggleBaseline();
         QVERIFY(proofreading->isActive());
         bool inserted = false;
-        QTimer::singleShot(20, &window, [&] {
+        QTimer::singleShot(0, &window, [&] {
             auto* dialog = qobject_cast<QDialog*>(QApplication::activeModalWidget());
-            if (!dialog)
-                return;
-            if (auto* edit = dialog->findChild<QPlainTextEdit*>()) {
-                edit->setFocus();
-                QTest::keyClick(edit, Qt::Key_A, Qt::AltModifier);
-                QTest::keyClick(edit, Qt::Key_Escape);
-                if (dialog->isVisible()) {
-                    QTest::keyClick(edit, Qt::Key_A, Qt::AltModifier);
-                    QTest::keyClick(edit, Qt::Key_Return);
-                    inserted = edit->toPlainText() == QStringLiteral("♡") && dialog->isVisible();
-                }
-            }
-            dialog->accept();
+            QVERIFY(dialog);
+            const auto cleanup = qScopeGuard([dialog] { dialog->accept(); });
+            // A timer can fire before the platform activates the modal editor on busy builders.
+            QVERIFY(QTest::qWaitForWindowActive(dialog));
+            auto* edit = dialog->findChild<QPlainTextEdit*>();
+            QVERIFY(edit);
+            edit->setFocus();
+            QTRY_VERIFY(edit->hasFocus());
+            QTest::keyClick(edit, Qt::Key_A, Qt::AltModifier);
+            QTest::keyClick(edit, Qt::Key_Escape);
+            QVERIFY(dialog->isVisible());
+            QTest::keyClick(edit, Qt::Key_A, Qt::AltModifier);
+            QTest::keyClick(edit, Qt::Key_Return);
+            inserted = edit->toPlainText() == QStringLiteral("♡") && dialog->isVisible();
         });
         emit notes->requested(ProofreadNotesWidget::Operation::AddPage, {});
         QVERIFY(inserted);

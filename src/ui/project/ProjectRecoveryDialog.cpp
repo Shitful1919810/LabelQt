@@ -110,10 +110,12 @@ void ProjectRecoveryDialog::reload()
 {
     m_list->clear();
     m_entries = ProjectRecoveryService::entries(m_projectPath, m_preferences);
-    for (const auto& entry : m_entries)
-        m_list->addItem(
-            entry.created.toLocalTime().toString("yyyy-MM-dd HH:mm:ss") + QLatin1Char('\n') +
-            (entry.kind == ProjectRecoveryEntry::Kind::Backup ? tr("Backup") : tr("Unfinished file operation")));
+    for (const auto& entry : m_entries) {
+        const auto label = entry.kind == ProjectRecoveryEntry::Kind::Rename ? tr("Unfinished file operation")
+                           : entry.previousVersion                          ? tr("Previous saved version")
+                                                                            : tr("Backup");
+        m_list->addItem(entry.created.toLocalTime().toString("yyyy-MM-dd HH:mm:ss") + QLatin1Char('\n') + label);
+    }
     m_list->setCurrentRow(m_entries.isEmpty() ? -1 : 0);
     showDetails();
 }

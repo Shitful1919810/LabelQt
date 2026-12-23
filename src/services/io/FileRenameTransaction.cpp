@@ -15,6 +15,7 @@
 #include <QSet>
 #include <QUuid>
 
+#include <algorithm>
 #include <utility>
 
 namespace labelqt::services {
@@ -23,6 +24,18 @@ QString invalidRecord()
 {
     return QCoreApplication::translate(
         "ProjectRecoveryService", "Recovery is ambiguous or files have changed. No automatic recovery is possible.");
+}
+
+// Normalize only live input. Recovery records must already be absolute and clean.
+// Do not use canonicalFilePath: a destination may not exist and links must remain visible.
+QString journalPath(const QString& path)
+{
+    return path.isEmpty() ? QString{} : QDir::cleanPath(QFileInfo(path).absoluteFilePath());
+}
+
+QString occupiedPath(const QString& path)
+{
+    return QCoreApplication::translate("FileRenameTransaction", "Rename path already occupied: %1").arg(path);
 }
 
 bool absolutePath(const QString& path)
@@ -45,7 +58,6 @@ FileRenameTransaction::decodeRecoveryRecord(const QJsonObject& object)
     if (moves.isEmpty() || moves.size() > BoundedJsonIo::RecordItems)
         return std::unexpected(invalidRecord());
     QSet<QString> sources, targets, temporaries;
-    QSet<QByteArray> digests;
     for (const auto& value : moves) {
         if (!value.isObject())
             return std::unexpected(invalidRecord());
@@ -63,7 +75,6 @@ FileRenameTransaction::decodeRecoveryRecord(const QJsonObject& object)
             sources.insert(move.source);
             targets.insert(move.target);
             temporaries.insert(move.temporary);
-            digests.insert(move.digest);
         }
         record.moves.append(std::move(move));
     }
@@ -80,8 +91,8 @@ FileRenameTransaction::decodeRecoveryRecord(const QJsonObject& object)
         return record; // File-only transactions predate project snapshot recovery.
     constexpr auto encodedMaximum = ((BoundedJsonIo::SnapshotBytes + 2) / 3) * 4;
     if (!absolutePath(record.projectPath) || before.isEmpty() || after.isEmpty() || before.size() > encodedMaximum ||
-        after.size() > encodedMaximum || digests.size() != moves.size() || sources.contains(record.projectPath) ||
-        targets.contains(record.projectPath) || temporaries.contains(record.projectPath))
+        after.size() > encodedMaximum || sources.contains(record.projectPath) || targets.contains(record.projectPath) ||
+        temporaries.contains(record.projectPath))
         return std::unexpected(invalidRecord());
     const auto decodeSnapshot = [](const QString& text) -> std::expected<QByteArray, QString> {
         const auto encoded = text.toLatin1();
@@ -127,6 +138,8 @@ FileRenameTransaction::FileRenameTransaction(QVector<Move> moves, QString recove
 {
     const QString id = QUuid::createUuid().toString(QUuid::WithoutBraces);
     for (Move& item : moves) {
+        item.source = journalPath(item.source);
+        item.target = journalPath(item.target);
         const QString temporary =
             QFileInfo(item.source)
                 .dir()
@@ -134,7 +147,8 @@ FileRenameTransaction::FileRenameTransaction(QVector<Move> moves, QString recove
         m_steps.append({std::move(item), temporary});
     }
     if (!recoveryDirectory.isEmpty() && !m_steps.isEmpty()) {
-        m_recoveryPath = QDir(recoveryDirectory).filePath(QStringLiteral(".labelqt-rename-%1.json").arg(id));
+        m_recoveryPath =
+            QDir(journalPath(recoveryDirectory)).filePath(QStringLiteral(".labelqt-rename-%1.json").arg(id));
     }
 }
 
@@ -165,11 +179,116 @@ bool FileRenameTransaction::move(Step& step, Location destination)
     return true;
 }
 
+QString FileRenameTransaction::linkError(const QFileInfo& file)
+{
+    if (file.isSymLink())
+        return QCoreApplication::translate("FileRenameTransaction",
+                                           "Renaming through a symbolic link is not supported: %1")
+            .arg(file.filePath());
+    return {};
+}
+
+QString FileRenameTransaction::sourceError(const QFileInfo& file)
+{
+    if (const auto error = linkError(file); !error.isEmpty())
+        return error;
+    if (!file.isFile() || !file.isReadable())
+        return QCoreApplication::translate("FileRenameTransaction", "Cannot verify the source image: %1")
+            .arg(file.filePath());
+    if (file.size() == 0)
+        return QCoreApplication::translate("FileRenameTransaction", "The source image is empty (0 bytes): %1")
+            .arg(file.filePath());
+    return {};
+}
+
+std::expected<void, QString> FileRenameTransaction::writeJournal() const
+{
+    const auto recovered = checkRecoveryDirectory(QFileInfo(m_recoveryPath).absolutePath());
+    if (!recovered)
+        return recovered;
+    if (!BoundedJsonIo::writableFile(m_recoveryPath, true))
+        return std::unexpected(occupiedPath(m_recoveryPath));
+    if (!m_projectPath.isEmpty()) {
+        const QFileInfo project(m_projectPath);
+        if (const auto error = linkError(project); !error.isEmpty())
+            return std::unexpected(error);
+        if (!project.isFile() || project.absolutePath() != QFileInfo(m_recoveryPath).absolutePath())
+            return std::unexpected(
+                QCoreApplication::translate("FileRenameTransaction",
+                                            "The project file must exist in the recovery directory: %1")
+                    .arg(m_projectPath));
+    }
+
+    QSet<QString> sources, targets;
+    for (const auto& step : m_steps) {
+        const auto& [source, target] = step.move;
+        if (sources.contains(source) || targets.contains(target))
+            return std::unexpected(
+                QCoreApplication::translate("FileRenameTransaction", "Multiple pages use the same rename path: %1")
+                    .arg(sources.contains(source) ? source : target));
+        sources.insert(source);
+        targets.insert(target);
+    }
+
+    QJsonArray moves;
+    for (const auto& step : m_steps) {
+        const auto& [source, target] = step.move;
+        if (const auto error = sourceError(QFileInfo(source)); !error.isEmpty())
+            return std::unexpected(error);
+        const QFileInfo destination(target);
+        if (const auto error = linkError(destination); !error.isEmpty())
+            return std::unexpected(error);
+        if (destination.exists() && !sources.contains(target))
+            return std::unexpected(occupiedPath(target));
+        if (!BoundedJsonIo::writableFile(step.temporary, true))
+            return std::unexpected(occupiedPath(step.temporary));
+        const auto revision = FileRevision::read(source);
+        if (!revision || !revision->exists)
+            return std::unexpected(
+                QCoreApplication::translate("FileRenameTransaction", "Cannot verify the source image: %1").arg(source));
+        moves.append(QJsonObject{{QStringLiteral("source"), source},
+                                 {QStringLiteral("temporary"), step.temporary},
+                                 {QStringLiteral("target"), target},
+                                 {QStringLiteral("sha256"), QString::fromLatin1(revision->sha256.toHex())}});
+    }
+    const QJsonObject object{{QStringLiteral("version"), 2},
+                             {QStringLiteral("moves"), moves},
+                             {QStringLiteral("project"), m_projectPath},
+                             {QStringLiteral("before"), QString::fromLatin1(m_projectBefore.toBase64())},
+                             {QStringLiteral("after"), QString::fromLatin1(m_projectAfter.toBase64())}};
+    const auto bytes = BoundedJsonIo::encode(
+        object, BoundedJsonIo::Rename,
+        QCoreApplication::translate("FileRenameTransaction",
+                                    "The rename record exceeds the %1 MiB limit. Rename fewer pages at a time.")
+            .arg(BoundedJsonIo::Rename.bytes / (1024 * 1024)));
+    if (!bytes)
+        return std::unexpected(bytes.error());
+    if (!decodeRecoveryRecord(object))
+        return std::unexpected(
+            QCoreApplication::translate("FileRenameTransaction",
+                                        "The rename record failed validation. No images were moved. Project: %1")
+                .arg(m_projectPath));
+    return labelqt::core::AtomicFileWriter::writeNew(m_recoveryPath, *bytes);
+}
+
 std::expected<void, QString> FileRenameTransaction::apply()
 {
-    if (m_finished || m_recordWritten || m_steps.size() > BoundedJsonIo::RecordItems ||
-        m_projectBefore.size() > BoundedJsonIo::SnapshotBytes || m_projectAfter.size() > BoundedJsonIo::SnapshotBytes)
-        return std::unexpected(invalidRecord());
+    if (m_finished || m_recordWritten)
+        return std::unexpected(
+            QCoreApplication::translate("FileRenameTransaction", "This rename operation has already run."));
+    if (m_steps.size() > BoundedJsonIo::RecordItems)
+        return std::unexpected(
+            QCoreApplication::translate("FileRenameTransaction", "Cannot rename %1 images at once. The limit is %2.")
+                .arg(m_steps.size())
+                .arg(BoundedJsonIo::RecordItems));
+    const auto largest = std::max(m_projectBefore.size(), m_projectAfter.size());
+    if (largest > BoundedJsonIo::SnapshotBytes)
+        return std::unexpected(
+            QCoreApplication::translate(
+                "FileRenameTransaction",
+                "The project snapshot (%1 bytes) exceeds the %2 MiB limit for renaming. Image sizes do not count.")
+                .arg(largest)
+                .arg(BoundedJsonIo::SnapshotBytes / (1024 * 1024)));
     QStringList directories;
     if (!m_recoveryPath.isEmpty())
         directories.append(QFileInfo(m_recoveryPath).absolutePath());
@@ -181,36 +300,7 @@ std::expected<void, QString> FileRenameTransaction::apply()
     if (!locked)
         return locked;
     if (!m_recoveryPath.isEmpty()) {
-        const auto recovered = checkRecoveryDirectory(QFileInfo(m_recoveryPath).absolutePath());
-        if (!recovered)
-            return recovered;
-        QJsonArray moves;
-        for (const Step& step : std::as_const(m_steps)) {
-            if (QFileInfo(step.move.source).isSymLink() || QFileInfo(step.move.target).isSymLink() ||
-                !BoundedJsonIo::writableFile(step.temporary, true))
-                return std::unexpected(invalidRecord());
-            const auto revision = FileRevision::read(step.move.source);
-            if (!revision || !revision->exists)
-                return std::unexpected(
-                    QCoreApplication::translate("FileRenameTransaction", "A source file cannot be verified."));
-            moves.append(QJsonObject{{QStringLiteral("source"), step.move.source},
-                                     {QStringLiteral("temporary"), step.temporary},
-                                     {QStringLiteral("target"), step.move.target},
-                                     {QStringLiteral("sha256"), QString::fromLatin1(revision->sha256.toHex())}});
-        }
-        const QJsonObject object{{QStringLiteral("version"), 2},
-                                 {QStringLiteral("moves"), moves},
-                                 {QStringLiteral("project"), m_projectPath},
-                                 {QStringLiteral("before"), QString::fromLatin1(m_projectBefore.toBase64())},
-                                 {QStringLiteral("after"), QString::fromLatin1(m_projectAfter.toBase64())}};
-        const auto record = decodeRecoveryRecord(object);
-        const auto bytes = BoundedJsonIo::encode(object, BoundedJsonIo::Rename, invalidRecord());
-        if (!record || !bytes || !BoundedJsonIo::writableFile(m_recoveryPath, true) ||
-            (!m_projectPath.isEmpty() &&
-             (QFileInfo(m_projectPath).isSymLink() || !QFileInfo(m_projectPath).isFile() ||
-              QFileInfo(m_projectPath).absolutePath() != QFileInfo(m_recoveryPath).absolutePath())))
-            return std::unexpected(invalidRecord());
-        const auto written = labelqt::core::AtomicFileWriter::writeNew(m_recoveryPath, *bytes);
+        const auto written = writeJournal();
         if (!written)
             return written;
         m_recordWritten = true;
@@ -277,7 +367,7 @@ QString FileRenameTransaction::recoveryPath() const
 
 void FileRenameTransaction::setProjectCommit(QString path, QByteArray before, QByteArray after)
 {
-    m_projectPath = std::move(path);
+    m_projectPath = journalPath(path);
     m_projectBefore = std::move(before);
     m_projectAfter = std::move(after);
 }

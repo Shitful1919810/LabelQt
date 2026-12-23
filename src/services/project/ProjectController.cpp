@@ -72,8 +72,9 @@ void ProjectController::adoptProject(labelqt::core::Project project, FileRevisio
     emit storageChanged();
 }
 
-void ProjectController::loadFromFile(const QString& path, std::optional<FileRevision> expectedRevision)
+void ProjectController::loadFromFile(const QString& input, std::optional<FileRevision> expectedRevision)
 {
+    const auto path = QFileInfo(input).absoluteFilePath();
     const auto recovered = FileRenameTransaction::checkRecoveryDirectory(QFileInfo(path).absolutePath());
     if (!recovered)
         throw std::runtime_error(recovered.error().toStdString());
@@ -172,6 +173,10 @@ std::expected<void, QString> ProjectController::restoreBackup(const ProjectRecov
 std::expected<void, QString> ProjectController::renameImages(const ProjectImageRenamePlan& plan)
 {
     try {
+        if (const auto error = FileRenameTransaction::linkError(QFileInfo(m_project.filePath())); !error.isEmpty())
+            return std::unexpected(error);
+        if (!plan.isValid() && !plan.error.isEmpty())
+            return std::unexpected(plan.error);
         ProjectFileTransaction transaction(m_project.filePath());
         save(transaction);
         const auto result = ProjectImageRenameService::applyPlan(

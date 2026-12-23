@@ -17,6 +17,7 @@ struct ProjectRecoveryEntry {
     QDateTime created;
     QByteArray digest;
     bool automatic{false};
+    bool previousVersion{false};
 };
 
 class ProjectRecoveryService final {

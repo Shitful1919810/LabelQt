@@ -153,6 +153,229 @@ private slots:
         QVERIFY(released.acquire({dir.filePath("images")}));
     }
 
+    void renamePathForms_data()
+    {
+        QTest::addColumn<bool>("dotImage");
+        QTest::addColumn<bool>("dotProject");
+        QTest::addColumn<bool>("relative");
+        QTest::newRow("dot-image") << true << false << false;
+        QTest::newRow("dot-project") << false << true << false;
+        QTest::newRow("relative-project") << false << false << true;
+        QTest::newRow("combined") << true << true << true;
+    }
+
+    void renamePathForms()
+    {
+        QFETCH(bool, dotImage);
+        QFETCH(bool, dotProject);
+        QFETCH(bool, relative);
+        QTemporaryDir dir;
+        const auto txt = dir.filePath("新建翻译.txt");
+        const auto source = dir.filePath("001.png");
+        auto data = classic();
+        if (dotImage)
+            data.replace("[001.png]", "[./001.png]");
+        QVERIFY(AtomicFileWriter::writeNew(txt, data));
+        QVERIFY(AtomicFileWriter::writeNew(source, "image"));
+        auto input = relative ? QDir::current().relativeFilePath(txt) : txt;
+        if (dotProject)
+            input.replace("新建翻译.txt", "./新建翻译.txt");
+        ProjectController controller;
+        controller.loadFromFile(input);
+        const auto plan = ProjectImageRenameService::createPlan(controller.project(), {"{index:03}", 2, {}});
+        QVERIFY2(plan.isValid(), qPrintable(plan.error));
+        const auto result = controller.renameImages(plan);
+        QVERIFY2(result.has_value(), qPrintable(result ? QString() : result.error()));
+        const auto saved = LabelPlusDocument::loadFromFile(txt);
+        QCOMPARE(saved.images().size(), 1);
+        QCOMPARE(saved.images()[0].path, dir.filePath("002.png"));
+        QCOMPARE(saved.images()[0].labels[0].text(), "text");
+        QCOMPARE(bytes(saved.images()[0].path), "image");
+        QVERIFY(!QFile::exists(source));
+        QVERIFY(FileRenameTransaction::checkRecoveryDirectory(dir.path()));
+    }
+
+    void renameRechecksFilesAfterPreview()
+    {
+        QTemporaryDir dir;
+        const auto txt = dir.filePath("project.txt");
+        const auto source = dir.filePath("001.png");
+        const auto target = dir.filePath("002.png");
+        QVERIFY(AtomicFileWriter::writeNew(txt, classic()));
+        QVERIFY(AtomicFileWriter::writeNew(source, "image"));
+        ProjectController controller;
+        controller.loadFromFile(txt);
+        const auto preview = [&] {
+            return ProjectImageRenameService::createPlan(controller.project(), {"{index:03}", 2, {}});
+        };
+        const auto plan = preview();
+        QVERIFY(plan.isValid());
+        QVERIFY(AtomicFileWriter::writeNew(target, "other"));
+        QVERIFY(preview().error.contains("002.png"));
+        const auto occupied = controller.renameImages(plan);
+        QVERIFY(!occupied);
+        QVERIFY(occupied.error().contains(target));
+        QCOMPARE(bytes(target), "other");
+        QCOMPARE(bytes(source), "image");
+        QVERIFY(QFile::remove(target));
+        QVERIFY(QFile::resize(source, 0));
+        QVERIFY(preview().error.contains("0 bytes"));
+        const auto empty = controller.renameImages(plan);
+        QVERIFY(!empty);
+        QVERIFY(empty.error().contains("0 bytes"));
+        QVERIFY(QFile::exists(source));
+        QVERIFY(!QFile::exists(target));
+        QVERIFY(FileRenameTransaction::checkRecoveryDirectory(dir.path()));
+    }
+
+#ifndef Q_OS_WIN
+    void renameRejectsLinks()
+    {
+        QTemporaryDir dir;
+        const auto txt = dir.filePath("project.txt");
+        const auto source = dir.filePath("001.png");
+        QVERIFY(AtomicFileWriter::writeNew(txt, classic()));
+        QVERIFY(AtomicFileWriter::writeNew(source, "image"));
+        const auto link = dir.filePath("link.txt");
+        QVERIFY(QFile::link(txt, link));
+        ProjectController controller;
+        controller.loadFromFile(link);
+        const auto preview = [&] {
+            return ProjectImageRenameService::createPlan(controller.project(), {"{index:03}", 2, {}});
+        };
+        const auto result = controller.renameImages(preview());
+        QVERIFY(!result);
+        QVERIFY(result.error().contains("symbolic link"));
+        QVERIFY(result.error().contains(link));
+        QCOMPARE(bytes(txt), classic());
+        controller.loadFromFile(txt);
+        QVERIFY(QFile::rename(source, source + ".real"));
+        QVERIFY(QFile::link(source + ".real", source));
+        QVERIFY(preview().error.contains("symbolic link"));
+        QVERIFY(QFile::remove(source + ".real"));
+        QVERIFY(preview().error.contains("symbolic link"));
+    }
+#endif
+
+    void renameDuplicatePagesPreservesLabelsAndPreviousVersion()
+    {
+        QTemporaryDir dir;
+        const auto project = fixture(dir);
+        QVERIFY(AtomicFileWriter::write(project.images()[1].path, "1"));
+        const auto before = bytes(project.filePath());
+        const auto previous = ProjectFileTransaction::previousVersionPath(project.filePath());
+        ProjectController controller;
+        controller.loadFromFile(project.filePath());
+        const auto plan = ProjectImageRenameService::createPlan(controller.project(), {"{index:03}", 2, {}});
+        QVERIFY(plan.isValid());
+        QVERIFY(controller.renameImages(plan));
+        const auto saved = LabelPlusDocument::loadFromFile(project.filePath());
+        QCOMPARE(saved.images().size(), 2);
+        for (int i = 0; i < 2; ++i) {
+            QCOMPARE(saved.images()[i].path, dir.filePath(i ? "images/003.png" : "images/002.png"));
+            QCOMPARE(bytes(saved.images()[i].path), "1");
+            QCOMPARE(saved.images()[i].labels[0].text(), QString::number(i + 1));
+        }
+        QVERIFY(!QFile::exists(project.images()[0].path));
+        QCOMPARE(bytes(previous), before);
+        controller.save();
+        QCOMPARE(bytes(previous), before);
+        const auto entries = ProjectRecoveryService::entries(project.filePath(), AppPreferences{});
+        QCOMPARE(entries.size(), 1);
+        QVERIFY(entries.first().previousVersion);
+        QVERIFY(ProjectRecoveryService::preview(entries.first()));
+    }
+
+    void recoverDuplicatePages_data()
+    {
+        QTest::addColumn<bool>("cycle");
+        QTest::addColumn<bool>("complete");
+        QTest::addColumn<int>("step");
+        for (bool cycle : {false, true})
+            for (bool complete : {false, true})
+                for (int step = 0; step <= 4; ++step)
+                    QTest::addRow("%s-%s-%d", cycle ? "cycle" : "chain", complete ? "finish" : "rollback", step)
+                        << cycle << complete << step;
+    }
+
+    void recoverDuplicatePages()
+    {
+        QFETCH(bool, cycle);
+        QFETCH(bool, complete);
+        QFETCH(int, step);
+        QTemporaryDir dir;
+        const auto project = fixture(dir);
+        const auto a = project.images()[0].path, b = project.images()[1].path;
+        const auto end = cycle ? a : dir.filePath("images/003.png");
+        QVERIFY(AtomicFileWriter::write(b, "1"));
+        auto updated = project;
+        for (int i = 0; i < 2; ++i) {
+            auto& image = updated.images()[i];
+            image.path = i ? end : b;
+            image.name = QFileInfo(image.path).fileName();
+        }
+        const auto before = bytes(project.filePath());
+        const auto after = LabelPlusDocument::serialize(updated).toUtf8();
+        FileRenameTransaction transaction({{QDir::toNativeSeparators(a), b}, {b, QDir::toNativeSeparators(end)}},
+                                          dir.filePath("a"));
+        transaction.setProjectCommit(QDir::toNativeSeparators(project.filePath()), before, after);
+        QVERIFY(transaction.apply());
+        const auto journal = transaction.recoveryPath();
+        const auto record = ProjectRecoveryService::recoveryDetails(journal);
+        QVERIFY(record);
+        const auto log = bytes(journal);
+        transaction.commit();
+
+        // Recreate a crash after any of the four physical moves, including both temporary slots.
+        const auto t0 = record->moves[0].temporary, t1 = record->moves[1].temporary;
+        if (step < 4)
+            QVERIFY(QFile::rename(end, t1));
+        if (step < 3)
+            QVERIFY(QFile::rename(b, t0));
+        if (step < 2)
+            QVERIFY(QFile::rename(t1, b));
+        if (step < 1)
+            QVERIFY(QFile::rename(t0, a));
+        QVERIFY(AtomicFileWriter::writeNew(journal, log));
+        QVERIFY(ProjectRecoveryService::recoverFiles(journal, complete));
+        QCOMPARE(bytes(project.filePath()), complete ? after : before);
+        QCOMPARE(bytes(b), "1");
+        QCOMPARE(bytes(complete ? end : a), "1");
+        if (!cycle)
+            QVERIFY(!QFile::exists(complete ? a : end));
+        QVERIFY(!QFile::exists(t0));
+        QVERIFY(!QFile::exists(t1));
+        QVERIFY(!QFile::exists(journal));
+    }
+
+    void recoveryRejectsMisplacedDuplicateBeforeMovingAnyFile()
+    {
+        QTemporaryDir dir;
+        const auto project = fixture(dir);
+        const auto a = project.images()[0].path, b = project.images()[1].path;
+        const auto c = dir.filePath("images/003.png"), d = dir.filePath("images/004.png");
+        QVERIFY(AtomicFileWriter::write(b, "1"));
+        const auto before = bytes(project.filePath());
+        FileRenameTransaction transaction({{a, c}, {b, d}}, dir.filePath("a"));
+        transaction.setProjectCommit(project.filePath(), before, before);
+        QVERIFY(transaction.apply());
+        const auto journal = transaction.recoveryPath();
+        const auto log = bytes(journal);
+        transaction.commit();
+        QVERIFY(AtomicFileWriter::writeNew(journal, log));
+        // Two matching files, but both occupy slots belonging only to the first row.
+        QVERIFY(QFile::rename(d, a));
+        for (bool complete : {true, false}) {
+            QVERIFY(!ProjectRecoveryService::recoverFiles(journal, complete));
+            QCOMPARE(bytes(a), "1");
+            QCOMPARE(bytes(c), "1");
+            QVERIFY(!QFile::exists(b));
+            QVERIFY(!QFile::exists(d));
+            QCOMPARE(bytes(journal), log);
+            QCOMPARE(bytes(project.filePath()), before);
+        }
+    }
+
     void recoveryUsesImageDirectoryLock_data()
     {
         QTest::addColumn<bool>("complete");

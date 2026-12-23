@@ -95,7 +95,13 @@ private slots:
                      .images()
                      .size(),
                  1);
-        QVERIFY_EXCEPTION_THROWN(LabelPlusDocument::parse(legacy, project.filePath()), std::runtime_error);
+        try {
+            LabelPlusDocument::parse(legacy, project.filePath());
+            QFAIL("Duplicate page accepted");
+        }
+        catch (const std::runtime_error& error) {
+            QVERIFY(QString::fromUtf8(error.what()).contains("page.png"));
+        }
     }
 
     void compressedMetadataLimitsActualOutput()

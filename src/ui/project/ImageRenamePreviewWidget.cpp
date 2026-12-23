@@ -140,6 +140,7 @@ void ImageRenamePreviewWidget::buildUi()
     m_startIndexSpinBox->setMaximumWidth(130);
 
     m_statusLabel = new QLabel(this);
+    m_statusLabel->setTextFormat(Qt::PlainText);
     m_statusLabel->setWordWrap(true);
 
     m_actionButton = new QPushButton(tr("Add to pending"), this);
