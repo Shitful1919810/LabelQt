@@ -5,6 +5,14 @@ from dataclasses import dataclass
 from pathlib import Path
 
 
+# Explicit core suppresses vcpkg defaults (including the full ICU data set).
+# Retain shaping, font rendering, image codecs and resource compression.
+STATIC_QT_FEATURES = (
+    "core", "async-io", "concurrent", "doubleconversion", "freetype", "gui",
+    "harfbuzz", "jpeg", "pcre2", "png", "sessionmanager", "thread", "widgets", "zstd",
+)
+
+
 @dataclass(frozen=True)
 class WindowsDependencies:
     root: Path
@@ -31,7 +39,9 @@ class WindowsDependencies:
     def install_command(self) -> list[str]:
         # Linguist runs on the build host; do not link its dynamic Qt into LabelQt.
         command = [
-            str(self.root / "vcpkg.exe"), "install", "qtbase", f"qttools[linguist]:{self.host}",
+            str(self.root / "vcpkg.exe"), "install",
+            f"qtbase[{','.join(STATIC_QT_FEATURES)}]" if self.release_only else "qtbase",
+            f"qttools[linguist]:{self.host}",
             "qtsvg", "qtkeychain-qt6", "zlib", "libarchive",
             "--triplet", self.target, "--host-triplet", self.host,
         ]

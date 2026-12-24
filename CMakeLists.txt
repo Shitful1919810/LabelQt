@@ -99,9 +99,35 @@ endif()
 
 add_subdirectory(src)
 
+if(LABELQT_BUILD_DESKTOP AND (LABELQT_ENABLE_WINDOWS_STATIC_RELEASE OR LABELQT_ENABLE_TESTS))
+    qt_add_executable(StaticQtSmoke tests/StaticQtSmoke.cpp)
+    target_link_libraries(StaticQtSmoke PRIVATE LabelQtShared Qt6::Widgets Qt6::Svg)
+    if(LABELQT_ENABLE_WINDOWS_STATIC_RELEASE)
+        file(GENERATE OUTPUT "${CMAKE_BINARY_DIR}/StaticQtSmoke-$<CONFIG>.path"
+            CONTENT "$<TARGET_FILE:StaticQtSmoke>")
+    endif()
+endif()
+
+if(LABELQT_ENABLE_WINDOWS_STATIC_RELEASE AND MSVC AND CMAKE_CXX_COMPILER_ID STREQUAL "MSVC")
+    # Keep /GL objects within this build. Prebuilt Qt and the host tools stay untouched.
+    foreach(target IN ITEMS DiffMatchPatch qlementine LabelQtShared LabelQtArchive LabelQtDesktop LabelQt StaticQtSmoke)
+        if(TARGET ${target})
+            set_property(TARGET ${target} PROPERTY INTERPROCEDURAL_OPTIMIZATION_RELEASE ON)
+            target_compile_options(${target} PRIVATE
+                "$<$<AND:$<CONFIG:Release>,$<COMPILE_LANGUAGE:CXX>>:/O1;/Gw>"
+            )
+        endif()
+    endforeach()
+    target_link_options(LabelQt PRIVATE "$<$<CONFIG:Release>:/OPT:REF;/OPT:ICF;/INCREMENTAL:NO>")
+endif()
+
 if(LABELQT_ENABLE_TESTS)
     enable_testing()
     add_subdirectory(tests)
+    if(TARGET StaticQtSmoke)
+        add_test(NAME StaticQtSmoke COMMAND StaticQtSmoke)
+        set_tests_properties(StaticQtSmoke PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen" TIMEOUT 45)
+    endif()
 endif()
 
 if(CMAKE_EXPORT_COMPILE_COMMANDS AND CMAKE_GENERATOR MATCHES "Ninja|Makefiles")

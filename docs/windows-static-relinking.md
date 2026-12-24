@@ -41,7 +41,16 @@ python scripts/build_windows_static.py --vcpkg C:\dev\vcpkg --release-only
 - `x64-windows-static-release`：供 LabelQt 链接的静态库，使用静态 MSVC 运行库。
 - `x64-windows-release`：构建机使用的 Qt Linguist 等工具，使用动态运行库，不随 EXE 分发。
 
-两者均设置 `VCPKG_BUILD_TYPE=release`。日志中分别出现主机和目标的 Qt 构建属于正常情况。
+使用 `--release-only` 时，脚本按 `scripts/windows_dependencies.py` 中的 `STATIC_QT_FEATURES` 安装目标 Qt。
+`core` 关闭默认功能集，保留字体整形、JPEG、PNG 和资源压缩等功能。目标 Qt 不启用外部 ICU、SQL、
+Qt Network 或 OpenGL。主机工具仍可使用完整 Qt。请用独立、干净的 vcpkg 安装目录，避免经典模式沿用以前安装的额外功能。
+`build.json` 记录请求的 Qt 功能和 EXE 字节数。打包时检查外部运行库和完整 ICU 数据，Actions 摘要列出 EXE 与便携 ZIP 大小。
+
+MSVC 静态 Release 对本仓库编译的目标启用 `/O1`、`/Gw` 和跨模块优化，链接时移除未引用内容并合并相同代码。
+重链接时从同一提交重建应用和静态库。CI 会额外运行 `StaticQtSmoke` 检查多语言工程解码、字符边界、
+自然排序和图像格式。该检查程序不随产品发布。
+
+两份 triplet 均设置 `VCPKG_BUILD_TYPE=release`。日志中分别出现主机和目标的 Qt 构建属于正常情况。
 不加 `--release-only` 时，脚本仍使用 vcpkg 内置的 `x64-windows-static` 与 `x64-windows`，
 适用于已有本地安装及旧版重建。旧版未记录 `host_triplet` 时使用 `x64-windows`。
 

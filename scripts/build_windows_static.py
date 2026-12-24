@@ -13,7 +13,7 @@ import zipfile
 from pathlib import Path, PurePosixPath
 
 from package_windows_release import create_zip
-from windows_dependencies import WindowsDependencies
+from windows_dependencies import STATIC_QT_FEATURES, WindowsDependencies
 from release_packaging import (
     QT_NOTICES,
     copy_native_dependency_licenses,
@@ -71,12 +71,21 @@ def collect_sources(deps: WindowsDependencies, downloads: Path, destination: Pat
     return versions.pop()
 
 
-def release_executable(build: Path) -> Path:
-    manifest = build / "LabelQt-Release.path"
+def release_executable(build: Path, target: str = "LabelQt") -> Path:
+    manifest = build / f"{target}-Release.path"
     exe = Path(manifest.read_text(encoding="utf-8").strip())
     if not exe.is_absolute() or not exe.is_file():
-        raise FileNotFoundError(f"Missing LabelQt Release executable from {manifest}: {exe}")
+        raise FileNotFoundError(f"Missing {target} Release executable from {manifest}: {exe}")
     return exe
+
+
+def check_static_binary(binary: bytes, imports: str, *, release_only: bool) -> None:
+    # Windows provides icu.dll. Versioned ICU DLLs belong to an external runtime.
+    external = r"(?:qt6|qtkeychain|msvcp|vcruntime|concrt|libarchive|archive|zlib|icu(?:dt|uc|in|io)\d|libssl|libcrypto)"
+    if re.search(rf"(?im)^\s*{external}\S*\.dll\s*$", imports):
+        raise RuntimeError("Unexpected dynamic dependency:\n" + imports)
+    if release_only and re.search(rb"icudt[0-9]+[lb]/root\.res\x00", binary):
+        raise RuntimeError("Embedded ICU data found. Check qtbase features and use a clean vcpkg installation.")
 
 
 def check_startup(exe: Path, version: str, materials: Path) -> None:
@@ -193,15 +202,22 @@ def main() -> None:
                                     relinking_instructions_url=f"{PROJECT}/tree/{tag}")
         listing = subprocess.check_output([vcpkg / "vcpkg.exe", "list", "--x-json"], cwd=vcpkg)
         packages = deps.target_packages(json.loads(listing))
-        subprocess.run(["cmake", "--build", "--preset", preset], cwd=root, check=True)
+        build_args = ["cmake", "--build", "--preset", preset]
+        if args.ci:
+            build_args.extend(["--target", "LabelQt", "StaticQtSmoke"])
+        subprocess.run(build_args, cwd=root, check=True)
+        if args.ci:
+            subprocess.run([release_executable(build, "StaticQtSmoke")], cwd=work, check=True, timeout=45)
         exe = release_executable(build)
         imports = subprocess.check_output(["dumpbin", "/dependents", exe], text=True, errors="replace")
-        if re.search(r"(?im)^\s*(?:qt6|qtkeychain|msvcp|vcruntime|libarchive|archive|zlib)\S*\.dll", imports):
-            raise SystemExit("Unexpected dynamic dependency:\n" + imports)
+        binary = exe.read_bytes()
+        check_static_binary(binary, imports, release_only=args.release_only)
         commit = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=root, text=True).strip()
         metadata = {"version": version, "commit": commit, "preset": preset, "vcpkg": revision,
                     "triplet": deps.target, "host_triplet": deps.host,
-                    "installed": packages, "sha256": hashlib.sha256(exe.read_bytes()).hexdigest()}
+                    "installed": packages, "exe_bytes": len(binary), "sha256": hashlib.sha256(binary).hexdigest()}
+        if args.release_only:
+            metadata["requested_qtbase_features"] = STATIC_QT_FEATURES
         (folder / "build.json").write_text(json.dumps(metadata, indent=2), encoding="utf-8")
         output.mkdir(parents=True, exist_ok=True)
         standalone = output / f"LabelQt-{tag}-windows-x64-static.exe"
@@ -214,6 +230,11 @@ def main() -> None:
             if bundle.testzip() is not None:
                 raise RuntimeError("Corrupt Windows redistribution archive")
         portable = package_standalone(standalone, archive)
+        sizes = f"LabelQt Windows x64 | EXE {len(binary):,} bytes | ZIP {portable.stat().st_size:,} bytes"
+        print(sizes)
+        if summary := os.environ.get("GITHUB_STEP_SUMMARY"):
+            with open(summary, "a", encoding="utf-8") as report:
+                print(sizes, file=report)
         (output / "SHA256SUMS.windows").write_text(
             "".join(f"{hashlib.sha256(path.read_bytes()).hexdigest()}  {path.name}\n"
                     for path in (standalone, portable, archive)), encoding="utf-8", newline="\n")

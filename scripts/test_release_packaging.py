@@ -10,7 +10,7 @@ import zipfile
 from pathlib import Path
 from unittest.mock import patch
 
-from build_windows_static import check_startup, package_standalone, qt_source, release_executable
+from build_windows_static import check_startup, check_static_binary, package_standalone, qt_source, release_executable
 from release_packaging import (
     QT_NOTICES,
     copy_native_dependency_licenses,
@@ -23,6 +23,26 @@ from windows_dependencies import WindowsDependencies
 
 
 class ReleasePackagingTests(unittest.TestCase):
+    def test_static_qt_features_and_legacy_install(self) -> None:
+        install = WindowsDependencies(Path("vcpkg"), release_only=True).install_command()
+        spec, = [arg for arg in install if arg.startswith("qtbase")]
+        features = set(spec.removeprefix("qtbase[").removesuffix("]").split(","))
+        self.assertTrue({"core", "widgets", "gui", "concurrent", "png", "jpeg",
+                         "harfbuzz", "freetype", "pcre2", "zstd"} <= features)
+        self.assertTrue(features.isdisjoint({"icu", "sql", "openssl", "opengl", "network"}))
+        self.assertIn("qtbase", WindowsDependencies(Path("vcpkg")).install_command())
+
+    def test_static_binary_rejects_runtime_dependencies_and_icu_data(self) -> None:
+        imports = "    KERNEL32.dll\n    icu.dll\n    USER32.dll\n"
+        check_static_binary(b"MZ", imports, release_only=True)
+        for dll in ("Qt6Core.dll", "VCRUNTIME140_1.dll", "MSVCP140.dll", "icuuc78.dll", "libcrypto-3-x64.dll"):
+            with self.subTest(dll=dll), self.assertRaisesRegex(RuntimeError, "dynamic dependency"):
+                check_static_binary(b"MZ", imports + "    " + dll, release_only=True)
+        old = b"MZ\x00icudt78l/root.res\x00"
+        check_static_binary(old, imports, release_only=False)
+        with self.assertRaisesRegex(RuntimeError, "Embedded ICU"):
+            check_static_binary(old, imports, release_only=True)
+
     def test_portable_zip_carries_qt_notices_with_the_matching_exe(self) -> None:
         with tempfile.TemporaryDirectory() as work:
             exe = Path(work) / "LabelQt-static.exe"
