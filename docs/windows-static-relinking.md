@@ -44,7 +44,9 @@ python scripts/build_windows_static.py --vcpkg C:\dev\vcpkg --release-only
 使用 `--release-only` 时，脚本按 `scripts/windows_dependencies.py` 中的 `STATIC_QT_FEATURES` 安装目标 Qt。
 `core` 关闭默认功能集，保留字体整形、JPEG、PNG 和资源压缩等功能。目标 Qt 不启用外部 ICU、SQL、
 Qt Network 或 OpenGL。主机工具仍可使用完整 Qt。请用独立、干净的 vcpkg 安装目录，避免经典模式沿用以前安装的额外功能。
-`build.json` 记录请求的 Qt 功能和 EXE 字节数。打包时检查外部运行库和完整 ICU 数据，Actions 摘要列出 EXE 与便携 ZIP 大小。
+静态 triplet 还为目标 qtbase 设置 `-DFEATURE_winsdkicu=OFF`，避免自动链接 Windows SDK 的 ICU。
+工程 TXT 仍使用 Qt 内置的 Unicode 解码器。使用 Shift_JIS 等额外编码的 SVG 可能无法加载，请先转为 UTF-8 并同步更新 XML 编码声明。
+`build.json` 记录请求的 Qt 功能和 EXE 字节数。打包时检查外部运行库、ICU DLL 和完整 ICU 数据，Actions 摘要列出 EXE 与便携 ZIP 大小。
 
 MSVC 静态 Release 对本仓库编译的目标启用 `/O1`、`/Gw` 和跨模块优化，链接时移除未引用内容并合并相同代码。
 重链接时从同一提交重建应用和静态库。CI 会额外运行 `StaticQtSmoke` 检查多语言工程解码、字符边界、

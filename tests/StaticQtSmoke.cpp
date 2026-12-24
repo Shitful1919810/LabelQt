@@ -39,6 +39,16 @@ int main(int argc, char** argv)
             QImage::fromData(buffer.data()).size() != image.size())
             qFatal("Image codec failed: %s", format);
     }
-    if (!QSvgRenderer(QByteArrayLiteral("<svg width='8' height='8'><circle r='2'/></svg>")).isValid())
-        qFatal("SVG support missing");
+    // Exercise XML's named codec lookup. Missing codecs must not abort the process
+    // or prevent a subsequent UTF-8 page from loading.
+    const auto svg = [](const QByteArray& encoding, const QByteArray& title) {
+        return "<?xml version='1.0' encoding='" + encoding +
+               "'?>"
+               "<svg xmlns='http://www.w3.org/2000/svg' width='8' height='8'><title>" +
+               title + "</title><circle r='2'/></svg>";
+    };
+    const bool legacy = QSvgRenderer(svg("Shift_JIS", QByteArray::fromHex("93fa967b8cea"))).isValid();
+    qInfo("Shift_JIS SVG accepted: %s", legacy ? "yes" : "no");
+    if (!QSvgRenderer(svg("UTF-8", QStringLiteral("日本語").toUtf8())).isValid())
+        qFatal("UTF-8 SVG support missing");
 }

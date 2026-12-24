@@ -80,11 +80,15 @@ def release_executable(build: Path, target: str = "LabelQt") -> Path:
 
 
 def check_static_binary(binary: bytes, imports: str, *, release_only: bool) -> None:
-    # Windows provides icu.dll. Versioned ICU DLLs belong to an external runtime.
+    # Legacy triplets may use the Windows SDK codecs, but never a versioned ICU runtime.
     external = r"(?:qt6|qtkeychain|msvcp|vcruntime|concrt|libarchive|archive|zlib|icu(?:dt|uc|in|io)\d|libssl|libcrypto)"
     if re.search(rf"(?im)^\s*{external}\S*\.dll\s*$", imports):
         raise RuntimeError("Unexpected dynamic dependency:\n" + imports)
-    if release_only and re.search(rb"icudt[0-9]+[lb]/root\.res\x00", binary):
+    if not release_only:
+        return
+    if re.search(r"(?im)^\s*icu\S*\.dll\s*$", imports):
+        raise RuntimeError("Unexpected ICU dependency. Rebuild qtbase with FEATURE_winsdkicu=OFF.")
+    if re.search(rb"icudt[0-9]+[lb]/root\.res\x00", binary):
         raise RuntimeError("Embedded ICU data found. Check qtbase features and use a clean vcpkg installation.")
 
 

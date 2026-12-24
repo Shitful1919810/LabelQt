@@ -33,8 +33,13 @@ class ReleasePackagingTests(unittest.TestCase):
         self.assertIn("qtbase", WindowsDependencies(Path("vcpkg")).install_command())
 
     def test_static_binary_rejects_runtime_dependencies_and_icu_data(self) -> None:
-        imports = "    KERNEL32.dll\n    icu.dll\n    USER32.dll\n"
+        imports = "    KERNEL32.dll\n    USER32.dll\n"
         check_static_binary(b"MZ", imports, release_only=True)
+        for dll in ("icu.dll", "ICUUC.DLL", "icuin.dll"):
+            with self.subTest(dll=dll):
+                check_static_binary(b"MZ", imports + dll, release_only=False)
+                with self.assertRaisesRegex(RuntimeError, "ICU dependency"):
+                    check_static_binary(b"MZ", imports + dll, release_only=True)
         for dll in ("Qt6Core.dll", "VCRUNTIME140_1.dll", "MSVCP140.dll", "icuuc78.dll", "libcrypto-3-x64.dll"):
             with self.subTest(dll=dll), self.assertRaisesRegex(RuntimeError, "dynamic dependency"):
                 check_static_binary(b"MZ", imports + "    " + dll, release_only=True)
