@@ -20,19 +20,6 @@ QString name(const ImageEntry& page)
     return page.name.isEmpty() ? QFileInfo(page.path).fileName() : page.name;
 }
 
-QString signature(const ImageEntry& page)
-{
-    QByteArray data;
-    QDataStream stream(&data, QIODevice::WriteOnly);
-    stream.setVersion(QDataStream::Qt_6_5);
-    for (const auto& label : page.labels) {
-        if (!label.isDeleted())
-            stream << (label.text().isNull() ? QStringLiteral("") : label.text()) << label.group()
-                   << QString::number(label.position().x(), 'f', 3) << QString::number(label.position().y(), 'f', 3);
-    }
-    return QString::fromLatin1(QCryptographicHash::hash(data, QCryptographicHash::Sha256).toHex());
-}
-
 std::unexpected<QString> invalid()
 {
     return std::unexpected(QCoreApplication::translate("LabelPlusDocument", "Invalid LabelPlus document structure."));
@@ -72,6 +59,19 @@ std::expected<void, QString> validateIdentities(const Project& project)
 }
 } // namespace
 
+QString ProjectIdentityService::pageSignature(const ImageEntry& page)
+{
+    QByteArray data;
+    QDataStream stream(&data, QIODevice::WriteOnly);
+    stream.setVersion(QDataStream::Qt_6_5);
+    for (const auto& label : page.labels) {
+        if (!label.isDeleted())
+            stream << (label.text().isNull() ? QStringLiteral("") : label.text()) << label.group()
+                   << QString::number(label.position().x(), 'f', 3) << QString::number(label.position().y(), 'f', 3);
+    }
+    return QString::fromLatin1(QCryptographicHash::hash(data, QCryptographicHash::Sha256).toHex());
+}
+
 bool ProjectIdentityService::valid(const Project& project)
 {
     return validateIdentities(project).has_value();
@@ -88,9 +88,10 @@ QJsonObject ProjectIdentityService::encode(const Project& project)
         for (const auto& label : page.labels)
             if (!label.isDeleted())
                 labels.append(uuid(label.id()));
-        pages.insert(name(page),
-                     QJsonObject{{"id", uuid(page.id)}, {"labels", labels}, {"signature", signature(page)},
-                                 {"labelGeneration", uuid(page.labelIdentityGeneration)}});
+        pages.insert(name(page), QJsonObject{{"id", uuid(page.id)},
+                                             {"labels", labels},
+                                             {"signature", pageSignature(page)},
+                                             {"labelGeneration", uuid(page.labelIdentityGeneration)}});
     }
     return {{"version", 1}, {"project", uuid(project.id())}, {"groups", groups}, {"pages", pages}};
 }
@@ -115,7 +116,7 @@ std::expected<void, QString> ProjectIdentityService::restore(Project& project, c
         const auto entry = pages.value(name(page)).toObject();
         page.id = QUuid(entry.value("id").toString());
         // Foreign editors can alter/reorder labels without updating metadata. Never attach stale row identities.
-        if (entry.value("signature").toString() != signature(page))
+        if (entry.value("signature").toString() != pageSignature(page))
             continue;
         page.labelIdentityGeneration = entry.contains("labelGeneration")
                                            ? QUuid(entry.value("labelGeneration").toString()) : page.id;

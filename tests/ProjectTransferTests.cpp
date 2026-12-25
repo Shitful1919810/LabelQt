@@ -553,9 +553,11 @@ private slots:
         QFETCH(QString, kind);
         QTemporaryDir directory;
         const auto source = fixture(directory.filePath("original"));
-        const QVector<Entry> entries{{"book/work.txt", get(source.filePath())},
-                                     {"book/page.png", get(source.images()[0].path)},
-                                     {"unused.png", imageBytes()}};
+        const QVector<Entry> entries{
+            {"book/work.txt",
+             LabelPlusDocument::serialize(source, LabelPlusDocument::CommentPolicy::PreserveWithIdentities).toUtf8()},
+            {"book/page.png", get(source.images()[0].path)},
+            {"unused.png", imageBytes()}};
         const auto input = directory.filePath("renamed.zip");
         if (kind == "zip")
             put(input, zip(entries));
@@ -829,7 +831,9 @@ private slots:
     {
         QTemporaryDir directory;
         const auto project = fixture(directory.filePath("source"));
-        const auto original = get(project.filePath());
+        const auto original =
+            LabelPlusDocument::serialize(project, LabelPlusDocument::CommentPolicy::PreserveWithIdentities).toUtf8();
+        put(project.filePath(), original);
         const auto root = directory.filePath("app");
         ProjectTransferService service(root);
         const auto first = service.importFile(project.filePath());
@@ -1390,7 +1394,8 @@ private slots:
         project.images()[0].path = directory.filePath("source/images/actual.png");
         put(project.images().first().path, "mapped image");
         QStringEncoder encoder(static_cast<QStringConverter::Encoding>(encoding), QStringConverter::Flag::WriteBom);
-        const QByteArray bytes = encoder.encode(LabelPlusDocument::serialize(project));
+        const QByteArray bytes = encoder.encode(
+            LabelPlusDocument::serialize(project, LabelPlusDocument::CommentPolicy::PreserveWithIdentities));
         put(project.filePath(), bytes);
         const auto shared = LabelPlusDocument::loadFromFile(project.filePath());
         QCOMPARE(shared.images().first().labels.first().text(), text);

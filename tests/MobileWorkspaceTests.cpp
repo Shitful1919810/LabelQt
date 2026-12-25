@@ -191,7 +191,8 @@ private slots:
         QVERIFY(receivedModel);
         QCOMPARE(receivedModel->rowCount(), 2);
         QCOMPARE(receivedModel->index(1).data(MobileLabelModel::Number).toInt(), 2);
-        QCOMPARE(receivedModel->index(1).data(MobileLabelModel::Key).toString(), third);
+        QCOMPARE(receivedModel->index(1).data(MobileLabelModel::Key).toString(),
+                 saved.images()[0].labels[1].id().toString(QUuid::WithoutBraces));
         QCOMPARE(receivedModel->index(1).data(MobileLabelModel::Text).toString(), "third edited");
         QVERIFY(source.open(QIODevice::ReadOnly));
         QCOMPARE(source.readAll(), classic);

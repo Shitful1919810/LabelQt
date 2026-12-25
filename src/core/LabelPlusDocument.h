@@ -24,7 +24,7 @@ struct DocumentReadLimits {
 
 class LabelPlusDocument {
 public:
-    enum class CommentPolicy { Preserve, Omit };
+    enum class CommentPolicy { Preserve, PreserveWithIdentities, Omit };
     static bool isValidGroupName(const QString& group);
     static std::expected<void, QString> validateLabelText(const QString& text);
     static Project loadFromFile(const QString& filePath);

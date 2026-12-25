@@ -992,6 +992,32 @@ private slots:
                  QStringLiteral("Will point to replacement.jpg"));
     }
 
+    void plainSelectionRequiresMatchingPageContent()
+    {
+        QTemporaryDir directory;
+        labelqt::core::Project project;
+        project.setFilePath(directory.filePath("project.txt"));
+        project.setGroups({"group"});
+        project.images().append({"page.png", {}, {Label("deleted", "group", {})}});
+        auto& page = project.images()[0];
+        page.labels[0].setDeleted(true);
+        page.labels.append(Label("first", "group", {}));
+        page.labels.append(Label("second", "group", {}));
+        labelqt::services::ProjectSessionState state;
+        state.captureSelection(page, {1, 2}, 2);
+        labelqt::services::SessionStateStore store;
+        store.saveProjectSession(project.filePath(), state);
+        state = store.loadProjectSession(project.filePath());
+        QVERIFY(state.isValid);
+        auto loaded = LabelPlusDocument::parse(LabelPlusDocument::serialize(project), project.filePath());
+        QVERIFY(loaded.images()[0].id != page.id);
+        QCOMPARE(state.resolveLabelIndexes(loaded), QVector<int>({0, 1}));
+        QCOMPARE(state.resolvePrimaryLabelIndex(loaded), 1);
+        loaded.images()[0].labels.swapItemsAt(0, 1);
+        QVERIFY(state.resolveLabelIndexes(loaded).isEmpty());
+        QCOMPARE(state.resolvePrimaryLabelIndex(loaded), -1);
+    }
+
     void sessionStateStorePersistsMultiSelectedLabels()
     {
         const QString projectPath =
@@ -2141,14 +2167,45 @@ private slots:
         const auto reloaded = LabelPlusDocument::loadFromFile(filePath);
         QCOMPARE(reloaded.sourceName(), QStringLiteral("source.zip"));
         QVERIFY(reloaded.commentLines().contains(QStringLiteral("# ordinary comment")));
-        QCOMPARE(labelqt::core::ProjectMetadataService::metadataObject(reloaded.commentLines())
-                     .value(QStringLiteral("identities"))
-                     .toObject()
-                     .value(QStringLiteral("version"))
-                     .toInt(),
-                 1);
+        QVERIFY(!reloaded.commentLines().contains(QStringLiteral("# LabelQtMetadata v1")));
+        QVERIFY(!LabelPlusDocument::serialize(reloaded).contains("# payload="));
         QCOMPARE(reloaded.images().size(), 1);
         QCOMPARE(reloaded.images().first().labels.first().text(), QStringLiteral("text"));
+    }
+
+    void plainSavePrunesOnlyRedundantMetadata()
+    {
+        using labelqt::core::ProjectMetadataService;
+        QTemporaryDir directory;
+        const auto path = directory.filePath("project.txt");
+        labelqt::core::Project project;
+        project.setFilePath(path);
+        project.setGroups({"dialogue"});
+        project.setCommentLines({"# note"});
+        project.images().append({"page.png", directory.filePath("page.png"), {Label("a\nb", "dialogue", {})}});
+        const auto legacy =
+            LabelPlusDocument::serialize(project, LabelPlusDocument::CommentPolicy::PreserveWithIdentities);
+        QVERIFY(legacy.contains("# payload="));
+        auto loaded = LabelPlusDocument::parse(legacy, path);
+        QCOMPARE(loaded.id(), project.id());
+        const auto plain = LabelPlusDocument::serialize(loaded);
+        QVERIFY(!plain.contains("LabelQtMetadata"));
+        QVERIFY(plain.contains("# note"));
+        QCOMPARE(plain, LabelPlusDocument::serialize(project));
+        auto dotted = project;
+        dotted.images().first().name = "./page.png";
+        QVERIFY(!LabelPlusDocument::serialize(dotted).contains("# payload="));
+        auto& page = loaded.images().first();
+        page.labels.first().setText("a\nb\n");
+        page.path = directory.filePath("other/actual.png");
+        const auto restored = LabelPlusDocument::parse(LabelPlusDocument::serialize(loaded), path);
+        const auto metadata = ProjectMetadataService::metadataObject(restored.commentLines());
+        QCOMPARE(metadata.keys(), QStringList({"imagePaths", "labelText"}));
+        QCOMPARE(restored.images().first().labels.first().text(), "a\nb\n");
+        QCOMPARE(restored.images().first().path, page.path);
+        auto reverted = restored;
+        reverted.images() = project.images();
+        QCOMPARE(LabelPlusDocument::serialize(reverted), plain);
     }
 
     void labelPlusDocumentPreservesReviewMetadataWithoutLabelIds()

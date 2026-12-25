@@ -2918,19 +2918,9 @@ void MainWindow::saveProjectSessionState() const
     labelqt::services::ProjectSessionState state;
     state.isValid = true;
     state.imageIndex = m_currentImageIndex;
-    state.imageName = project().images().at(m_currentImageIndex).name;
-    state.imageId = project().images().at(m_currentImageIndex).id;
+    state.captureSelection(project().images().at(m_currentImageIndex), selectedLabelIndexes(), m_currentLabelIndex);
     state.zoomPercent = m_canvas->zoomPercent();
     state.viewCenter = m_canvas->normalizedViewCenter();
-    state.selectedLabelIndex = m_currentLabelIndex;
-    state.selectedLabelIndexes = selectedLabelIndexes();
-    const auto& labels = project().images().at(m_currentImageIndex).labels;
-    for (int index : state.selectedLabelIndexes) {
-        if (index >= 0 && index < labels.size())
-            state.selectedLabelIds.append(labels.at(index).id());
-    }
-    if (m_currentLabelIndex >= 0 && m_currentLabelIndex < labels.size())
-        state.selectedLabelId = labels.at(m_currentLabelIndex).id();
     m_sessionStateStore.saveProjectSession(project().filePath(), state);
 }
 
@@ -3100,11 +3090,13 @@ void MainWindow::updateWindowTitle()
     setWindowTitle(title);
     if (m_projectCaption) {
         const QFileInfo file(project().filePath());
-        m_projectCaption->setVisible(!file.filePath().isEmpty());
+        // QStatusBar owns normal widget visibility while a temporary message is active.
         m_projectCaption->setToolTip(file.filePath());
-        m_projectCaption->setText(QStringLiteral("%1 / %2     ·     %3")
-                                      .arg(file.dir().dirName(), file.fileName(),
-                                           m_projectController.isDirty() ? tr("Unsaved changes") : tr("Saved")));
+        m_projectCaption->setText(file.filePath().isEmpty()
+                                      ? QString{}
+                                      : QStringLiteral("%1 / %2     ·     %3")
+                                            .arg(file.dir().dirName(), file.fileName(),
+                                                 m_projectController.isDirty() ? tr("Unsaved changes") : tr("Saved")));
     }
 }
 

@@ -173,7 +173,9 @@ private slots:
         Host host;
         const auto path = directory.filePath("project.txt");
         host.project().setFilePath(path);
-        QVERIFY(AtomicFileWriter::write(path, LabelPlusDocument::serialize(host.project()).toUtf8()));
+        QVERIFY(AtomicFileWriter::write(
+            path, LabelPlusDocument::serialize(host.project(), LabelPlusDocument::CommentPolicy::PreserveWithIdentities)
+                      .toUtf8()));
         const auto task = host.tasks.capture(host.request());
         QVERIFY(task);
         const auto change = host.change();
@@ -189,8 +191,9 @@ private slots:
                                     QStringLiteral("text\rline\n")}) {
             Host host;
             host.project().images()[0].labels[0].setText(text);
-            const auto loaded =
-                LabelPlusDocument::parse(LabelPlusDocument::serialize(host.project()), "/tmp/project.txt");
+            const auto loaded = LabelPlusDocument::parse(
+                LabelPlusDocument::serialize(host.project(), LabelPlusDocument::CommentPolicy::PreserveWithIdentities),
+                "/tmp/project.txt");
             QCOMPARE(loaded.images()[0].labels[0].id(), host.project().images()[0].labels[0].id());
             QCOMPARE(loaded.images()[0].labels[0].text(), text);
         }
@@ -256,16 +259,20 @@ private slots:
         Host host;
         auto& project = host.project();
         project.images()[0].labels[0].setText("a\n\n");
-        auto loaded = LabelPlusDocument::parse(LabelPlusDocument::serialize(project), "/tmp/project.txt");
+        auto loaded = LabelPlusDocument::parse(
+            LabelPlusDocument::serialize(project, LabelPlusDocument::CommentPolicy::PreserveWithIdentities),
+            "/tmp/project.txt");
         QCOMPARE(loaded.id(), project.id());
         QCOMPARE(loaded.groupIds(), project.groupIds());
         QCOMPARE(loaded.images()[0].id, project.images()[0].id);
         QCOMPARE(loaded.images()[0].labels[0].id(), project.images()[0].labels[0].id());
         loaded.images()[0].name = "renamed.png";
         loaded.images().swapItemsAt(0, 1);
-        const auto savedAgain = LabelPlusDocument::parse(LabelPlusDocument::serialize(loaded), "/tmp/project.txt");
+        const auto savedAgain = LabelPlusDocument::parse(
+            LabelPlusDocument::serialize(loaded, LabelPlusDocument::CommentPolicy::PreserveWithIdentities),
+            "/tmp/project.txt");
         QCOMPARE(savedAgain.images()[1].id, project.images()[0].id);
-        auto foreign = LabelPlusDocument::serialize(project);
+        auto foreign = LabelPlusDocument::serialize(project, LabelPlusDocument::CommentPolicy::PreserveWithIdentities);
         foreign.replace("\na\n", "\nforeign\n");
         const auto changed = LabelPlusDocument::parse(foreign, "/tmp/project.txt");
         QVERIFY(changed.images()[0].labels[0].id() != project.images()[0].labels[0].id());
@@ -277,11 +284,15 @@ private slots:
         auto project = host.project();
         project.images()[0].labels.append(project.images()[0].labels[0]);
         QVERIFY(!ProjectIdentityService::valid(project));
-        QVERIFY_EXCEPTION_THROWN(LabelPlusDocument::serialize(project), std::runtime_error);
+        QVERIFY_EXCEPTION_THROWN(
+            LabelPlusDocument::serialize(project, LabelPlusDocument::CommentPolicy::PreserveWithIdentities),
+            std::runtime_error);
         project.images()[0].labels[1] = project.images()[0].labels[0].duplicate();
         const auto retained = project.images()[0].labels[1].id();
         project.images()[0].labels[0].setDeleted(true);
-        const auto loaded = LabelPlusDocument::parse(LabelPlusDocument::serialize(project), "/tmp/project.txt");
+        const auto loaded = LabelPlusDocument::parse(
+            LabelPlusDocument::serialize(project, LabelPlusDocument::CommentPolicy::PreserveWithIdentities),
+            "/tmp/project.txt");
         QCOMPARE(loaded.images()[0].labels.size(), 1);
         QCOMPARE(loaded.images()[0].labels[0].id(), retained);
         auto section = ProjectIdentityService::encode(project);

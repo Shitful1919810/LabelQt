@@ -1,8 +1,10 @@
 #include "services/project/SessionStateStore.h"
 #include "core/Project.h"
+#include "core/ProjectIdentityService.h"
 
 #include <QCryptographicHash>
 #include <QFileInfo>
+#include <QSet>
 #include <QSettings>
 #include <QStringView>
 
@@ -61,7 +63,42 @@ QLatin1StringView fileDialogScopeKey(FileDialogScope scope)
     }
     return QLatin1StringView{"default"};
 }
+
+bool matchesSavedPage(const ProjectSessionState& state, const core::ImageEntry& image)
+{
+    return !state.pageSignature.isEmpty() && state.imageName == image.name &&
+           state.pageSignature == core::ProjectIdentityService::pageSignature(image);
+}
 } // namespace
+
+void ProjectSessionState::captureSelection(const core::ImageEntry& image, const QVector<int>& indexes, int primary)
+{
+    imageName = image.name;
+    imageId = image.id;
+    selectedLabelIndexes.clear();
+    selectedLabelIds.clear();
+    selectedLabelIndex = -1;
+    selectedLabelId = {};
+    // Plain TXT reloads have new IDs. Record serialized rows, excluding tombstones,
+    // and only reuse them if the entire saved page still matches.
+    const QSet<int> selected(indexes.begin(), indexes.end());
+    int row = 0;
+    for (int i = 0; i < image.labels.size(); ++i) {
+        const auto& label = image.labels.at(i);
+        if (label.isDeleted())
+            continue;
+        if (selected.contains(i)) {
+            selectedLabelIndexes.append(row);
+            selectedLabelIds.append(label.id());
+        }
+        if (primary == i) {
+            selectedLabelIndex = row;
+            selectedLabelId = label.id();
+        }
+        ++row;
+    }
+    pageSignature = selectedLabelIds.isEmpty() ? QString{} : core::ProjectIdentityService::pageSignature(image);
+}
 
 int ProjectSessionState::resolveImageIndex(const labelqt::core::Project& project) const
 {
@@ -83,7 +120,7 @@ QVector<int> ProjectSessionState::resolveLabelIndexes(const labelqt::core::Proje
         return {};
     const auto& image = project.images().at(page);
     if (!imageId.isNull() && image.id != imageId)
-        return {};
+        return matchesSavedPage(*this, image) ? selectedLabelIndexes : QVector<int>{};
     if (selectedLabelIds.isEmpty())
         return selectedLabelIndexes;
     QVector<int> result;
@@ -104,7 +141,10 @@ int ProjectSessionState::resolvePrimaryLabelIndex(const labelqt::core::Project& 
         return selectedLabelIndex;
     const int page = resolveImageIndex(project);
     if (page >= 0) {
-        const auto& labels = project.images().at(page).labels;
+        const auto& image = project.images().at(page);
+        if (!imageId.isNull() && image.id != imageId)
+            return matchesSavedPage(*this, image) ? selectedLabelIndex : -1;
+        const auto& labels = image.labels;
         for (int i = 0; i < labels.size(); ++i)
             if (labels.at(i).id() == selectedLabelId)
                 return i;
@@ -148,6 +188,7 @@ ProjectSessionState SessionStateStore::loadProjectSession(const QString& project
     state.isValid = true;
     state.imageIndex = settings.value(sessionImageIndexKey, 0).toInt();
     state.imageName = settings.value(sessionImageNameKey).toString();
+    state.pageSignature = settings.value("pageSignature").toString();
     state.imageId = settings.value("imageId").toUuid();
     state.selectedLabelId = settings.value("selectedLabelId").toUuid();
     for (const auto& id : settings.value("selectedLabelIds").toStringList())
@@ -184,6 +225,7 @@ void SessionStateStore::saveProjectSession(const QString& projectPath, const Pro
     settings.setValue(sessionFilePathKey, canonicalSessionPath(projectPath));
     settings.setValue(sessionImageIndexKey, state.imageIndex);
     settings.setValue(sessionImageNameKey, state.imageName);
+    settings.setValue("pageSignature", state.pageSignature);
     settings.setValue("imageId", state.imageId);
     settings.setValue("selectedLabelId", state.selectedLabelId);
     QStringList ids;

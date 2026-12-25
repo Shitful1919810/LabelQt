@@ -9,6 +9,7 @@
 
 namespace labelqt::core {
 class Project;
+class ImageEntry;
 }
 
 namespace labelqt::services {
@@ -31,6 +32,8 @@ struct ProjectSessionState {
     QUuid imageId;
     QUuid selectedLabelId;
     QVector<QUuid> selectedLabelIds;
+    QString pageSignature;
+    void captureSelection(const labelqt::core::ImageEntry& image, const QVector<int>& indexes, int primary);
     int resolveImageIndex(const labelqt::core::Project& project) const;
     QVector<int> resolveLabelIndexes(const labelqt::core::Project& project) const;
     int resolvePrimaryLabelIndex(const labelqt::core::Project& project) const;

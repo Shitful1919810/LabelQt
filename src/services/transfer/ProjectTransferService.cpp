@@ -348,7 +348,11 @@ materialize(const Project& source, const QString& destination, bool copyImages, 
         metadata.insert("mergeSources", sources);
     metadata.remove("imagePaths"); // The serializer regenerates current paths from the relocated candidate.
     output.setCommentLines(ProjectMetadataService::rewriteCommentLines(output.commentLines(), metadata));
-    const auto bytes = core::LabelPlusDocument::serialize(output, comments).toUtf8();
+    // Portable transfers retain identity across devices, even before a review starts.
+    using Policy = core::LabelPlusDocument::CommentPolicy;
+    const auto bytes =
+        core::LabelPlusDocument::serialize(output, comments == Policy::Omit ? comments : Policy::PreserveWithIdentities)
+            .toUtf8();
     require(bytes.size() <= limits.textBytes && bytes.size() <= limits.fileBytes && bytes.size() <= remaining,
             ProjectTransferService::tr("Transfer size limit exceeded."));
     writeFile(outputPath, bytes);

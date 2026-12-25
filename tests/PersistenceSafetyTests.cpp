@@ -118,7 +118,10 @@ private slots:
             QVERIFY_EXCEPTION_THROWN(LabelPlusDocument::saveToFile(project, project.filePath()), std::runtime_error);
             QCOMPARE(readBytes(project.filePath()), before);
         }
-        auto broken = before;
+        auto broken = LabelPlusDocument::serialize(sampleProject(directory),
+                                                   LabelPlusDocument::CommentPolicy::PreserveWithIdentities)
+                          .toUtf8();
+        QVERIFY(broken.contains("# EndLabelQtMetadata"));
         broken.replace("# EndLabelQtMetadata", "# EndLabelQtMetadata broken");
         QVERIFY_EXCEPTION_THROWN(LabelPlusDocument::readFromBytes(broken, project.filePath()), std::runtime_error);
     }
@@ -149,8 +152,9 @@ private slots:
             QVERIFY_EXCEPTION_THROWN(read(fields), std::runtime_error);
         const auto project = read("0,0,2");
         QCOMPARE(project.images()[0].labels[0].group(), QStringLiteral("框外"));
-        const auto loaded = LabelPlusDocument::readFromBytes(LabelPlusDocument::serialize(project).toUtf8(),
-                                                            project.filePath());
+        const auto loaded = LabelPlusDocument::readFromBytes(
+            LabelPlusDocument::serialize(project, LabelPlusDocument::CommentPolicy::PreserveWithIdentities).toUtf8(),
+            project.filePath());
         QCOMPARE(loaded.project.images()[0].labels[0].id(), project.images()[0].labels[0].id());
     }
 

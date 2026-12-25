@@ -52,6 +52,7 @@
 #include <QSignalSpy>
 #include <QSlider>
 #include <QStandardItemModel>
+#include <QStatusBar>
 #include <QStyleOptionViewItem>
 #include <QTableView>
 #include <QTemporaryDir>
@@ -570,6 +571,30 @@ private slots:
         editorState->commitActive();
         combos.first()->setCurrentIndex(0);
         QCOMPARE(model->index(0, LabelTableModel::TextColumn).data().toString(), "edited-first-page");
+    }
+
+    void temporaryStatusMessageOwnsCaptionAreaDuringEdit()
+    {
+        QTemporaryDir dir;
+        MainWindow window;
+        QVERIFY(window.openProjectFile(createProject(dir)));
+        window.show();
+        auto* caption = window.findChild<QLabel*>("projectCaption");
+        auto* model = window.findChild<LabelTableModel*>();
+        auto* bar = window.statusBar();
+        QVERIFY(caption && model);
+        bar->clearMessage();
+        QTRY_VERIFY(caption->isVisible());
+        const auto saved = caption->text();
+        bar->showMessage("recent project", 6000);
+        QVERIFY(!caption->isVisible());
+        QVERIFY(model->setData(model->index(0, LabelTableModel::TextColumn), "dirty"));
+        QTRY_VERIFY(caption->text() != saved);
+        QVERIFY(!caption->isVisible());
+        bar->showMessage("another operation");
+        QVERIFY(!caption->isVisible());
+        bar->clearMessage();
+        QVERIFY(caption->isVisible());
     }
 
     void tableCommitPrecedesSave()

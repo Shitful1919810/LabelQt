@@ -273,7 +273,7 @@ private slots:
         QCOMPARE(LabelPlusDocument::loadFromFile(path).images().first().labels.first().text(), "first");
     }
 
-    void draftSaveUndoAndReopenPreserveIdentity()
+    void plainSaveAndUndoKeepLiveIdsUntilReopen()
     {
         Host host;
         const auto path = host.writeProject();
@@ -300,8 +300,9 @@ private slots:
         QVERIFY(!host.document.dirty());
         QCOMPARE(edits.count(), 1);
         const auto saved = LabelPlusDocument::loadFromFile(path);
-        QCOMPARE(saved.images().first().id, pageId);
-        QCOMPARE(saved.images().first().labels.first().id(), id);
+        QCOMPARE(host.project().images().first().id, pageId);
+        QCOMPARE(host.label().id(), id);
+        QVERIFY(saved.commentLines().isEmpty());
         QCOMPARE(saved.images().first().labels.first().text(), "saved <text>\nsecond line");
         QVERIFY(host.document.controller().revisions().revision() > revision);
         host.document.undo();
@@ -314,7 +315,8 @@ private slots:
         const auto session = host.document.controller().documentSession();
         QVERIFY(host.document.openProject(path));
         QVERIFY(host.document.controller().documentSession() != session);
-        QCOMPARE(host.label().id(), id);
+        QVERIFY(host.label().id() != id);
+        QCOMPARE(host.label().text(), "saved <text>\nsecond line");
         QVERIFY(host.document.selectedLabel().isEmpty());
         QVERIFY(!host.document.canUndo());
         QVERIFY(!host.document.canRedo());

@@ -262,8 +262,13 @@ LabelQt 会把自身需要随工程流转的内部元数据写入 LabelPlus comm
 # EndLabelQtMetadata
 ```
 
+普通翻译工程默认只写 LabelPlus 正文、关联文件和用户注释。保存时重新计算路径和文本保真信息，
+没有需要保留的扩展数据时省略整个块。旧文件只有身份表时，下次保存也会移除该块。
+校对数据、未知扩展和需要跨设备保留身份的传输包会保留身份表。
+
 压缩前的 JSON object 当前包含这些 section：
 
+- `imagePaths`：页面名与实际图片路径不一致时保存路径映射。
 - `mergeSources`：合并工程后每段页面来源，由 `PageSourceInfoService` 读写。
 - `review`：旧版校对基线，由 `ReviewMetadataService` 读取并可迁入新轮次。
 - `proofreading`：当前轮次的原译稿、完成稿、独立批注和审阅状态，由 `ReviewRoundService` 管理。
@@ -407,7 +412,7 @@ LabelQt 会把自身需要随工程流转的内部元数据写入 LabelPlus comm
 - `LabelPlusDocument::readFromFile`：返回同一次字节读取对应的解析工程和摘要，供加载、监听和备份校验复用。
 - `ProjectExternalChangeController`：状态栏入口与提示时机，不读取工程文本、不提交修改。
 - `ProjectRecoveryController`：复用主动提示和保存冲突的交互；重载前备份交给 `ProjectRecoveryService`。
-- `SessionStateStore`：保存本机页面/Label ID，恢复时优先使用身份，而非外部重排前的行号。
+- `SessionStateStore`：优先按本机记录的页面和标签 ID 恢复选区。普通 TXT 重开后页面 ID 改变时，仅在页名和整页标签摘要匹配时复用保存时的可见行号。
 
 监听不得直接从文件事件槽重载工程；主窗口只连接编辑提交、受版本约束的加载和视图恢复。
 自动化运行和模态工作流中延迟询问，具体失败语义见 [持久化安全](persistence-safety.md)。

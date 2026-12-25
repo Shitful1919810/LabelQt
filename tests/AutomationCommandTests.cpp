@@ -260,7 +260,9 @@ private slots:
         QCOMPARE(w.first().id(), second);
         QCOMPARE(w.first().group(), "effects");
         QCOMPARE(w.project().images()[0].labels[1].group(), "effects");
-        const auto loaded = LabelPlusDocument::parse(LabelPlusDocument::serialize(w.project()), "/tmp/a.txt");
+        const auto loaded = LabelPlusDocument::parse(
+            LabelPlusDocument::serialize(w.project(), LabelPlusDocument::CommentPolicy::PreserveWithIdentities),
+            "/tmp/a.txt");
         QCOMPARE(loaded.groupId("effects"), id);
         QCOMPARE(loaded.images()[0].labels[0].id(), second);
         w.undo.undo();
@@ -317,7 +319,8 @@ private slots:
         }
         w.undo.undo();
         QVERIFY(!w.undo.canUndo());
-        QCOMPARE(LabelPlusDocument::serialize(w.project()), LabelPlusDocument::serialize(project));
+        QCOMPARE(LabelPlusDocument::serialize(w.project(), LabelPlusDocument::CommentPolicy::PreserveWithIdentities),
+                 LabelPlusDocument::serialize(project, LabelPlusDocument::CommentPolicy::PreserveWithIdentities));
     }
 
     void slotsAndTemporaryReferences()

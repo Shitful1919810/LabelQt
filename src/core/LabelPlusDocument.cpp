@@ -17,6 +17,7 @@
 #include <QTextStream>
 #include <QVector>
 
+#include <algorithm>
 #include <cmath>
 #include <stdexcept>
 #include <utility>
@@ -139,21 +140,28 @@ int groupIndex(const QStringList& groups, const QString& group)
     return index + 1;
 }
 
-QStringList commentLinesWithMetadata(const Project& project)
+QStringList commentLinesWithMetadata(const Project& project, bool preserveIdentities)
 {
     QJsonObject metadata = checkedMetadata(project);
     metadata.remove(QStringLiteral("labelIds"));
-    metadata.insert(QStringLiteral("identities"), ProjectIdentityService::encode(project));
+    metadata.remove(QStringLiteral("identities"));
+    metadata.remove(QStringLiteral("imagePaths"));
+    metadata.remove(QStringLiteral("labelText"));
+    // Path/text overrides and merge provenance do not reference UUIDs.
+    // Review data and unknown extensions may depend on persistent identities.
+    const bool hasReferences =
+        std::ranges::any_of(metadata.keys(), [](const QString& key) { return key != "mergeSources"; });
+    if (preserveIdentities || hasReferences)
+        metadata.insert(QStringLiteral("identities"), ProjectIdentityService::encode(project));
     QJsonObject imagePaths;
     const QDir directory(QFileInfo(project.filePath()).absolutePath());
     for (const ImageEntry& image : project.images()) {
         if (!image.path.isEmpty()) {
             const QString relative = directory.relativeFilePath(QFileInfo(image.path).absoluteFilePath());
-            if (relative != imageNameFor(image))
+            if (relative != QDir::cleanPath(imageNameFor(image)))
                 imagePaths.insert(imageNameFor(image), relative);
         }
     }
-    metadata.remove(QStringLiteral("imagePaths"));
     if (!imagePaths.isEmpty())
         metadata.insert(QStringLiteral("imagePaths"),
                         QJsonObject{{QStringLiteral("version"), 1}, {QStringLiteral("paths"), imagePaths}});
@@ -173,7 +181,6 @@ QStringList commentLinesWithMetadata(const Project& project)
             ++visibleIndex;
         }
     }
-    metadata.remove(QStringLiteral("labelText"));
     if (!textOverrides.isEmpty()) {
         metadata.insert(QStringLiteral("labelText"),
                         QJsonObject{{QStringLiteral("version"), 1}, {QStringLiteral("entries"), textOverrides}});
@@ -464,11 +471,12 @@ QString LabelPlusDocument::serialize(const Project& project, CommentPolicy comme
         stream << group << '\n';
     }
     stream << "-\n";
-    if (comments == CommentPolicy::Preserve) {
+    if (comments != CommentPolicy::Omit) {
         if (!project.sourceName().isEmpty()) {
             stream << QStringLiteral("关联文件:") << project.sourceName() << "\n";
         }
-        for (const QString& commentLine : commentLinesWithMetadata(project)) {
+        for (const QString& commentLine :
+             commentLinesWithMetadata(project, comments == CommentPolicy::PreserveWithIdentities)) {
             stream << commentLine << '\n';
         }
     }
